@@ -8,11 +8,13 @@ export const NET = {
   send(msg) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); },
 };
 
+// the host's laptop, reached through ngrok
+export const DEFAULT_SERVER = "hexagram-tarmac-attempt.ngrok-free.dev";
 // where is the server? If the game was opened from the server itself, use the same address.
 export function defaultServer() {
   const h = location.hostname;
   if (location.protocol.startsWith("http") && h && !h.endsWith("github.io")) return location.host;
-  try { return localStorage.getItem("ln-server") || ""; } catch { return ""; }
+  try { return localStorage.getItem("ln-server") || DEFAULT_SERVER; } catch { return DEFAULT_SERVER; }
 }
 export const servedByServer = () => location.protocol.startsWith("http") && location.hostname && !location.hostname.endsWith("github.io");
 

@@ -15,14 +15,14 @@ monsters, loot, other players, chat, parties and dungeon runs. It also serves th
      (or download ngrok for Windows from https://ngrok.com/download and put `ngrok.exe` in this `server` folder).
    - In the ngrok dashboard open **Your Authtoken**, copy the command it shows
      (`ngrok config add-authtoken ...`) and run it once in PowerShell.
-   - In the dashboard open **Domains** and claim your free static domain (looks like `something.ngrok-free.app`).
+   - In the dashboard open **Domains** and claim your free static domain (looks like `something.ngrok-free.dev`).
    - Paste that domain into `server\ngrok-domain.txt` and save.
 
 ## Every time you want to host
 
 1. Double-click `start-server.bat` (keep the window open).
 2. Double-click `start-ngrok.bat` (keep this window open too).
-3. Share `https://your-domain.ngrok-free.app` with players. They register with a username and password and play.
+3. Share `https://hexagram-tarmac-attempt.ngrok-free.dev` with players. They register with a username and password and play.
    The first time, ngrok shows a "You are about to visit" page: click **Visit Site**.
 
 You can also play on the laptop itself at http://localhost:8080 .
