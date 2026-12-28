@@ -1,0 +1,2032 @@
+// Legenda Nusa (web) - single-player slice
+import * as THREE from "./lib/three.min.js";
+import { ITEMS, MONSTERS, SKILLS, QUESTS, JOBS, baseExpNeed, jobExpNeed, JOB_MAX, JOB1_MAX } from "./data.js";
+import { createCombatFx, resetPose, hitFlash } from "./combat.js";
+import { iconSVG, iconURL } from "./icons.js";
+import * as E from "./env.js";
+import * as B from "./buildings.js";
+import { monsterBody, animateExtras } from "./monsters.js";
+import { createMaps, DUNGEONS } from "./maps.js";
+import { TEX } from "./textures.js";
+const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
+const icI = id => `<span class="sq">${iconSVG(id, itemKind(id))}</span>`;
+const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
+import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
+import * as M from "./models.js";
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => Math.floor(n).toLocaleString("id-ID");
+const SAVE_KEY = "legenda-nusa-save-v1";
+
+// =====================================================================
+// renderer, scene, camera
+// =====================================================================
+const canvas = $("view");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#9fd3f0");
+scene.fog = new THREE.Fog("#9fd3f0", 55, 120);
+
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 300);
+const cam = { yaw: Math.PI / 4, pitch: 0.9, dist: 26 };
+
+const hemi = new THREE.HemisphereLight("#fff6e0", "#5c7a4a", 1.25);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight("#fff1d6", 2.1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+const fx = createCombatFx(scene);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  setTimeout(() => { try { if (P && player.obj) snapMinimap(); } catch {} }, 50);
+}
+addEventListener("resize", resize);
+resize();
+
+// =====================================================================
+// player state (saved)
+// =====================================================================
+const newPlayer = name => ({
+  name, job: "novice", baseLv: 1, jobLv: 1, bexp: 0, jexp: 0,
+  str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statPts: 48, skillPts: 0,
+  hp: 1, sp: 1, zeny: 300,
+  inv: { jamu_kunyit: 8, pisau_dapur: 1, kaos_oblong: 1 },
+  equip: { weapon: "pisau_dapur", head: null, armor: "kaos_oblong" },
+  skills: { bash: 0, aid: 1, regen: 0 },
+  hotbar: [{ t: "item", id: "jamu_kunyit" }, { t: "skill", id: "bash" }, { t: "skill", id: "aid" }, null, null, null, null, null, null],
+  quests: {},          // id -> { kills, done }
+  map: "kota", pos: [0, 6],
+  kills: 0, deaths: 0,
+});
+let P = null;
+
+const statCost = v => Math.floor((v - 1) / 10) + 2;
+const jobMax = () => (P.job === "novice" ? JOB_MAX : JOB1_MAX);
+function derived() {
+  const lv = P.baseLv;
+  const J = JOBS[P.job || "novice"];
+  const wItem = P.equip.weapon ? ITEMS[P.equip.weapon] : null;
+  const w = wItem ? wItem.atk : 0;
+  const def = ["head", "armor"].reduce((s, k) => s + (P.equip[k] ? ITEMS[P.equip[k]].def || 0 : 0), 0);
+  const toughness = P.skills.regen || 0;
+  const bless = player.buffs.berkah ? player.buffs.berkah.lv : 0;
+  const STR = P.str + bless, DEX = P.dex + bless, INT = P.int + bless;
+  return {
+    atk: STR + Math.floor(STR / 10) ** 2 + Math.floor(DEX / 5) + Math.floor(P.luk / 5) + w,
+    weaponAtk: w,
+    matk: INT + Math.floor(INT / 7) ** 2 + (wItem?.matk || 0),
+    def, softDef: Math.floor(P.vit / 2),
+    hit: lv + DEX,
+    flee: lv + P.agi + (P.job === "maling" ? 10 : 0),
+    crit: 1 + P.luk * 0.3 + (P.job === "maling" ? 3 : 0),
+    maxHp: Math.floor((40 + lv * 9) * (1 + P.vit / 100) * (1 + toughness * 0.04) * J.hpMul),
+    maxSp: Math.floor((10 + lv * 2.2) * (1 + INT / 100) * J.spMul),
+    delay: Math.max(0.38, 1.45 - P.agi * 0.011 - DEX * 0.003),
+    speed: 4.6,
+    range: J.range,
+  };
+}
+
+// =====================================================================
+// world: maps, entities
+// =====================================================================
+let world = new THREE.Group();
+scene.add(world);
+let ground = null;
+let obstacles = [];        // {x, z, r}
+let entities = [];         // monsters, npcs, loot, portals
+let bounds = { x: 30, z: 30 };
+let mapId = null;
+
+const groundPlane = (w, d, color) => E.groundPlane(w, d, color);
+// solid fence: a row of small collision circles along its length
+function addFence(x, z, len, rotY = 0) {
+  const f = E.fence(len);
+  f.position.set(x, 0, z); f.rotation.y = rotY;
+  world.add(f);
+  const ca = Math.cos(rotY), sa = Math.sin(rotY);
+  for (let t = -len / 2; t <= len / 2 + 0.01; t += 0.5) obstacles.push({ x: x + t * ca, z: z - t * sa, r: 0.3 });
+}
+// scatter bushes, stumps and moss where free(x, z) allows, then grass and flowers
+function decorate(area, free, n) {
+  for (let i = 0; i < n.bush; i++) { const [x, z] = freeSpot(area, free, 1.2); addObstacle(E.bush(rand(0.8, 1.3)), x, z, 0.7); }
+  for (let i = 0; i < n.stump; i++) { const [x, z] = freeSpot(area, free, 0.8); addObstacle(E.stump(rand(0.8, 1.2)), x, z, 0.45); }
+  for (let i = 0; i < n.moss; i++) { const [x, z] = freeSpot(area, free, 0.5); addObstacle(E.mossPatch(rand(0.8, 1.8)), x, z, 0); }
+  world.add(E.groundCover(area, n.grass, (x, z) => free(x, z) && !blocked(x, z, 0.2)));
+}
+function freeSpot(area, free, r) {
+  for (let i = 0; i < 40; i++) {
+    const x = rand(-area.x, area.x), z = rand(-area.z, area.z);
+    if (free(x, z) && !blocked(x, z, r)) return [x, z];
+  }
+  return [area.x, area.z];
+}
+function addObstacle(obj, x, z, r, rotY = 0) {
+  obj.position.set(x, 0, z);
+  obj.rotation.y = rotY;
+  world.add(obj);
+  if (r) obstacles.push({ x, z, r });
+  return obj;
+}
+
+// ---------- map building helpers handed to maps.js ----------
+// solid building: place it and fill its footprint with collision circles
+function addSolid(obj, x, z, w, d, rot = 0) {
+  obj.position.set(x, 0, z); obj.rotation.y = rot; world.add(obj);
+  const long = Math.max(w, d), short = Math.min(w, d), r = short / 2;
+  const along = w >= d ? [Math.cos(rot), -Math.sin(rot)] : [Math.sin(rot), Math.cos(rot)];
+  const n = Math.max(1, Math.ceil((long - short) / r) + 1);
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : -((long - short) / 2) + i * ((long - short) / (n - 1));
+    obstacles.push({ x: x + along[0] * t, z: z + along[1] * t, r: r * 0.95 });
+  }
+  return obj;
+}
+let seaMesh = null, torchFlames = [];
+const MA = {
+  rand,
+  setBounds: (x, z) => { bounds = { x, z }; },
+  ground: (w, d, tex, tile) => { ground = E.groundPlane(w, d, null, tex, tile); world.add(ground); },
+  patch: (mesh, x = 0, z = 0, rot = 0) => { mesh.position.x = x; mesh.position.z = z; mesh.rotation.z = rot; world.add(mesh); },
+  add: o => world.add(o),
+  obstacle: (o, x, z, r, rot = 0) => addObstacle(o, x, z, r, rot),
+  solid: addSolid,
+  fence: addFence,
+  freeSpot,
+  decorate,
+  gate: (x, z, rot) => {
+    const g = B.gapura(6); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    for (const s of [-1, 1]) obstacles.push({ x: x + s * 3.9 * c, z: z - s * 3.9 * sn, r: 1.1 });
+  },
+  portal: (x, z, to, toPos, name, en, color) => addPortal(x, z, to, toPos, name, en, color),
+  townNPCs: () => townNPCs(),
+  dungeonKeeper: (kind, x, z) => {
+    const D = DUNGEONS[kind];
+    const look = kind === "gua"
+      ? { shirt: "#3a3a2a", pants: "#2a2a22", hat: "blangkon", hatColor: "#4a3a2a", skin: "#9a6a4a", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 4 } }
+      : { outfit: "tabib", shirt: "#f2efe6", pants: "#d9d3c2", robe: "#e9e3d2", skin: "#b88a5a", look: { gender: "m", hair: 5, hairColor: 5, face: 4 } };
+    addNPC("keeper_" + kind, D.keeper, D.keeperEn, x, z, look, () => talkDungeon(kind), Math.PI / 2);
+  },
+  caveMouth: (x, z) => {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI / 2 + (i - 3) * 0.42;
+      addObstacle(E.rock(rand(1.6, 2.4), true), x + Math.cos(a) * 3.2, z + Math.sin(a) * 2.2 - 1, 1.4);
+    }
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: "#05040a" }));
+    mouth.position.set(x, 0.02, z + 0.6); world.add(mouth);
+    addObstacle(B.torch(), x - 2.6, z + 1.4, 0.3); addObstacle(B.torch(), x + 2.6, z + 1.4, 0.3);
+    addPortal(x, z + 1.4, "@gua", null, "Gua Hantu", "Haunted Cave", "#ff6a5a");
+  },
+  sea: (x, z, w, d) => {
+    const t = TEX.water().clone(); t.needsUpdate = true; t.repeat.set(w / 10, d / 10);
+    seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: t, roughness: 0.3, metalness: 0.1, transparent: true, opacity: 0.92 }));
+    seaMesh.rotation.x = -Math.PI / 2; seaMesh.position.set(x, 0.05, z); world.add(seaMesh);
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.2), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55 }));
+    foam.rotation.x = -Math.PI / 2; foam.position.set(x, 0.06, z - d / 2); world.add(foam); seaMesh.userData.foam = foam;
+  },
+  smoke: (x, y, z) => {
+    const g = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const p = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(5, 9), 1), new THREE.MeshStandardMaterial({ color: "#8a827a", transparent: true, opacity: 0.55, flatShading: true }));
+      p.position.set(x + rand(-5, 5), y + i * 6, z + rand(-5, 5)); p.userData.smoke = i; g.add(p);
+    }
+    world.add(g); world.userData.smoke = g;
+  },
+  templeWall: len => {
+    const b = new E.Builder();
+    for (let x = -len / 2; x < len / 2; x += 2) {
+      b.add(new THREE.BoxGeometry(2.02, 4.2, 1.4), "#857f72", E.M4(x + 1, 2.1, 0), E.jitter(0.12, 0.1));
+      b.add(new THREE.BoxGeometry(2.1, 0.35, 1.6), "#7d776a", E.M4(x + 1, 4.3, 0));
+      if ((x / 2) % 2 === 0) b.add(new THREE.ConeGeometry(0.5, 0.9, 4), "#7d776a", E.M4(x + 1, 4.9, 0, 0, Math.PI / 4, 0));
+    }
+    return b.mesh();
+  },
+  torchLights: list => list.forEach(([x, z]) => { const l = new THREE.PointLight("#ffa34a", 9, 16, 1.6); l.position.set(x, 2.4, z); world.add(l); }),
+};
+const MAPS = createMaps(MA);
+// ---------- labels ----------
+const labelBox = $("labels");
+function makeLabel(cls, html) {
+  const d = document.createElement("div");
+  d.className = "lbl " + cls;
+  d.innerHTML = html;
+  labelBox.appendChild(d);
+  return d;
+}
+
+function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
+  const obj = character({ ...look, skinColor: look.skin });
+  obj.position.set(x, 0, z);
+  obj.rotation.y = rot;
+  world.add(obj);
+  if (!wander) obstacles.push({ x, z, r: 0.7 });
+  const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2, label: makeLabel("npc", `${name}<span class="en">${en}</span>`),
+              wander: wander ? { home: { x, z }, r: wander, dest: null, wait: rand(1, 3) } : null };
+  obj.traverse(o => (o.userData.entity = e));
+  entities.push(e);
+  return e;
+}
+
+function addPortal(x, z, to, toPos, name, en, color) {
+  const obj = M.portal();
+  if (color) obj.traverse(o => { if (o.material?.color && o.material.transparent) { o.material = o.material.clone(); o.material.color.set(color); } });
+  obj.position.set(x, 0, z);
+  world.add(obj);
+  const e = { type: "portal", obj, to, toPos, name, height: 2.7, label: makeLabel("npc", `${name}<span class="en">${en}</span>`) };
+  obj.traverse(o => (o.userData.entity = e));
+  entities.push(e);
+}
+
+function spawnMonster(kind, xr, zr) {
+  const def = MONSTERS[kind];
+  const obj = monsterBody(def.model);
+  let x, z, tries = 0;
+  do { x = rand(xr[0], xr[1]); z = rand(zr[0], zr[1]); tries++; }
+  while ((blocked(x, z, 0.6) || (mapId === "sawah" && Math.abs(z) < 2.5 && Math.abs(x) > 50) ||
+          (spawnAvoid && Math.hypot(x - spawnAvoid[0], z - spawnAvoid[1]) < (def.boss ? 0 : 11))) && tries < 40);
+  obj.position.set(x, 0, z);
+  obj.rotation.y = rand(0, Math.PI * 2);
+  world.add(obj);
+  const e = {
+    type: "monster", kind, def, obj, hp: def.hp, maxHp: def.hp, state: "idle", target: null,
+    home: { x, z }, range: [xr, zr], dest: null, wait: rand(1, 4), atkTimer: 0, anim: 0, hurt: 0,
+    height: obj.userData.height ? obj.userData.height + 0.25 : 1.35,
+    label: makeLabel(def.boss ? "boss" : "", `${def.boss ? "★ " : ""}${def.name} <small>Lv${def.lv}</small><span class="en">${def.en}</span><div class="mhp"><i style="width:100%"></i></div>`),
+  };
+  obj.traverse(o => (o.userData.entity = e));
+  entities.push(e);
+  return e;
+}
+
+function dropLoot(x, z, id, qty = 1) {
+  const it = ITEMS[id];
+  const obj = M.lootDrop(iconURL(id, itemKind(id)));
+  obj.position.set(x + rand(-0.7, 0.7), 0, z + rand(-0.7, 0.7));
+  world.add(obj);
+  const e = { type: "loot", id, qty, obj, height: 0.7, life: 60, label: makeLabel("item", `<img class="li" src="${iconURL(id, itemKind(id))}"> ${it.name}${qty > 1 ? " x" + qty : ""}`) };
+  obj.traverse(o => (o.userData.entity = e));
+  entities.push(e);
+}
+
+function removeEntity(e) {
+  world.remove(e.obj);
+  e.label.remove();
+  entities = entities.filter(x => x !== e);
+  if (player.target === e) player.target = null;
+}
+
+function blocked(x, z, r) {
+  if (Math.abs(x) > bounds.x || Math.abs(z) > bounds.z) return true;
+  return obstacles.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2);
+}
+
+function loadMap(id, pos) {
+  entities.forEach(e => e.label.remove());
+  entities = [];
+  obstacles = [];
+  scene.remove(world);
+  fx.clear();
+  if (player.buffs?.berkah) { player.buffs.berkah.fx = fx.aura(player.obj); }
+  player.action = null;
+  world = new THREE.Group();
+  scene.add(world);
+  seaMesh = null;
+  if (!MAPS[id]) id = "kota";
+  if (MAPS[id].dungeon && !P.run) [id, pos] = DUNGEONS[MAPS[id].dungeon].exit;
+  mapId = id;
+  const m = MAPS[id];
+  m.build();
+  scene.background.set(m.sky);
+  scene.fog.color.set(m.sky);
+  const L = m.light || {};
+  hemi.intensity = L.hemi ?? 1.25; sun.intensity = L.sun ?? 2.1;
+  scene.fog.near = L.fog?.[0] ?? 55; scene.fog.far = L.fog?.[1] ?? 120;
+  respawnQueue = [];
+  spawnAvoid = m.dungeon ? pos : null;
+  m.spawns.forEach(([kind, count, xr, zr]) => { for (let i = 0; i < count; i++) spawnMonster(kind, xr, zr); });
+  bossEntity = entities.find(e => e.type === "monster" && e.def.boss) || null;
+  floorCleared = false;
+  renderRunHud();
+  world.add(player.obj);
+  player.obj.position.set(pos[0], 0, pos[1]);
+  player.dest = null; player.target = null; player.cast = null; player.support = null;
+  $("mapName").textContent = `${m.name} · ${m.en}`;
+  log(`Kamu tiba di ${m.name} (${m.en})${m.lv ? ` · monster Lv ${m.lv}` : ""}.`, "sys");
+  if (!m.dungeon) P.map = id;
+  save();
+  snapMinimap();
+}
+
+// =====================================================================
+// player entity
+// =====================================================================
+const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitting: false, regenT: 0, spRegenT: 0,
+                 cast: null, cooldown: 0, dead: false, label: null, hurt: 0, action: null, combo: 0, buffs: {}, dodge: 0 };
+
+const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
+function buildPlayerModel() {
+  if (player.obj) { player.obj.parent?.remove(player.obj); }
+  const J = JOBS[P.job || "novice"];
+  const L = J.look;
+  const head = P.equip.head === "ikat_kepala" ? "bandana" : P.equip.head === "caping" ? "caping" : L.hat;
+  const hatColor = P.equip.head === "ikat_kepala" ? "#c0392b" : L.hatColor || "#c0392b";
+  const shirt = P.equip.armor === "rompi_kulit" ? "#7a5232" : L.shirt;
+  const wItem = P.equip.weapon ? ITEMS[P.equip.weapon] : null;
+  // Pengangguran (Novice) characters are 10% smaller
+  P.look = P.look || defaultLook("m");
+  player.obj = character({ outfit: P.job, look: P.look, shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
+                           sash: L.sash, mask: L.mask, weapon: P.equip.weapon, hand: wItem?.hand || "right",
+                           scale: P.job === "novice" ? 0.9 : 1 });
+  if (L.cart) {                                  // Saudagar pulls a cart
+    const c = M.cart();
+    c.position.set(0, 0, -1.5);
+    player.obj.add(c);
+    player.obj.userData.cart = c;
+  }
+  player.obj.traverse(o => (o.userData.entity = SELF));
+  if (player.label) player.label.remove();
+  player.label = makeLabel("me", P.name);
+  player.height = player.obj.userData.height + 0.2;
+  world.add(player.obj);
+}
+
+// =====================================================================
+// input
+// =====================================================================
+const ray = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let mouseDown = false, holdTimer = 0, rightDrag = null, hoverEntity = null;
+
+function pick(ev) {
+  mouse.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const objs = entities.filter(e => e.type !== "monster" || e.hp > 0).map(e => e.obj);
+  if (player.cast && SKILLS[player.cast].target === "ally") objs.push(player.obj);
+  const hit = ray.intersectObjects(objs, true)[0];
+  if (hit) {
+    let o = hit.object;
+    while (o && !o.userData.entity) o = o.parent;
+    if (o) return { entity: o.userData.entity };
+  }
+  const g = ray.intersectObject(ground)[0];
+  return g ? { point: g.point } : {};
+}
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+// Mouse buttons use mousedown / mouseup: they fire for every button, even while another
+// one is held (pointerdown does not), so left and right can be used together.
+let lastTouchAt = -1e9;
+canvas.addEventListener("pointerdown", ev => { if (ev.pointerType !== "mouse") { lastTouchAt = performance.now(); onPress(ev); } });
+canvas.addEventListener("mousedown", ev => { if (performance.now() - lastTouchAt > 900) onPress(ev); });   // skip the fake mouse event after a tap
+addEventListener("mouseup", ev => { if (ev.button === 0) mouseDown = false; if (ev.button === 2) rightDrag = null; });
+function onPress(ev) {
+  document.activeElement?.blur?.();
+  if (!P || player.dead) return;
+  if (ev.button === 2) { rightDrag = { x: ev.clientX, y: ev.clientY, yaw: cam.yaw, pitch: cam.pitch }; return; }
+  if (ev.pointerType === "touch") {                 // phones: 2 fingers = camera, 1 finger = normal click / hold to walk
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.size >= 2) { startPinch(); mouseDown = false; return; }
+  }
+  if (ev.button !== 0) return;
+  closeDialogIfAny();
+  const p = pick(ev);
+  if (player.cast) {             // a targeted skill is armed
+    const ally = SKILLS[player.cast].target === "ally";
+    if (ally && p.entity && ["self", "npc", "monster"].includes(p.entity.type)) supportOn(player.cast, p.entity);
+    else if (!ally && p.entity && p.entity.type === "monster") useSkillOn(player.cast, p.entity);
+    else log(ally ? "Klik karakter atau dirimu sendiri. (Click a character or yourself.)" : "Pilih monster sebagai target. (Click a monster.)", "sys");
+    player.cast = null; renderHotbar(); return;
+  }
+  standUp();
+  player.support = null;
+  if (p.entity && p.entity.type === "self") return;
+  if (p.entity) {
+    const e = p.entity;
+    if (e.type === "monster") { player.target = e; player.dest = null; }
+    else { player.target = e; player.dest = null; }
+    return;
+  }
+  if (p.point) { player.target = null; player.dest = p.point.clone(); mouseDown = true; holdTimer = 0; }
+}
+const PITCH_MIN = 0.3, PITCH_MAX = 1.45;
+const touches = new Map();
+let pinch = null;
+function startPinch() {
+  const [a, b] = [...touches.values()];
+  pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+}
+const endTouch = ev => {
+  if (!touches.delete(ev.pointerId)) return;
+  if (touches.size < 2) pinch = null;
+  if (touches.size === 0) mouseDown = false;
+};
+addEventListener("pointerup", ev => { endTouch(ev); if (ev.pointerType !== "mouse" && ev.button === 0) mouseDown = false; });
+addEventListener("pointercancel", ev => { endTouch(ev); mouseDown = false; });
+addEventListener("pointermove", ev => {
+  if (rightDrag) {
+    if (P && mouseDown) lastMouse = ev;            // still walking with the left button while turning
+    cam.yaw = rightDrag.yaw - (ev.clientX - rightDrag.x) * 0.008;
+    cam.pitch = clamp(rightDrag.pitch + (ev.clientY - rightDrag.y) * 0.006, PITCH_MIN, PITCH_MAX);
+    return;
+  }
+  if (touches.has(ev.pointerId)) {
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch && touches.size >= 2) {
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 12, 40);
+      cam.yaw = pinch.yaw - (cx - pinch.cx) * 0.01;
+      cam.pitch = clamp(pinch.pitch + (cy - pinch.cy) * 0.008, PITCH_MIN, PITCH_MAX);
+      return;
+    }
+  }
+  if (!P) return;
+  if (ev.pointerType !== "touch" || mouseDown) lastMouse = ev;
+});
+let lastMouse = null;
+canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist + Math.sign(ev.deltaY) * 2, 12, 40); ev.preventDefault(); }, { passive: false });
+
+addEventListener("keydown", ev => {
+  if (!P || document.activeElement?.tagName === "INPUT") return;
+  const k = ev.key;
+  if (/^F[1-9]$/.test(k)) { ev.preventDefault(); useHotbar(+k.slice(1) - 1); return; }
+  if (ev.altKey) {
+    const map = { a: "statWin", e: "invWin", q: "equipWin", s: "skillWin", u: "questWin", h: "helpWin" };
+    const w = map[k.toLowerCase()];
+    if (w) { ev.preventDefault(); toggleWin(w); }
+    return;
+  }
+  if (k === "Escape") {
+    if (player.cast) { player.cast = null; renderHotbar(); return; }
+    if ($("dialog").classList.contains("open")) { closeDialog(); return; }
+    document.querySelectorAll(".panel.open").forEach(p => p.classList.remove("open"));
+  }
+  if (k === "Insert") { ev.preventDefault(); toggleSit(); }
+  if (k === "PageUp" || k === "PageDown") { ev.preventDefault(); cam.pitch = clamp(cam.pitch + (k === "PageUp" ? 0.1 : -0.1), PITCH_MIN, PITCH_MAX); }
+});
+addEventListener("keyup", ev => { if (ev.key === "Alt") ev.preventDefault(); });
+
+function toggleSit() {
+  if (player.dead) return;
+  player.sitting = !player.sitting;
+  player.dest = null; player.target = null;
+  log(player.sitting ? "Kamu duduk. (Sitting: faster recovery.)" : "Kamu berdiri. (Standing up.)", "sys");
+  syncSitBtn();
+}
+function standUp() { if (player.sitting) { player.sitting = false; syncSitBtn(); } }
+function syncSitBtn() {
+  const b = $("sitBtn");
+  b.classList.toggle("on", !!player.sitting);
+  b.querySelector("span").textContent = player.sitting ? "Berdiri" : "Duduk";
+}
+$("sitBtn").onclick = () => { if (P) toggleSit(); };
+
+// ---------- full screen (also locks phones to landscape where allowed) ----------
+const fsEl = document.documentElement;
+const canFs = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+if (!canFs) $("fsBtn").style.display = "none";
+$("fsBtn").onclick = async () => {
+  try {
+    if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      await (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl, { navigationUI: "hide" });
+      screen.orientation?.lock?.("landscape").catch(() => {});
+    }
+  } catch { /* browser said no */ }
+};
+const syncFs = () => { $("fsBtn").classList.toggle("on", isFs()); $("fsBtn").querySelector("span").textContent = isFs() ? "Keluar" : "Full"; };
+document.addEventListener("fullscreenchange", syncFs);
+document.addEventListener("webkitfullscreenchange", syncFs);
+
+// =====================================================================
+// minimap: a top-down picture of the map taken once, with live dots on top
+// =====================================================================
+const mini = $("minimap"), miniCtx = mini.getContext("2d");
+const miniBg = document.createElement("canvas");
+let miniInfo = null, miniT = 0;
+function snapMinimap() {
+  const bx = bounds.x + 3, bz = bounds.z + 3;
+  const W = 256, H = Math.round(256 * bz / bx);
+  const oc = new THREE.OrthographicCamera(-bx, bx, bz, -bz, 1, 200);
+  oc.position.set(0, 100, 0); oc.up.set(0, 0, -1); oc.lookAt(0, 0, 0);
+  const hidden = [];
+  for (const e of entities) if (e.type !== "portal" && e.obj.visible) { e.obj.visible = false; hidden.push(e.obj); }
+  if (player.obj?.visible) { player.obj.visible = false; hidden.push(player.obj); }
+  const fog = scene.fog; scene.fog = null;
+  const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, W / pr, H / pr); renderer.setScissor(0, 0, W / pr, H / pr);
+  renderer.render(scene, oc);
+  miniBg.width = W; miniBg.height = H;
+  const c = miniBg.getContext("2d");
+  c.drawImage(renderer.domElement, 0, renderer.domElement.height - H, W, H, 0, 0, W, H);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
+  scene.fog = fog;
+  hidden.forEach(o => (o.visible = true));
+  miniInfo = { bx, bz, W, H };
+  const cssW = mini.clientWidth || 200;
+  mini.width = cssW * 2; mini.height = Math.round(cssW * 2 * H / W);
+  mini.style.height = Math.round(cssW * H / W) + "px";
+}
+function drawMinimap(dt) {
+  if (!miniInfo || !P) return;
+  if ((miniT -= dt) > 0) return;
+  miniT = 0.12;
+  const { bx, bz } = miniInfo, w = mini.width, h = mini.height, c = miniCtx;
+  const toX = x => (x + bx) / (2 * bx) * w, toY = z => (z + bz) / (2 * bz) * h;
+  c.drawImage(miniBg, 0, 0, w, h);
+  c.lineWidth = 2;
+  for (const e of entities) {
+    const x = toX(e.obj.position.x), y = toY(e.obj.position.z);
+    if (e.type === "monster") {
+      if (e.hp <= 0) continue;
+      c.fillStyle = e.def.aggressive ? "#ff3b30" : "#ffb02e";
+      c.beginPath(); c.arc(x, y, e === player.target ? 6 : 4, 0, 7); c.fill();
+      c.strokeStyle = "#2a1010"; c.stroke();
+    } else if (e.type === "npc") {
+      c.fillStyle = "#4aa3ff"; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.strokeStyle = "#0d2a4a"; c.stroke();
+    } else if (e.type === "portal") {
+      c.fillStyle = "#c56bff"; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.strokeStyle = "#fff"; c.stroke();
+    } else if (e.type === "loot") {
+      c.fillStyle = "#ffe14d"; c.fillRect(x - 3, y - 3, 6, 6);
+    }
+  }
+  // camera view cone, then the player arrow
+  const me = player.obj, px = toX(me.position.x), py = toY(me.position.z);
+  const look = cam.yaw + Math.PI;                            // camera looks from yaw toward the player
+  c.fillStyle = "rgba(255,255,255,.18)";
+  c.beginPath(); c.moveTo(px, py);
+  c.arc(px, py, 46, Math.atan2(Math.cos(look), Math.sin(look)) - 0.5, Math.atan2(Math.cos(look), Math.sin(look)) + 0.5);
+  c.closePath(); c.fill();
+  c.save(); c.translate(px, py); c.rotate(-me.rotation.y + Math.PI);
+  c.fillStyle = "#ffffff"; c.strokeStyle = "#10202e"; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(0, -10); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+  if (player.dest) { c.strokeStyle = "#fff"; c.lineWidth = 2; c.beginPath(); c.arc(toX(player.dest.x), toY(player.dest.z), 5, 0, 7); c.stroke(); }
+}
+// click / tap the minimap to walk there
+mini.addEventListener("pointerdown", ev => {
+  if (!P || !miniInfo || player.dead) return;
+  ev.stopPropagation();
+  const r = mini.getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width * 2 * miniInfo.bx - miniInfo.bx;
+  const z = (ev.clientY - r.top) / r.height * 2 * miniInfo.bz - miniInfo.bz;
+  standUp(); player.target = null; player.support = null;
+  player.dest = new THREE.Vector3(clamp(x, -bounds.x + 1, bounds.x - 1), 0, clamp(z, -bounds.z + 1, bounds.z - 1));
+});
+
+// =====================================================================
+// combat
+// =====================================================================
+const dmgBox = labelBox;
+function floatText(pos3, text, cls) {
+  const v = pos3.clone().project(camera);
+  if (v.z > 1) return;
+  const d = document.createElement("div");
+  d.className = "dmgnum " + cls;
+  d.textContent = text;
+  d.style.left = ((v.x + 1) / 2) * innerWidth + rand(-10, 10) + "px";
+  d.style.top = ((1 - v.y) / 2) * innerHeight + "px";
+  dmgBox.appendChild(d);
+  setTimeout(() => d.remove(), 1000);
+}
+const headPos = e => e.obj.position.clone().add(new THREE.Vector3(0, e.height || 2, 0));
+
+// ---------- one hit landing on a monster ----------
+// mult: damage multiplier. opts: { magic, hitBonus, noCrit }
+function playerHit(m, mult = 1, opts = {}) {
+  if (!m || m.hp <= 0) return false;
+  const D = derived();
+  const crit = !opts.magic && !opts.noCrit && Math.random() * 100 < D.crit;
+  const chance = clamp(80 + D.hit + (opts.hitBonus || 0) - m.def.flee, 5, 95);
+  if (!opts.magic && !crit && Math.random() * 100 > chance) { floatText(headPos(m), "Miss", "miss"); return false; }
+  let dmg;
+  if (opts.magic) dmg = D.matk * rand(0.9, 1.15) * mult;                    // magic ignores DEF and FLEE
+  else {
+    dmg = D.atk * rand(0.88, 1.12) * mult;
+    if (crit) dmg *= 1.4; else dmg -= m.def.def;
+  }
+  dmg = Math.max(1, Math.round(dmg));
+  m.hp -= dmg;
+  m.flinch = 0.22;
+  hitFlash(m.obj);
+  floatText(headPos(m), String(dmg), crit ? "crit" : "mine");
+  if (crit) slowMo(0.28);
+  if (m.hp > 0) { m.target = "player"; m.state = "chase"; }
+  else killMonster(m);
+  return true;
+}
+
+// crits get a short slow-motion moment
+let timeScale = 1, slowT = 0;
+function slowMo(sec) { timeScale = 0.3; slowT = sec; }
+
+// ---------- actions: an animation with impact moments ----------
+function startAction(pose, dur, impacts = [], extra = {}) {
+  player.action = { pose, dur, t: 0, impacts: impacts.map(([at, fn]) => ({ at, fn, done: false })), ...extra };
+}
+const chest = e => e.obj.position.clone().add(new THREE.Vector3(0, (e.height || 2) * 0.55, 0));
+const handPos = () => player.obj.position.clone().add(new THREE.Vector3(0, 1.4, 0))
+  .add(new THREE.Vector3(Math.sin(player.obj.rotation.y), 0, Math.cos(player.obj.rotation.y)).multiplyScalar(0.6));
+
+// normal attack, different for each job
+function doAttack(m) {
+  player.combatT = 6;
+  const D = derived();
+  const dur = Math.min(D.delay * 0.92, 0.7);
+  switch (JOBS[P.job].style) {
+    case "melee": {                                    // Pendekar: slash, backslash, stab
+      const step = player.combo++ % 3;
+      const pose = ["slash1", "slash2", "stab"][step];
+      startAction(pose, dur, [[0.45, () => {
+        if (playerHit(m, step === 2 ? 1.2 : 1)) { if (step < 2) fx.slashArc(player.obj, step === 0 ? 1 : -1); }
+      }]]);
+      break;
+    }
+    case "magic":                                      // Dukun: palm thrust fires a spirit orb
+      startAction("thrust", dur, [[0.4, () => fx.projectile(handPos(), m, "orb", 14, () => playerHit(m, 1))]]);
+      break;
+    case "bow":                                        // Pemburu: draw, release, step back
+      startAction("draw", Math.max(dur, 0.5), [[0.72, () => fx.projectile(handPos(), m, "arrow", 26, () => playerHit(m, 1))]],
+        { after: () => stepBack(m, 0.5) });
+      break;
+    case "twin":                                       // Maling: two quick stabs
+      startAction("doublestab", dur, [[0.25, () => playerHit(m, 0.62)], [0.75, () => playerHit(m, 0.62)]]);
+      break;
+    case "staff":                                      // Tabib: overhead staff strike
+      startAction("overhead", dur, [[0.55, () => playerHit(m, 1)]]);
+      break;
+    case "heavy":                                      // Saudagar: heavy two-handed swing
+      startAction("heavy", Math.max(dur, 0.55), [[0.62, () => { if (playerHit(m, 1.1)) shake(0.15); }]]);
+      break;
+    default:                                           // Pengangguran
+      startAction("swing", dur, [[0.5, () => playerHit(m, 1)]]);
+  }
+}
+
+// skills that need a target
+function doSkill(id, lv, m) {
+  const sk = SKILLS[id];
+  P.sp -= sk.sp(lv);
+  updateHud();
+  floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), sk.name + "!", "lvl");
+  const me = player.obj;
+  if (id === "bash") startAction("swing", 0.5, [[0.5, () => playerHit(m, 1 + 0.3 * lv, { hitBonus: 5 * lv })]]);
+  else if (id === "tebasan_kilat") {
+    // leap from where you stand to right in front of the target
+    const from = me.position.clone();
+    const dir = m.obj.position.clone().sub(from); dir.y = 0;
+    const to = from.clone().add(dir.clone().setLength(Math.max(0, dir.length() - 1.2)));
+    startAction("jumpslash", 0.75, [[0.72, () => { fx.dust(me.position); shake(0.2); if (playerHit(m, 1.5 + 0.3 * lv)) fx.slashArc(me, 1, "#ffe066", 1.6); }]],
+      { move: { from, to, height: 1.8, until: 0.65 } });
+  } else if (id === "bola_api") {
+    const n = Math.min(3, lv);
+    const cast = 0.9;
+    fx.runeCircle(me, cast + 0.2, "#ff8a3d");
+    startAction("cast", cast, [], { after: () => {
+      for (let i = 0; i < n; i++) fx.fireball(m, i * 0.22, () => playerHit(m, 1 + 0.2 * lv, { magic: true }));
+    } });
+  } else if (id === "panah_ganda") {
+    const shot = () => fx.projectile(handPos(), m, "arrow", 30, () => playerHit(m, 1 + 0.1 * lv));
+    startAction("draw2", 0.6, [[0.3, shot], [0.8, shot]]);
+  } else if (id === "rampas") {
+    const from = me.position.clone();
+    const dir = m.obj.position.clone().sub(from); dir.y = 0;
+    const to = from.clone().add(dir.clone().setLength(Math.max(0, dir.length() - 0.9)));
+    startAction("dash", 0.55, [[0.45, () => steal(m, lv)]], { move: { from, to, height: 0, until: 0.4, back: true } });
+  }
+}
+
+// skills without a target (start straight away)
+function doSelfSkill(id, lv) {
+  const sk = SKILLS[id];
+  if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
+  if (player.action) return;
+  P.sp -= sk.sp(lv);
+  updateHud();
+  floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), sk.name + "!", "lvl");
+  const me = player.obj;
+  if (id === "penyembuhan") {
+    startAction("pray", 0.8, [[0.45, () => {
+      const amt = Math.floor((P.baseLv + derived().matk) / 8) * (4 + 8 * lv);
+      P.hp = Math.min(derived().maxHp, P.hp + amt);
+      floatText(headPos(player), "+" + amt, "heal");
+      fx.sparkles(me, "#6dff8a");
+      updateHud();
+    }]]);
+  } else if (id === "berkah") {
+    startAction("pray", 0.8, [[0.45, () => {
+      if (player.buffs.berkah) player.buffs.berkah.fx.stop();
+      player.buffs.berkah = { lv, t: 60 + lv * 20, fx: fx.aura(me) };
+      fx.sparkles(me, "#ffd86b", 22, 1.3);
+      log(`Berkah aktif: STR, DEX, INT +${lv}.`, "sys");
+      updateHud(); renderOpenWindows();
+    }]]);
+  } else if (id === "lemparan_gerobak") {
+    fx.whirl(me);
+    startAction("spin", 0.7, [[0.55, () => {
+      shake(0.2);
+      let n = 0;
+      entities.forEach(e => {
+        if (e.type === "monster" && e.hp > 0 && distTo(e.obj, me) < 3.6) { playerHit(e, 1.5 + 0.5 * lv, { noCrit: true }); n++; }
+      });
+      if (!n) floatText(headPos(player), "Miss", "miss");
+    }]], { spin: true });
+  }
+}
+
+function steal(m, lv) {
+  if (m.hp <= 0) return;
+  if (m.stolen) { floatText(headPos(m), "Kosong!", "miss"); return; }
+  const chance = 10 + lv * 6 + P.dex - m.def.dex;
+  if (Math.random() * 100 < chance) {
+    m.stolen = true;
+    const pool = m.def.drops.map(([id]) => id);
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    addItem(id);
+    floatText(headPos(m), "Dapat!", "heal");
+    log(`Rampas berhasil: ${ITEMS[id].name}!`, "loot");
+    renderOpenWindows(); renderHotbar();
+  } else floatText(headPos(m), "Gagal", "miss");
+  m.target = "player"; m.state = "chase";
+}
+
+function stepBack(m, d) {
+  if (!m || m.hp <= 0) return;
+  const me = player.obj;
+  const dir = me.position.clone().sub(m.obj.position); dir.y = 0;
+  if (dir.length() < 0.01) return;
+  const to = me.position.clone().add(dir.setLength(d));
+  if (!blocked(to.x, to.z, 0.45)) player.nudge = { from: me.position.clone(), to, t: 0, dur: 0.18 };
+}
+
+// small camera shake for heavy hits
+let shakeT = 0;
+function shake(sec) { shakeT = Math.max(shakeT, sec); }
+
+function monsterAttack(m) {
+  const D = derived();
+  if (m.obj.userData.rig) m.action = { name: m.def.model === "tuyul" ? "punch" : m.def.model === "preman" ? "swing" : "punch", t: 0, dur: 0.5 };
+  else swing(m.obj);
+  const chance = clamp(80 + m.def.hit - D.flee, 5, 95);
+  if (Math.random() * 100 > chance) {
+    floatText(headPos(player), "Miss", "miss");
+    if (P.job === "maling") { player.dodge = 0.3; player.dodgeDir = Math.random() < 0.5 ? -1 : 1; fx.afterimage(player.obj); }
+    return;
+  }
+  let dmg = randi(m.def.atk[0], m.def.atk[1]) - D.def - D.softDef * 0.5;
+  dmg = Math.max(1, Math.round(dmg));
+  P.hp -= dmg;
+  player.combatT = 6;
+  player.hurt = 0.25;
+  player.flinch = 0.2;
+  hitFlash(player.obj);
+  standUp();
+  floatText(headPos(player), String(dmg), "taken");
+  if (P.hp <= 0) die();
+  updateHud();
+}
+
+function killMonster(m) {
+  m.hp = 0;
+  m.state = "dead";
+  m.deadT = 1.3;
+  m.fallDir = Math.random() < 0.5 ? 1 : -1;
+  const d = m.def;
+  log(`${d.name} dikalahkan! +${d.exp} Base EXP, +${d.jexp} Job EXP`, "dmg");
+  gainExp(d.exp, d.jexp);
+  const z = randi(d.zeny[0], d.zeny[1]);
+  P.zeny += z;
+  log(`+${z} Rupiah`, "loot");
+  d.drops.forEach(([id, ch]) => { if (Math.random() < ch) dropLoot(m.obj.position.x, m.obj.position.z, id); });
+  P.kills++;
+  Object.entries(P.quests).forEach(([qid, q]) => {
+    if (!q.done && QUESTS[qid].target === m.kind && q.kills < QUESTS[qid].count) {
+      q.kills++;
+      log(`Misi "${QUESTS[qid].name}": ${q.kills}/${QUESTS[qid].count}`, "sys");
+      if (q.kills >= QUESTS[qid].count) log(`Misi selesai! Lapor ke ${QUESTS[qid].giver}. (Quest complete, report back.)`, "sys");
+    }
+  });
+  if (player.target === m) player.target = null;
+  if (m.slamRing) { world.remove(...m.slamRing); m.slamRing = null; }
+  if (MAPS[mapId].dungeon) { if (P.run) P.run.kills++; setTimeout(checkFloorClear, 400); }
+  else respawnQueue.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: d.boss ? 300 : rand(12, 22) });
+  updateHud();
+  renderOpenWindows();
+}
+let respawnQueue = [];
+let spawnAvoid = null, envT = 0, runHudT = 0, bossEntity = null, floorCleared = false;
+
+function gainExp(b, j) {
+  P.bexp += b;
+  while (P.bexp >= baseExpNeed(P.baseLv) && P.baseLv < 99) {
+    P.bexp -= baseExpNeed(P.baseLv);
+    P.baseLv++;
+    const pts = Math.floor(P.baseLv / 5) + 3;
+    P.statPts += pts;
+    const D = derived();
+    P.hp = D.maxHp; P.sp = D.maxSp;
+    floatText(headPos(player), "LEVEL UP!", "lvl");
+    log(`Base Level naik ke ${P.baseLv}! +${pts} status points.`, "sys");
+  }
+  if (P.jobLv < jobMax()) {
+    P.jexp += j;
+    while (P.jobLv < jobMax() && P.jexp >= jobExpNeed(P.jobLv)) {
+      P.jexp -= jobExpNeed(P.jobLv);
+      P.jobLv++;
+      P.skillPts++;
+      floatText(headPos(player).add(new THREE.Vector3(0, 0.5, 0)), "JOB UP!", "lvl");
+      log(`Job Level naik ke ${P.jobLv}! +1 skill point.`, "sys");
+      if (P.job === "novice" && P.jobLv === JOB_MAX) log("Job Level 10! Temui Guru Silat di kota untuk ganti job. (Visit the Silat Master to change job.)", "sys");
+    }
+  } else P.jexp = 0;
+}
+
+function die() {
+  P.hp = 0;
+  player.dead = true;
+  player.target = null; player.dest = null;
+  P.deaths++;
+  entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; } });
+  log("Kamu pingsan! (You fainted.)", "dmg");
+  dialog("Legenda Nusa", "Kamu pingsan...\nYou fainted. Return to Kota Nusa?\n(Pengangguran do not lose EXP.)",
+    [["Kembali ke kota (Return to town)", () => {
+      player.dead = false;
+      const D = derived();
+      P.hp = Math.ceil(D.maxHp / 2); P.sp = Math.ceil(D.maxSp / 2);
+      player.obj.rotation.x = 0;
+      if (P.run) { log("Run gagal. (Run failed.)", "dmg"); P.run = null; renderRunHud(); }
+      loadMap("kota", [0, 6]);
+      updateHud();
+    }]]);
+}
+
+function swing(obj) { obj.userData.swing = 0.3; }
+
+// =====================================================================
+// skills, items, hotbar
+// =====================================================================
+function useHotbar(i) {
+  const s = P.hotbar[i];
+  if (!s || player.dead) return;
+  if (s.t === "item") useItem(s.id);
+  else useSkill(s.id);
+}
+
+function useItem(id) {
+  const it = ITEMS[id];
+  if (!P.inv[id]) { log(`${it.name} habis. (Out of ${it.en}.)`, "sys"); return; }
+  if (it.type === "heal") {
+    const D = derived();
+    if (it.hp) { P.hp = Math.min(D.maxHp, P.hp + it.hp); floatText(headPos(player), "+" + it.hp, "heal"); }
+    if (it.sp) { P.sp = Math.min(D.maxSp, P.sp + it.sp); floatText(headPos(player), "+" + it.sp + " SP", "heal"); }
+    removeItem(id, 1);
+  } else if (["weapon", "head", "armor"].includes(it.type)) equipItem(id);
+  updateHud(); renderOpenWindows(); renderHotbar();
+}
+
+function useSkill(id) {
+  const lv = P.skills[id] || 0;
+  const sk = SKILLS[id];
+  if (!lv) { log(`Belum mempelajari ${sk.name}. (Skill not learned: use skill points in Alt+S.)`, "sys"); return; }
+  if (sk.passive) return;
+  if (!sk.target && id !== "aid") return doSelfSkill(id, lv);
+  if (sk.target === "ally") {
+    if (player.cast === id) { player.cast = null; renderHotbar(); return supportOn(id, SELF); }   // press again = yourself
+    player.cast = id; renderHotbar();
+    log(`${sk.name}: klik target, atau tekan lagi untuk diri sendiri. (Click a target, or press again for yourself.)`, "sys");
+    return;
+  }
+  if (sk.target) {
+    player.cast = id; renderHotbar();
+    log(`${sk.name}: klik monster. (Click a monster.)`, "sys");
+    return;
+  }
+  if (id === "aid") {
+    if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
+    P.sp -= sk.sp(lv);
+    P.hp = Math.min(derived().maxHp, P.hp + 5);
+    floatText(headPos(player), "+5", "heal");
+    updateHud();
+  }
+}
+
+function supportOn(id, target) {
+  const lv = P.skills[id], sk = SKILLS[id];
+  if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
+  standUp();
+  player.target = null; player.dest = null;
+  player.support = { id, lv, target };
+}
+
+// Penyembuhan / Berkah landing on a target
+function applySupport(id, lv, t) {
+  const sk = SKILLS[id];
+  if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
+  P.sp -= sk.sp(lv); updateHud();
+  player.combatT = Math.max(player.combatT || 0, 3);
+  floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), sk.name + "!", "lvl");
+  const heal = Math.floor((P.baseLv + derived().matk) / 8) * (4 + 8 * lv);
+  startAction(id === "berkah" ? "bless" : "pray", 0.8, [[0.45, () => {
+    if (t.type === "monster" && t.hp <= 0) return;
+    if (id === "penyembuhan") {
+      if (t.type === "self") { P.hp = Math.min(derived().maxHp, P.hp + heal); floatText(headPos(player), "+" + heal, "heal"); fx.sparkles(player.obj, "#6dff8a"); updateHud(); }
+      else if (t.type === "monster" && t.def.spirit) {        // holy light burns spirits
+        const dmg = Math.floor(heal / 2);
+        fx.sparkles(t.obj, "#fff6a8", 16, 0.8);
+        spiritDamage(t, dmg);
+      } else if (t.type === "monster") {
+        t.hp = Math.min(t.maxHp, t.hp + heal); floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
+      } else {                                                  // NPC
+        floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
+        log(`${t.name}: Wah, segar! Terima kasih, ${P.name}. (Thank you!)`, "npc");
+      }
+    } else {   // Berkah
+      const dur = 60 + lv * 20;
+      if (t.type === "self") {
+        if (player.buffs.berkah) player.buffs.berkah.fx.stop();
+        player.buffs.berkah = { lv, t: dur, fx: fx.aura(player.obj) };
+        fx.sparkles(player.obj, "#ffd86b", 22, 1.3);
+        log(`Berkah aktif: STR, DEX, INT +${lv}.`, "sys"); updateHud(); renderOpenWindows();
+      } else if (t.type === "monster" && t.def.spirit) {        // spirits get cursed: slower
+        t.cursed = 10 + lv;
+        fx.sparkles(t.obj, "#a06bff", 18, 1);
+        floatText(headPos(t), "Terkutuk!", "miss");
+        t.target = "player"; t.state = "chase";
+      } else if (t.type === "monster") {
+        floatText(headPos(t), "Tidak berpengaruh", "miss");
+      } else {
+        if (t.blessFx) t.blessFx.stop();
+        t.blessFx = fx.aura(t.obj); t.blessT = dur;
+        fx.sparkles(t.obj, "#ffd86b", 22, 1.3);
+        log(`${t.name}: Berkahnya terasa! (I feel blessed!)`, "npc");
+      }
+    }
+  }]]);
+}
+function spiritDamage(m, dmg) {
+  m.hp -= dmg;
+  m.flinch = 0.22;
+  hitFlash(m.obj);
+  floatText(headPos(m), String(dmg), "crit");
+  if (m.hp > 0) { m.target = "player"; m.state = "chase"; } else killMonster(m);
+}
+
+function useSkillOn(id, m) {
+  const lv = P.skills[id], sk = SKILLS[id];
+  if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
+  player.target = m;
+  player.pendingSkill = { id, lv };
+}
+
+function addItem(id, n = 1) { P.inv[id] = (P.inv[id] || 0) + n; }
+function removeItem(id, n = 1) { P.inv[id] -= n; if (P.inv[id] <= 0) delete P.inv[id]; }
+function equipItem(id) {
+  const slot = ITEMS[id].type;
+  const jobs = ITEMS[id].jobs;
+  if (jobs && P.equip[slot] !== id && !jobs.includes(P.job)) {
+    return log(`${ITEMS[id].name} hanya untuk: ${jobs.map(j => JOBS[j].name).join(", ")}. (Not for your job.)`, "sys");
+  }
+  P.equip[slot] = P.equip[slot] === id ? null : id;
+  log(P.equip[slot] ? `Memakai ${ITEMS[id].name}.` : `Melepas ${ITEMS[id].name}.`, "sys");
+  const pos = player.obj.position.clone(), rot = player.obj.rotation.y;
+  buildPlayerModel();
+  player.obj.position.copy(pos); player.obj.rotation.y = rot;
+  P.hp = Math.min(P.hp, derived().maxHp);
+}
+
+// =====================================================================
+// NPC dialogues
+// =====================================================================
+let dialogOpen = false;
+function dialog(name, text, options) {
+  $("dlgName").textContent = name;
+  $("dlgText").textContent = text;
+  const box = $("dlgBtns");
+  box.innerHTML = "";
+  (options || [["Tutup (Close)", closeDialog]]).forEach(([label, fn]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.onclick = () => { closeDialog(); fn && fn(); };
+    box.appendChild(b);
+  });
+  $("dialog").classList.add("open");
+  dialogOpen = true;
+}
+function closeDialog() { $("dialog").classList.remove("open"); dialogOpen = false; }
+function closeDialogIfAny() { if (dialogOpen && !player.dead) closeDialog(); }
+
+function talkKades() {
+  // hand in finished quests first
+  for (const [qid, q] of Object.entries(P.quests)) {
+    const Q = QUESTS[qid];
+    if (Q && !q.done && q.kills >= Q.count) {
+      q.done = true;
+      P.zeny += Q.reward.zeny;
+      gainExp(Q.reward.exp, Q.reward.jexp);
+      Q.reward.items.forEach(([id, n]) => addItem(id, n));
+      log(`Hadiah misi: ${fmt(Q.reward.zeny)} Rupiah, ${Q.reward.exp} Base EXP, ${Q.reward.jexp} Job EXP, ` +
+          Q.reward.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", "), "loot");
+      updateHud(); renderOpenWindows(); renderHotbar(); save();
+      return dialog("Pak Kades", `Terima kasih, ${P.name}! "${Q.name}" selesai.\n(Thank you! "${Q.en}" is done.)`);
+    }
+  }
+  const active = Object.entries(P.quests).filter(([qid, q]) => QUESTS[qid] && !q.done);
+  const open = Object.entries(QUESTS).filter(([qid, Q]) => !P.quests[qid] && (!Q.needs || P.quests[Q.needs]?.done));
+  if (!active.length && !open.length)
+    return dialog("Pak Kades", "Semua misi sudah selesai. Kamu pahlawan Nusantara!\n(All quests done. You are a hero of Nusantara!)");
+  const text = (active.length ? "Misi berjalan (Active):\n" + active.map(([qid, q]) => `· ${QUESTS[qid].name}: ${q.kills}/${QUESTS[qid].count}`).join("\n") + "\n\n" : "") +
+               (open.length ? "Ada pekerjaan baru untukmu. (New work for you.)" : "Selesaikan dulu misimu. (Finish your quests first.)");
+  dialog("Pak Kades", text, open.map(([qid, Q]) => [`${Q.name} (${Q.en})`, () => offerQuest(qid)]).concat([["Tutup (Close)", null]]));
+}
+function offerQuest(qid) {
+  const Q = QUESTS[qid];
+  dialog("Pak Kades", Q.text, [
+    ["Terima misi (Accept quest)", () => { P.quests[qid] = { kills: 0, done: false }; log(`Misi baru: ${Q.name} (${Q.en})`, "sys"); renderOpenWindows(); save(); }],
+    ["Kembali (Back)", talkKades],
+  ]);
+}
+function talkKeeper() {
+  dialog("Mbak Sari", `Selamat datang di Kota Nusa, ${P.name}.\nWelcome! I can heal you and save your progress.`, [
+    ["Sembuhkan (Heal, free)", () => { const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp; updateHud(); floatText(headPos(player), "Healed", "heal"); }],
+    ["Simpan (Save)", () => { save(); log("Progres tersimpan. (Saved.)", "sys"); }],
+    ["Tutup (Close)", null],
+  ]);
+}
+function talkJamu() {
+  dialog("Mbok Jamu", "Jamu, jamu! Biar kuat lawan preman.\nHerbal tonics to keep you strong.", [
+    ["Beli / Jual (Buy / Sell)", () => openShop("jamu")], ["Tutup (Close)", null]]);
+}
+function talkSmith() {
+  dialog("Pak Pandai Besi", "Senjata dan pelindung, buatan sendiri.\nWeapons and armor, made right here.", [
+    ["Beli / Jual (Buy / Sell)", () => openShop("smith")], ["Tutup (Close)", null]]);
+}
+function talkGuru() {
+  if (P.job !== "novice")
+    return dialog("Guru Silat", `${JOBS[P.job].name} ${P.name}! Terus berlatih.\nKeep training. Advanced jobs come in a later update.`);
+  if (P.jobLv < JOB_MAX)
+    return dialog("Guru Silat", `Seorang Pengangguran harus berlatih dulu.\nCapai Job Level ${JOB_MAX}, lalu kembali ke sini.\n(Reach Job Level ${JOB_MAX}, then come back.)`);
+  dialog("Guru Silat", "Kamu sudah siap. Pilih jalanmu!\nYou are ready. Choose your path:",
+    Object.entries(JOBS).filter(([id]) => id !== "novice").map(([id, J]) =>
+      [`${J.name} (${J.en}) · ${J.desc}`, () => confirmJob(id)]).concat([["Nanti dulu (Later)", null]]));
+}
+function confirmJob(id) {
+  const J = JOBS[id];
+  dialog("Guru Silat", `Jadi ${J.name} (${J.en})?\n${J.desc}\nThis cannot be undone.`, [
+    [`Ya, jadi ${J.name}`, () => changeJob(id)], ["Pilih lagi (Back)", talkGuru]]);
+}
+function changeJob(id) {
+  const J = JOBS[id];
+  P.job = id;
+  P.jobLv = 1; P.jexp = 0;
+  addItem(J.weapon);
+  P.equip.weapon = J.weapon;
+  P.skills[J.skill] = 1;                       // first job skill comes free
+  const pos = player.obj.position.clone(), rot = player.obj.rotation.y;
+  buildPlayerModel();
+  player.obj.position.copy(pos); player.obj.rotation.y = rot;
+  const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp;
+  fx.sparkles(player.obj, "#ffd86b", 30, 1.6);
+  floatText(headPos(player), J.name.toUpperCase() + "!", "lvl");
+  if (!P.hotbar.some(s => s && s.id === J.skill)) {
+    const i = P.hotbar.findIndex(s => !s); if (i >= 0) P.hotbar[i] = { t: "skill", id: J.skill };
+  }
+  log(`Selamat! Kamu sekarang ${J.name} (${J.en}). Dapat ${ITEMS[J.weapon].name} dan skill ${SKILLS[J.skill].name}.`, "sys");
+  updateHud(); renderHotbar(); renderOpenWindows(); save();
+}
+
+const SHOPS = {
+  jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa"],
+  smith: ["golok", "pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", "rompi_kulit"],
+  kue: ["pisang", "kue_lapis", "es_dawet", "air_kelapa"],
+  tailor: ["caping", "blangkon", "kaos_oblong", "rompi_kulit", "baju_lurik"],
+  pengepul: [],
+};
+let shopTab = "buy", shopId = null;
+function openShop(id) { shopId = id; shopTab = "buy"; openWin("shopWin"); }
+function renderShop() {
+  const w = $("shopWin");
+  w.dataset.title = { jamu: "Warung Mbok Jamu", smith: "Pandai Besi", kue: "Kue Nenek", tailor: "Penjahit", pengepul: "Koh Ahong" }[shopId] || "Toko";
+  if (!SHOPS[shopId].length && shopTab === "buy") shopTab = "sell";
+  let html = `<button class="x" data-close>✕</button><div class="tabs"><button data-tab="buy" class="${shopTab === "buy" ? "on" : ""}">Beli (Buy)</button>` +
+             `<button data-tab="sell" class="${shopTab === "sell" ? "on" : ""}">Jual (Sell)</button></div>`;
+  if (shopTab === "buy") {
+    html += SHOPS[shopId].map(id => { const it = ITEMS[id];
+      return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.en} · ${it.desc}</small></span>` +
+             `<button data-buy="${id}" ${P.zeny < it.price ? "disabled" : ""}>${fmt(it.price)} Rp</button></div>`; }).join("");
+  } else {
+    const ids = Object.keys(P.inv).filter(id => !Object.values(P.equip).includes(id) || P.inv[id] > 1);
+    html += ids.length ? ids.map(id => { const it = ITEMS[id];
+      return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name} x${P.inv[id]}<small>${it.en}</small></span>` +
+             `<button data-sell="${id}">+${fmt(it.sell)} Rp</button>${P.inv[id] > 1 ? `<button data-sellall="${id}">All</button>` : ""}</div>`; }).join("")
+      : `<p class="muted">Tidak ada barang untuk dijual. (Nothing to sell.)</p>`;
+  }
+  html += `<div class="sep"></div>💰 ${fmt(P.zeny)} Rupiah`;
+  w.innerHTML = html;
+  w.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
+  w.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
+    const it = ITEMS[b.dataset.buy]; if (P.zeny < it.price) return;
+    P.zeny -= it.price; addItem(b.dataset.buy); log(`Membeli ${it.name}.`, "loot"); afterTrade(); });
+  const sell = (id, n) => { P.zeny += ITEMS[id].sell * n; removeItem(id, n); log(`Menjual ${ITEMS[id].name} x${n}.`, "loot"); afterTrade(); };
+  w.querySelectorAll("[data-sell]").forEach(b => b.onclick = () => sell(b.dataset.sell, 1));
+  w.querySelectorAll("[data-sellall]").forEach(b => b.onclick = () => {
+    const id = b.dataset.sellall; const keep = Object.values(P.equip).includes(id) ? 1 : 0; sell(id, P.inv[id] - keep); });
+  bindClose(w);
+}
+function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHotbar(); }
+
+// =====================================================================
+// windows
+// =====================================================================
+const openWin = id => { $(id).classList.add("open"); renderWin(id); };
+function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) renderWin(id); }
+function renderOpenWindows() { document.querySelectorAll(".panel.open").forEach(w => renderWin(w.id)); }
+function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => w.classList.remove("open")); }
+document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => toggleWin(b.dataset.win));
+
+let invSel = null;
+function renderWin(id) {
+  const w = $(id);
+  if (id === "shopWin") return renderShop();
+  if (id === "salonWin") return renderSalon();
+  if (id === "helpWin") { if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button>`); bindClose(w); } return; }
+  let html = `<button class="x" data-close>✕</button>`;
+  const D = derived();
+  if (id === "statWin") {
+    const st = ["str", "agi", "vit", "int", "dex", "luk"];
+    html += `<div class="statgrid">` + st.map(s => `<div class="stat-line"><b>${s.toUpperCase()}</b><span>${P[s]}</span>` +
+      `<button data-up="${s}" ${P.statPts < statCost(P[s]) || P[s] >= 99 ? "disabled" : ""} title="Cost ${statCost(P[s])}">+</button></div>`).join("") + `</div>`;
+    html += `<div class="sep"></div><div class="statgrid">
+      <div class="stat-line"><span>ATK</span><b>${D.atk}</b></div><div class="stat-line"><span>MATK</span><b>${D.matk}</b></div>
+      <div class="stat-line"><span>DEF</span><b>${D.def} + ${D.softDef}</b></div><div class="stat-line"><span>HIT</span><b>${D.hit}</b></div>
+      <div class="stat-line"><span>FLEE</span><b>${D.flee}</b></div><div class="stat-line"><span>CRIT</span><b>${D.crit.toFixed(1)}</b></div>
+      <div class="stat-line"><span>ASPD</span><b>${(200 - D.delay * 50).toFixed(0)}</b></div><div class="stat-line"><span>Status Pts</span><b>${P.statPts}</b></div>
+    </div><p class="muted small">STR: damage · AGI: attack speed, FLEE · VIT: HP, DEF · INT: SP · DEX: HIT · LUK: critical</p>`;
+  } else if (id === "invWin") {
+    const ids = Object.keys(P.inv);
+    html += `<div class="inv-grid">` + ids.map(i => `<div class="inv-cell ${invSel === i ? "sel" : ""} ${Object.values(P.equip).includes(i) ? "eq" : ""}" data-it="${i}" title="${ITEMS[i].name}">${icI(i)}<span class="q">${P.inv[i]}</span></div>`).join("") +
+      Array(Math.max(0, 18 - ids.length)).fill(`<div class="inv-cell"></div>`).join("") + `</div>`;
+    if (invSel && P.inv[invSel]) {
+      const it = ITEMS[invSel];
+      const usable = ["heal", "weapon", "head", "armor"].includes(it.type);
+      const label = it.type === "heal" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
+      html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Rp</span>
+        <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
+    } else html += `<div class="detail muted">Klik barang untuk detail, klik dua kali untuk pakai. (Click: details · double-click: use / wear.)</div>`;
+  } else if (id === "equipWin") {
+    const row = (slot, label) => { const e = P.equip[slot];
+      return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}">Lepas</button>` : ""}</div>`; };
+    html += row("head", "Kepala (Head)") + row("armor", "Baju (Armor)") + row("weapon", "Senjata (Weapon)");
+    html += `<p class="muted small">Klik dua kali untuk melepas. (Double-click to take off.) Pakai perlengkapan dari Items.</p>`;
+  } else if (id === "skillWin") {
+    html += `<p>Skill points: <b>${P.skillPts}</b></p>` + Object.entries(SKILLS).filter(([, sk]) => sk.job === "novice" || sk.job === P.job).map(([sid, sk]) => {
+      const lv = P.skills[sid] || 0;
+      return `<div class="list-row"><span class="ic">${icS(sid)}</span><span class="nm">${sk.name} <b>Lv${lv}/${sk.max}</b><small>${sk.en} · ${sk.desc(Math.max(1, lv))}</small></span>` +
+        `<button data-learn="${sid}" ${P.skillPts < 1 || lv >= sk.max ? "disabled" : ""}>+</button>` +
+        (!sk.passive && lv ? `<button data-hotskill="${sid}">F</button>` : "") + `</div>`;
+    }).join("") + `<p class="muted small">Job level up = +1 skill point. "F" puts the skill on the hotbar.</p>`;
+  } else if (id === "questWin") {
+    const qs = Object.entries(P.quests);
+    html += qs.length ? qs.map(([qid, q]) => { const Q = QUESTS[qid];
+      return `<div class="list-row"><span class="ic">${q.done ? "✅" : "📜"}</span><span class="nm">${Q.name}<small>${Q.en} · ${q.done ? "Selesai (Done)" : `${q.kills}/${Q.count}${q.kills >= Q.count ? " · lapor ke " + Q.giver : ""}`}</small></span></div>`; }).join("")
+      : `<p class="muted">Belum ada misi. Bicara dengan Pak Kades di kota.<br>(No quests yet. Talk to Pak Kades in town.)</p>`;
+  }
+  w.innerHTML = html;
+  bindClose(w);
+  w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
+    const s = b.dataset.up, c = statCost(P[s]); if (P.statPts < c) return;
+    P.statPts -= c; P[s]++; updateHud(); renderWin(id); });
+  w.querySelectorAll("[data-it]").forEach(b => b.onclick = () => {
+    const it = b.dataset.it;
+    if (doubleTap("inv:" + it)) {                       // double-click: use or wear (or take off)
+      if (["heal", "weapon", "head", "armor"].includes(ITEMS[it].type)) useItem(it);
+      else log(`${ITEMS[it].name} tidak bisa dipakai. (Can't be used.)`, "sys");
+      invSel = it; renderOpenWindows(); return;
+    }
+    invSel = it; renderWin(id);
+  });
+  w.querySelectorAll("[data-eqrow]").forEach(b => b.onclick = ev => {
+    if (ev.target.tagName === "BUTTON") return;
+    if (doubleTap("eq:" + b.dataset.eqrow)) { equipItem(P.equip[b.dataset.eqrow]); renderOpenWindows(); updateHud(); }
+  });
+  w.querySelector("[data-use]")?.addEventListener("click", () => useItem(invSel));
+  w.querySelector("[data-hot]")?.addEventListener("click", () => toHotbar({ t: "item", id: invSel }));
+  w.querySelectorAll("[data-unequip]").forEach(b => b.onclick = () => { equipItem(P.equip[b.dataset.unequip]); renderOpenWindows(); updateHud(); });
+  w.querySelectorAll("[data-learn]").forEach(b => b.onclick = () => {
+    const sid = b.dataset.learn; if (P.skillPts < 1) return;
+    P.skillPts--; P.skills[sid] = (P.skills[sid] || 0) + 1; log(`${SKILLS[sid].name} naik ke Lv${P.skills[sid]}.`, "sys");
+    updateHud(); renderWin(id); renderHotbar(); });
+  w.querySelectorAll("[data-hotskill]").forEach(b => b.onclick = () => toHotbar({ t: "skill", id: b.dataset.hotskill }));
+}
+// our own double-click: windows redraw on every click, so the browser's dblclick never fires (works for taps too)
+let lastTap = { key: null, t: 0 };
+function doubleTap(key) {
+  const now = performance.now(), dbl = lastTap.key === key && now - lastTap.t < 420;
+  lastTap = dbl ? { key: null, t: 0 } : { key, t: now };
+  return dbl;
+}
+function toHotbar(entry) {
+  if (P.hotbar.some(s => s && s.t === entry.t && s.id === entry.id)) return log("Sudah ada di hotbar.", "sys");
+  const i = P.hotbar.findIndex(s => !s);
+  if (i < 0) return log("Hotbar penuh. Klik kanan slot untuk mengosongkan. (Right-click a slot to clear it.)", "sys");
+  P.hotbar[i] = entry; renderHotbar();
+  log(`Dipasang di F${i + 1}.`, "sys");
+}
+
+// drag windows by their title bar
+document.querySelectorAll(".panel").forEach(w => {
+  w.addEventListener("pointerdown", ev => {
+    const r = w.getBoundingClientRect();
+    if (ev.clientY - r.top > 24 || ev.target.tagName === "BUTTON") return;
+    const ox = ev.clientX - r.left, oy = ev.clientY - r.top;
+    const move = e => { w.style.left = e.clientX - ox + "px"; w.style.top = e.clientY - oy + "px"; w.style.right = "auto"; };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+  });
+});
+// default window positions
+[["statWin", 270, 8], ["invWin", 270, 300], ["equipWin", 590, 8], ["skillWin", 590, 300], ["questWin", 910, 8], ["shopWin", 910, 120], ["helpWin", 270, 120]]
+  .forEach(([id, x, y]) => Object.assign($(id).style, { left: x + "px", top: y + "px" }));
+
+// =====================================================================
+// HUD
+// =====================================================================
+function updateHud() {
+  const D = derived();
+  P.hp = Math.min(P.hp, D.maxHp); P.sp = Math.min(P.sp, D.maxSp);
+  $("biName").textContent = P.name;
+  $("biJob").textContent = `${JOBS[P.job].name} (${JOBS[P.job].en})`;
+  $("hpBar").style.width = (P.hp / D.maxHp) * 100 + "%";
+  $("hpBar").parentElement.classList.toggle("low", P.hp / D.maxHp < 0.25);
+  $("hpText").textContent = `${Math.max(0, Math.ceil(P.hp))} / ${D.maxHp}`;
+  $("spBar").style.width = (P.sp / D.maxSp) * 100 + "%";
+  $("spText").textContent = `${Math.floor(P.sp)} / ${D.maxSp}`;
+  $("baseLv").textContent = P.baseLv;
+  $("jobLv").textContent = P.jobLv;
+  const bp = (P.bexp / baseExpNeed(P.baseLv)) * 100, jp = P.jobLv >= jobMax() ? 100 : (P.jexp / jobExpNeed(P.jobLv)) * 100;
+  $("bexpBar").style.width = bp + "%"; $("bexpPct").textContent = bp.toFixed(1) + "%";
+  $("jexpBar").style.width = jp + "%"; $("jexpPct").textContent = P.jobLv >= jobMax() ? "MAX" : jp.toFixed(1) + "%";
+  $("zeny").textContent = fmt(P.zeny);
+}
+function renderHotbar() {
+  const bar = $("hotbar");
+  bar.innerHTML = "";
+  P.hotbar.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "slot" + (s && s.t === "skill" && player.cast === s.id ? " armed" : "");
+    let icon = "", q = "";
+    if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
+    if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
+    d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q">${q}</span>`;
+    d.title = s ? (s.t === "item" ? ITEMS[s.id].name : SKILLS[s.id].name) : "Empty";
+    d.onclick = () => useHotbar(i);
+    d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
+    let lp = null;
+    d.onpointerdown = ev => { if (ev.pointerType === "touch" && s) lp = setTimeout(() => { P.hotbar[i] = null; renderHotbar(); log("Slot dikosongkan. (Slot cleared.)", "sys"); }, 700); };
+    d.onpointerup = d.onpointerleave = () => clearTimeout(lp);
+    bar.appendChild(d);
+  });
+}
+function log(text, cls = "") {
+  const box = $("chatLog");
+  const d = document.createElement("div");
+  d.className = cls;
+  d.textContent = text;
+  box.appendChild(d);
+  while (box.children.length > 80) box.firstChild.remove();
+  box.scrollTop = box.scrollHeight;
+}
+
+// =====================================================================
+// chat box (Enter to type). Also hidden test commands.
+// =====================================================================
+const chatInput = $("chatInput");
+addEventListener("keydown", ev => {
+  if (ev.key === "Enter" && P && document.activeElement !== chatInput && document.activeElement?.tagName !== "INPUT") {
+    ev.preventDefault(); chatInput.focus();
+  }
+});
+chatInput.addEventListener("keydown", ev => {
+  ev.stopPropagation();                                // typing never triggers hotkeys
+  if (ev.key === "Escape") { chatInput.value = ""; chatInput.blur(); }
+  if (ev.key !== "Enter") return;
+  const text = chatInput.value.trim();
+  chatInput.value = "";
+  chatInput.blur();
+  if (!text || !P) return;
+  if (!runSecretCommand(text)) log(`${P.name} : ${text}`, "say");
+});
+
+// level up properly so status / skill points come with it
+function setBaseLevel(target) {
+  target = clamp(Math.floor(target), 1, 99);
+  while (P.baseLv < target) { P.baseLv++; P.statPts += Math.floor(P.baseLv / 5) + 3; }
+  if (P.baseLv > target) P.baseLv = target;
+  P.bexp = 0;
+}
+function setJobLevel(target) {
+  target = clamp(Math.floor(target), 1, jobMax());
+  if (target > P.jobLv) P.skillPts += target - P.jobLv;
+  P.jobLv = target;
+  P.jexp = 0;
+}
+function findJob(name) {
+  const n = name.trim().toLowerCase();
+  return Object.keys(JOBS).find(id => id === n || JOBS[id].name.toLowerCase() === n || JOBS[id].en.toLowerCase() === n);
+}
+// switch job without losing Job Level; that job's skill points start fresh
+function switchJob(id) {
+  const J = JOBS[id];
+  Object.keys(P.skills).forEach(sid => { if (SKILLS[sid].job !== "novice") delete P.skills[sid]; });
+  P.hotbar = P.hotbar.map(s => (s && s.t === "skill" && SKILLS[s.id].job !== "novice" ? null : s));
+  P.job = id;
+  P.jobLv = Math.min(P.jobLv, jobMax());
+  P.jexp = 0;
+  const noviceSpent = (P.skills.bash || 0) + (P.skills.regen || 0);
+  P.skillPts = id === "novice" ? Math.max(0, P.jobLv - 1 - noviceSpent) : P.jobLv - 1;   // 1 point per job level, first skill free
+  if (J.weapon) {
+    addItem(J.weapon);
+    P.equip.weapon = J.weapon;
+    P.skills[J.skill] = 1;
+    const i = P.hotbar.findIndex(s => !s);
+    if (i >= 0) P.hotbar[i] = { t: "skill", id: J.skill };
+  } else if (P.equip.weapon && ITEMS[P.equip.weapon].jobs && !ITEMS[P.equip.weapon].jobs.includes("novice")) {
+    P.equip.weapon = P.inv.pisau_dapur ? "pisau_dapur" : null;
+  }
+  const pos = player.obj.position.clone(), rot = player.obj.rotation.y;
+  buildPlayerModel();
+  player.obj.position.copy(pos); player.obj.rotation.y = rot;
+  fx.sparkles(player.obj, "#ffd86b", 24, 1.3);
+  renderHotbar();
+}
+function runSecretCommand(text) {
+  const jc = text.match(/^\/setjob_cha\s+(.+)$/i);
+  if (jc) {
+    const id = findJob(jc[1]);
+    if (!id) return true;                                    // unknown job: stay silent
+    switchJob(id);
+    const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp;
+    updateHud(); renderOpenWindows(); save();
+    return true;
+  }
+  const m = text.match(/^\/(setbase_spe|setjob_spe|setgold_spe)\s+(\d+)$/i);
+  if (!m) return false;
+  const n = +m[2], cmd = m[1].toLowerCase();
+  if (cmd === "setbase_spe") setBaseLevel(n);
+  if (cmd === "setjob_spe") setJobLevel(n);
+  if (cmd === "setgold_spe") P.zeny = Math.min(n, 999999999);
+  const D = derived();
+  P.hp = D.maxHp; P.sp = D.maxSp;
+  floatText(headPos(player), "✦", "lvl");
+  updateHud(); renderOpenWindows(); save();
+  return true;
+}
+
+// =====================================================================
+// save / load
+// =====================================================================
+function save() {
+  if (!P) return;
+  if (!MAPS[mapId]?.dungeon) P.pos = [player.obj.position.x, player.obj.position.z];
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(P)); } catch {}
+}
+function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
+setInterval(save, 10000);
+addEventListener("beforeunload", save);
+
+// =====================================================================
+// update loop
+// =====================================================================
+const tmp = new THREE.Vector3();
+function moveToward(obj, tx, tz, speed, dt, r = 0.45) {
+  const dx = tx - obj.position.x, dz = tz - obj.position.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.05) return true;
+  const step = Math.min(dist, speed * dt);
+  const nx = obj.position.x + (dx / dist) * step, nz = obj.position.z + (dz / dist) * step;
+  obj.rotation.y = Math.atan2(dx, dz);
+  if (!blocked(nx, nz, r)) { obj.position.x = nx; obj.position.z = nz; }
+  else if (!blocked(nx, obj.position.z, r)) obj.position.x = nx;        // slide along walls
+  else if (!blocked(obj.position.x, nz, r)) obj.position.z = nz;
+  else return true;                                                     // stuck
+  return dist - step < 0.05;
+}
+const distTo = (a, b) => Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+
+function animate(obj, moving, dt, speed = 1) {
+  const p = obj.userData.parts;
+  if (!p) return;
+  obj.userData.t = (obj.userData.t || 0) + dt * (moving ? 9 * speed : 2);
+  const t = obj.userData.t;
+  const sw = moving ? Math.sin(t) * 0.7 : 0;
+  if (p.legL) { p.legL.rotation.x = sw; p.legR.rotation.x = -sw; }
+  if (p.armL) { p.armL.rotation.x = -sw * 0.8; p.armR.rotation.x = sw * 0.8; }
+  p.body.position.y = moving ? Math.abs(Math.sin(t)) * 0.06 : Math.sin(t) * 0.015;
+  if (obj.userData.kind === "chicken" && p.headG) p.headG.position.z = 0.3 + (moving ? Math.sin(t * 1.5) * 0.06 : 0);
+  if (obj.userData.swing > 0) {
+    obj.userData.swing -= dt;
+    const k = Math.sin((obj.userData.swing / 0.3) * Math.PI);
+    if (obj.userData.kind === "beast") p.body.position.z = 0.4 * k;   // lunge / bite
+    else if (p.armR) p.armR.rotation.x = -1.8 * k;
+    else if (obj.userData.kind === "chicken") p.headG.position.z = 0.3 + 0.25 * k;      // chicken peck
+    else p.body.position.z = 0.35 * k;
+  }
+}
+
+let last = performance.now();
+let coordT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const realDt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (slowT > 0) { slowT -= realDt; if (slowT <= 0) timeScale = 1; }
+  const dt = realDt * timeScale;
+  if (!P || !player.obj) { titleFrame(dt); renderer.render(scene, camera); return; }
+  const D = derived();
+  const me = player.obj;
+
+  // ---------- player ----------
+  let moving = false;
+  if (!player.dead && !player.sitting) {
+    if (mouseDown && lastMouse && !player.target) {        // hold to keep walking toward the cursor
+      holdTimer += dt;
+      if (holdTimer > 0.15) { holdTimer = 0; const p = pick(lastMouse); if (p.point) player.dest = p.point.clone(); }
+    }
+    const sup = player.support;
+    if (sup && !player.action) {
+      const tg = sup.target;
+      const dist = tg.type === "self" ? 0 : distTo(me, tg.obj);
+      if ((tg.type === "monster" && tg.hp <= 0) || player.dead) player.support = null;
+      else if (dist > (SKILLS[sup.id].range || 7)) { moveToward(me, tg.obj.position.x, tg.obj.position.z, D.speed, dt); moving = true; }
+      else {
+        if (tg.type !== "self") me.rotation.y = Math.atan2(tg.obj.position.x - me.position.x, tg.obj.position.z - me.position.z);
+        player.support = null;
+        applySupport(sup.id, sup.lv, tg);
+      }
+    }
+    const t = player.target;
+    if (t) {
+      if (t.type === "monster") {
+        if (t.hp <= 0) player.target = null;
+        else {
+          const pend = player.pendingSkill;
+          const reach = pend ? SKILLS[pend.id].range || 1.6 : D.range;
+          const face = () => (me.rotation.y = Math.atan2(t.obj.position.x - me.position.x, t.obj.position.z - me.position.z));
+          if (player.action) { if (!player.action.spin && !player.action.move) face(); }
+          else if (distTo(me, t.obj) > reach) { moveToward(me, t.obj.position.x, t.obj.position.z, D.speed, dt); moving = true; }
+          else {
+            face();
+            if (pend) {
+              player.pendingSkill = null;
+              if (P.sp >= SKILLS[pend.id].sp(pend.lv)) { doSkill(pend.id, pend.lv, t); player.atkTimer = D.delay; }
+              else log("SP tidak cukup. (Not enough SP.)", "sys");
+            } else if (player.atkTimer <= 0) { doAttack(t); player.atkTimer = D.delay; }
+          }
+        }
+      } else {
+        const reach = t.type === "loot" ? 1.0 : t.type === "chest" ? 1.8 : 2.4;
+        if (distTo(me, t.obj) > reach) { moveToward(me, t.obj.position.x, t.obj.position.z, D.speed, dt); moving = true; }
+        else {
+          player.target = null;
+          if (t.type === "npc") { me.rotation.y = Math.atan2(t.obj.position.x - me.position.x, t.obj.position.z - me.position.z); t.onTalk(); }
+          if (t.type === "loot") {
+            addItem(t.id, t.qty); log(`Mengambil ${ITEMS[t.id].name}${t.qty > 1 ? " x" + t.qty : ""}.`, "loot");
+            removeEntity(t); renderOpenWindows(); renderHotbar();
+          }
+          if (t.type === "portal") {
+            if (t.to.startsWith("@")) { talkDungeon(t.to.slice(1)); return; }
+            if (t.to === "#next") { nextFloor(); return; }
+            if (t.to === "#exit") { finishRun(true); return; }
+            loadMap(t.to, t.toPos); return;
+          }
+          if (t.type === "chest") openChest(t);
+        }
+      }
+    } else if (player.dest) {
+      moving = !moveToward(me, player.dest.x, player.dest.z, D.speed, dt);
+      if (!moving) player.dest = null;
+    }
+  }
+  player.atkTimer -= dt;
+  // ---------- current action (attack / skill animation) ----------
+  const A = player.action;
+  let actionState = null;
+  if (A) {
+    A.t += dt;
+    const k = Math.min(1, A.t / A.dur);
+    actionState = { name: A.pose, k };
+    if (A.move) {
+      const mv = A.move;
+      if (k <= mv.until) {
+        const mk = k / mv.until;
+        me.position.lerpVectors(mv.from, mv.to, mk);
+        me.position.y = mv.height * Math.sin(Math.PI * mk);
+      } else if (mv.back) me.position.lerpVectors(mv.to, mv.from, Math.min(1, (k - mv.until) / (1 - mv.until)));
+      else me.position.y = 0;
+    }
+    if (A.spin) me.rotation.y += dt * 20;
+    A.impacts.forEach(im => { if (!im.done && k >= im.at) { im.done = true; im.fn(); } });
+    if (A.t >= A.dur) {
+      A.impacts.forEach(im => { if (!im.done) { im.done = true; im.fn(); } });
+      me.position.y = 0;
+      player.action = null;
+      A.after && A.after();
+    }
+  }
+  if (player.nudge) {                                   // Pemburu steps back after a shot
+    const n = player.nudge; n.t += dt;
+    me.position.lerpVectors(n.from, n.to, Math.min(1, n.t / n.dur));
+    if (n.t >= n.dur) player.nudge = null;
+  }
+  let dodge = 0;
+  if (player.dodge > 0) { player.dodge -= dt; dodge = player.dodgeDir * Math.sin(Math.PI * Math.max(0, player.dodge) / 0.3); }
+  if (player.flinch > 0) player.flinch -= dt;
+  player.combatT = Math.max(0, (player.combatT || 0) - dt);
+  const inCombat = player.combatT > 0 || (player.target && player.target.type === "monster");
+  animateRig(me, dt, {
+    moving, speed: 1.1, sit: player.sitting, action: actionState,
+    combat: inCombat && !player.dead, style: JOBS[P.job].style,
+    flinch: Math.max(0, player.flinch || 0) / 0.2, dodge,
+  });
+  me.rotation.x = player.dead ? -Math.PI / 2 * 0.95 : 0;
+  if (player.hurt > 0) player.hurt -= dt;
+  // NPCs breathe and look around
+  for (const e of entities) if (e.type === "npc") {
+    let walking = false;
+    const w = e.wander;
+    if (w && !dialogOpen) {
+      if (w.dest) { walking = !moveToward(e.obj, w.dest.x, w.dest.z, 2.2, dt, 0.3); if (!walking) { w.dest = null; w.wait = rand(1.5, 4); } }
+      else if ((w.wait -= dt) <= 0) w.dest = { x: w.home.x + rand(-w.r, w.r), z: w.home.z + rand(-w.r, w.r) };
+    }
+    animateRig(e.obj, dt, { moving: walking, speed: 0.8 });
+    if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
+  }
+  // Blessing timer
+  const bl = player.buffs.berkah;
+  if (bl) { bl.t -= dt; if (bl.t <= 0) { bl.fx.stop(); delete player.buffs.berkah; log("Berkah habis. (Blessing ended.)", "sys"); updateHud(); } }
+  fx.update(dt);
+
+  // ---------- regeneration ----------
+  if (!player.dead) {
+    const toughness = P.skills.regen || 0;
+    player.regenT += dt * (player.sitting ? 2 : 1);
+    if (player.regenT >= (moving ? 99 : 4) && P.hp < D.maxHp) {
+      player.regenT = 0;
+      P.hp = Math.min(D.maxHp, P.hp + Math.max(1, Math.floor(D.maxHp / 200 + P.vit / 5)) + toughness * 2);
+      updateHud();
+    }
+    player.spRegenT += dt * (player.sitting ? 2 : 1);
+    if (player.spRegenT >= 6 && P.sp < D.maxSp) {
+      player.spRegenT = 0;
+      P.sp = Math.min(D.maxSp, P.sp + 1 + Math.floor(D.maxSp / 100 + P.int / 6));
+      updateHud();
+    }
+  }
+
+  // ---------- monsters ----------
+  for (const m of entities) {
+    if (m.type === "monster") updateMonster(m, dt);
+    if (m.type === "portal") m.obj.userData.spin.rotation.z += dt * 1.5;
+    if (m.type === "loot") { m.life -= dt; m.obj.rotation.y += dt; if (m.life <= 0) removeEntity(m); }
+  }
+  respawnQueue = respawnQueue.filter(r => { r.t -= dt; if (r.t <= 0) { spawnMonster(r.kind, r.xr, r.zr); return false; } return true; });
+  envT += dt;
+  if (seaMesh) { seaMesh.material.map.offset.set(envT * 0.01, envT * 0.025); seaMesh.userData.foam.position.z = seaMesh.position.z - 25 + Math.sin(envT * 0.8) * 0.6; }
+  if (world.userData.smoke) world.userData.smoke.children.forEach(p => { p.position.y += dt * 2; p.rotation.y += dt * 0.1; if (p.position.y > 90) p.position.y = 32; });
+  if (P.run) { P.run.t += realDt; runHudT -= realDt; if (runHudT <= 0) { runHudT = 0.5; renderRunHud(); } }
+  updateBossBar();
+
+  // ---------- camera follows player ----------
+  const target = me.position;
+  camera.position.set(
+    target.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
+    target.y + Math.sin(cam.pitch) * cam.dist,
+    target.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
+  camera.lookAt(target.x, target.y + 1, target.z);
+  if (shakeT > 0) { shakeT -= realDt; camera.position.x += rand(-0.15, 0.15); camera.position.y += rand(-0.15, 0.15); }
+  sun.position.set(target.x + 18, 35, target.z + 12);
+  sun.target.position.copy(target);
+
+  // ---------- hover cursor ----------
+  if (lastMouse && !rightDrag) {
+    const p = pick(lastMouse);
+    const e = p.entity;
+    canvas.className = player.cast ? "cast" : !e ? "" : e.type === "monster" ? "attack" : e.type === "loot" ? "pick" : "talk";
+  }
+
+  renderer.render(scene, camera);
+  updateLabels();
+  drawMinimap(realDt);
+  coordT -= dt;
+  if (coordT <= 0) { coordT = 0.3; $("mapCoord").textContent = `${Math.round(me.position.x + 100)}, ${Math.round(me.position.z + 100)}`; }
+}
+
+function updateMonster(m, dt) {
+  const d = m.def, o = m.obj, me = player.obj;
+  if (m.state === "dead") {
+    m.deadT -= dt;
+    const fall = Math.min(1, (1.3 - m.deadT) / 0.35);        // tip over first...
+    o.rotation.z = m.fallDir * (Math.PI / 2) * (1 - Math.pow(1 - fall, 3));
+    if (m.deadT < 0.75) {                                    // ...then sink and fade away
+      o.position.y -= dt * 0.8;
+      o.scale.setScalar(Math.max(0.01, m.deadT / 0.75));
+    }
+    if (m.deadT <= 0) removeEntity(m);
+    return;
+  }
+  m.atkTimer -= dt * (m.cursed > 0 ? 0.6 : 1);
+  if (m.cursed > 0) m.cursed -= dt;
+  let moving = false;
+  // aggressive monsters notice the player
+  if (!m.target && d.aggressive && !player.dead && distTo(o, me) < d.sight) { m.target = "player"; m.state = "chase"; }
+  if (m.target === "player") {
+    if (player.dead || distTo(o, me) > 22) { m.target = null; m.state = "idle"; }
+    else if (distTo(o, me) > d.range) { moveToward(o, me.position.x, me.position.z, d.speed * (m.cursed > 0 ? 0.45 : 1), dt, 0.4); moving = true; }
+    else {
+      o.rotation.y = Math.atan2(me.position.x - o.position.x, me.position.z - o.position.z);
+      if (m.atkTimer <= 0) { monsterAttack(m); m.atkTimer = d.delay; }
+    }
+  } else {
+    // wander
+    if (m.dest) {
+      moving = !moveToward(o, m.dest.x, m.dest.z, d.speed * 0.45, dt, 0.4);
+      if (!moving) { m.dest = null; m.wait = rand(2, 6); }
+    } else if ((m.wait -= dt) <= 0) {
+      m.dest = { x: clamp(m.home.x + rand(-6, 6), -bounds.x + 1, bounds.x - 1), z: clamp(m.home.z + rand(-6, 6), -bounds.z + 1, bounds.z - 1) };
+    }
+  }
+  if (m.flinch > 0) m.flinch -= dt;
+  if (o.userData.rig) {
+    let act = null;
+    if (m.action) { m.action.t += dt; act = { name: m.action.name, k: Math.min(1, m.action.t / m.action.dur) }; if (m.action.t >= m.action.dur) m.action = null; }
+    animateRig(o, dt, { moving, speed: d.speed / 3.2, combat: m.target === "player", style: d.style || (d.model.startsWith("tuyul") ? "twin" : "brawler"),
+                        action: act, flinch: Math.max(0, m.flinch || 0) / 0.22 });
+  } else {
+    resetPose(o.userData.parts);
+    animate(o, moving, dt, d.speed / 3);
+    if (m.flinch > 0) { o.userData.parts.body.rotation.x = -0.45 * (m.flinch / 0.22); o.userData.parts.body.position.z = -0.15 * (m.flinch / 0.22); }
+  }
+  m.anim += dt;
+  animateExtras(o, m.anim, moving);
+  if (d.slam && m.target === "player" && !player.dead) bossSlam(m, dt);
+  o.position.y = d.float ? d.float + Math.sin(m.anim * 2.2) * 0.15 : 0;
+}
+
+const v3 = new THREE.Vector3();
+function updateLabels() {
+  const all = entities.concat([{ obj: player.obj, label: player.label, height: player.height }]);
+  for (const e of all) {
+    v3.copy(e.obj.position); v3.y += (e.height || 2) + 0.25;
+    v3.project(camera);
+    const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && !(e.type === "monster" && e.hp <= 0);
+    e.label.style.display = vis ? "block" : "none";
+    if (!vis) continue;
+    e.label.style.left = ((v3.x + 1) / 2) * innerWidth + "px";
+    e.label.style.top = ((1 - v3.y) / 2) * innerHeight + "px";
+    if (e.type === "monster") {
+      const bar = e.label.querySelector(".mhp");
+      bar.style.visibility = e.hp < e.maxHp ? "visible" : "hidden";
+      bar.firstChild.style.width = (e.hp / e.maxHp) * 100 + "%";
+    }
+  }
+}
+
+// =====================================================================
+// town people
+// =====================================================================
+function townNPCs() {
+  addNPC("kades", "Pak Kades", "Village Head", 4, -6, { shirt: "#3a5a3a", pants: "#2a2a2a", hat: "peci", skin: "#b07a52", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 0 } }, talkKades);
+  addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", hat: "kerudung", hatColor: "#3f6f4f", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
+  addNPC("pandai", "Pak Pandai Besi", "Blacksmith", 10, 7, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 2.6);
+  addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", hat: "kerudung", hatColor: "#e6d7b8", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
+  addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "pendekar", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
+  addNPC("salon", "Mbak Ayu", "Hair Stylist", -18, -7.5, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, talkSalon, 1.2);
+  addNPC("kusir", "Pak Kusir", "Cart Driver · Travel", 7, -10, { shirt: "#5a7a9a", pants: "#2a2a2a", hat: "caping", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 0, face: 0 } }, talkKusir, -0.6);
+  addNPC("kue", "Nenek Kue", "Cake Seller", -7, 12.5, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", hat: "kerudung", hatColor: "#e0d0b0", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0.4);
+  addNPC("penjahit", "Bu Penjahit", "Tailor", 13.5, -14, { shirt: "#3f7f6a", pants: "#2a3a3a", robe: "#2f6a5a", skin: "#d8a47a", look: { gender: "f", hair: 4, hairColor: 2, face: 3 } }, talkTailor, -1.2);
+  addNPC("pengepul", "Koh Ahong", "Collector", 14, 11, { outfit: "saudagar", shirt: "#9a5a2a", pants: "#3a2a1f", skin: "#e0b48a", look: { gender: "m", hair: 8, hairColor: 0, face: 3 } }, talkCollector, -2.2);
+  addNPC("polisi", "Pak Polisi", "Town Guard", 4, -33, { shirt: "#5a4a2a", pants: "#4a3a22", hat: "peci", skin: "#9a6440", sash: "#1c1c1e", weapon: "stick", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, talkGuard, 0);
+  addNPC("pakTua", "Mbah Karto", "Old Storyteller", 27.5, -6, { shirt: "#e8e0d0", pants: "#6a5a4a", hat: "blangkon", hatColor: "#5a3a22", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 5, face: 2 } }, talkElder, -1.6);
+  addNPC("pemain", "Mas Gendhing", "Gamelan Player", -22, 17.5, { shirt: "#2a2a2a", pants: "#2a2a2a", hat: "blangkon", hatColor: "#6b4a2a", skin: "#b07a52", sash: "#b8322a", look: { gender: "m", hair: 0, hairColor: 0, face: 3 } }, talkGamelan, 0);
+  addNPC("budi", "Budi", "Village Kid", -6, 18, { shirt: "#e8443a", pants: "#2a3a6a", skin: "#c98f62", scale: 0.72, look: { gender: "m", hair: 1, hairColor: 0, face: 3 } }, talkKid, 0, 5);
+  addNPC("ani", "Ani", "Village Kid", 18, -4.5, { shirt: "#f2c230", pants: "#e8e0d0", robe: "#f2c230", skin: "#d8a47a", scale: 0.7, look: { gender: "f", hair: 6, hairColor: 1, face: 3 } }, talkKid, 0, 4);
+  addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", hat: "kerudung", hatColor: "#c98aa0", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
+}
+const say = (name, text) => dialog(name, text, [["Tutup (Close)", null]]);
+const WARPS = [["sawah", [-52, 0], 200], ["hutan", [0, 32], 500], ["pantai", [44, 0], 500], ["merapi", [0, 34], 1200]];
+function talkKusir() {
+  dialog("Pak Kusir", "Mau ke mana? Delman siap berangkat!\nWhere to? My cart is ready.",
+    WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Rp`, () => {
+      if (P.zeny < cost) return say("Pak Kusir", "Uangnya kurang, Nak. (Not enough money.)");
+      P.zeny -= cost; updateHud(); loadMap(id, pos);
+    }]).concat([["Tidak jadi (Never mind)", null]]));
+}
+function talkKue() { dialog("Nenek Kue", "Kue lapis, pisang, es dawet... semua buatan Nenek!\nCakes and drinks, all homemade.", [["Beli / Jual (Buy / Sell)", () => openShop("kue")], ["Tutup (Close)", null]]); }
+function talkTailor() { dialog("Bu Penjahit", "Blangkon, baju lurik, rompi... Mau yang mana?\nHeadgear and clothes, sewn by hand.", [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Tutup (Close)", null]]); }
+function talkCollector() {
+  const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
+  const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
+  dialog("Koh Ahong", etc.length ? `Saya beli semua barang bekasmu: ${etc.length} jenis, ${fmt(total)} Rupiah.\nI'll buy all your loot (etc items) at once.` : "Bawa taring, sisik, capit... saya beli semua!\nBring me tusks, scales, claws... I buy them all.",
+    (etc.length ? [[`Jual semua (Sell all) +${fmt(total)} Rp`, () => { etc.forEach(id => removeItem(id, P.inv[id])); P.zeny += total; log(`Menjual semua barang: +${fmt(total)} Rupiah`, "loot"); updateHud(); renderOpenWindows(); save(); }]] : [])
+      .concat([["Beli / Jual satu-satu (Shop)", () => openShop("pengepul")], ["Tutup (Close)", null]]));
+}
+function talkGuard() {
+  say("Pak Polisi", "Jalan utara ke Hutan Bambu (Lv 8-15). Hati-hati Ular Sawah!\nDi timur Gua Hantu ada, tapi masuk hanya kalau sudah Lv 15.\n(North road: Bamboo Forest. The Haunted Cave there needs Lv 15.)");
+}
+function talkElder() {
+  say("Mbah Karto", "Dulu kala, Garuda turun dari langit dan bersarang di puncak Candi Kuno, di kaki Merapi.\nHanya pendekar Lv 28 ke atas yang boleh naik.\n(Long ago the Garuda nested atop the Ancient Temple at Merapi's foot. Only those Lv 28+ may climb.)");
+}
+function talkGamelan() { say("Mas Gendhing", "Dengar gamelan ini... Gong! Kalau capek, duduk saja di pendopo.\n(Listen to the gamelan. Rest here if you're tired.)"); }
+function talkKid() {
+  const lines = ["Kak, aku mau jadi Pendekar kalau besar!\n(I want to be a Pendekar when I grow up!)", "Di pantai ada kepiting segede meja!\n(There are crabs as big as tables at the beach!)",
+    "Jangan masuk Gua Hantu malam-malam ya, Kak...\n(Don't go into the Haunted Cave at night...)", "Main petak umpet yuk!\n(Let's play hide and seek!)"];
+  say("Anak", lines[Math.floor(Math.random() * lines.length)]);
+}
+function talkShopper() { say("Bu Siti", "Harga cabai naik lagi... Eh, Koh Ahong mau beli barang bekasmu tuh.\n(Koh Ahong buys your loot, you know.)"); }
+
+// =====================================================================
+// dungeon runs: three floors, clear each floor to open the way down, boss at the bottom
+// =====================================================================
+function talkDungeon(kind) {
+  const D = DUNGEONS[kind];
+  const best = P.best?.[kind];
+  const info = `${D.name} (${D.en}) · minimal Base Lv ${D.minLv}\n3 lantai. Bersihkan tiap lantai untuk turun. Bos menunggu di bawah.\n(3 floors. Clear each floor to go on. A boss waits at the end.)` +
+               (best ? `\nRekor terbaik (best time): ${fmtTime(best)}` : "");
+  if (P.baseLv < D.minLv) return say(D.keeper, `${info}\n\nKamu belum siap, Nak. Kembali saat Base Lv ${D.minLv}.\n(You're not ready yet.)`);
+  dialog(D.keeper, info, [["Masuk (Start the run)", () => startRun(kind)], ["Nanti (Later)", null]]);
+}
+function startRun(kind) {
+  P.run = { kind, floor: 0, t: 0, kills: 0 };
+  log(`Memulai ${DUNGEONS[kind].name}! Semoga selamat. (Run started.)`, "sys");
+  loadMap(DUNGEONS[kind].floors[0], [0, 18]);
+}
+function nextFloor() {
+  const D = DUNGEONS[P.run.kind];
+  P.run.floor++;
+  loadMap(D.floors[P.run.floor], [0, P.run.floor === 2 ? 14 : 18]);
+  log(`Lantai ${P.run.floor + 1}/3`, "sys");
+}
+function checkFloorClear() {
+  const m = MAPS[mapId];
+  if (!m.dungeon || floorCleared || !P.run) return;
+  if (entities.some(e => e.type === "monster" && e.hp > 0)) return;
+  floorCleared = true;
+  if (m.floor < 3) {
+    log("Lantai bersih! Portal ke lantai berikutnya terbuka. (Floor clear! The way down is open.)", "sys");
+    floatText(headPos(player), "FLOOR CLEAR!", "lvl");
+    addPortal(0, 0, "#next", null, `Turun ke lantai ${m.floor + 1}`, `Floor ${m.floor + 1}`, "#ffcf6a");
+  } else {
+    const t = P.run.t;
+    P.best = P.best || {};
+    const record = !P.best[P.run.kind] || t < P.best[P.run.kind];
+    if (record) P.best[P.run.kind] = t;
+    log(`${DUNGEONS[P.run.kind].name} selesai dalam ${fmtTime(t)}${record ? " · REKOR BARU!" : ""} (Run complete.)`, "sys");
+    floatText(headPos(player), record ? "NEW RECORD!" : "RUN COMPLETE!", "lvl");
+    shake(0.3);
+    const ch = B.chest(); ch.position.set(0, 0, -4); world.add(ch);
+    const e = { type: "chest", obj: ch, height: 1.2, kind: P.run.kind, label: makeLabel("item", "Peti Harta · Treasure Chest") };
+    ch.traverse(o => (o.userData.entity = e)); entities.push(e);
+    addPortal(0, 6, "#exit", null, "Keluar", "Exit", "#8fe0ff");
+    renderRunHud();
+  }
+}
+function openChest(e) {
+  const R = DUNGEONS[e.kind].reward;
+  P.zeny += R.zeny;
+  R.items.forEach(([id, n]) => addItem(id, n));
+  const got = R.rare.filter(([, ch]) => Math.random() < ch).map(([id]) => { addItem(id); return ITEMS[id].name; });
+  log(`Peti harta: +${fmt(R.zeny)} Rupiah, ${R.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", ")}${got.length ? ", " + got.join(", ") : ""}`, "loot");
+  fx.sparkles(e.obj, "#ffd86b", 30, 1.4);
+  removeEntity(e);
+  const open = B.chest(true); open.position.copy(e.obj.position); world.add(open);
+  updateHud(); renderOpenWindows(); renderHotbar();
+}
+function finishRun(done) {
+  const D = DUNGEONS[P.run.kind];
+  P.run = null;
+  loadMap(D.exit[0], D.exit[1]);
+  renderRunHud();
+  if (!done) log("Kamu keluar dari dungeon. (You left the dungeon.)", "sys");
+}
+const fmtTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function renderRunHud() {
+  const box = $("runHud");
+  const m = MAPS[mapId];
+  if (!P?.run || !m?.dungeon) { box.style.display = "none"; return; }
+  const left = entities.filter(e => e.type === "monster" && e.hp > 0).length;
+  box.style.display = "block";
+  box.innerHTML = `<b>${DUNGEONS[P.run.kind].name}</b> · Lantai ${m.floor}/3 · ⏱ ${fmtTime(P.run.t)}<br>` +
+    (floorCleared ? (m.floor < 3 ? "Lantai bersih! Masuk portal. (Floor clear!)" : "Selesai! Buka peti, lalu keluar. (Done! Open the chest.)") : `Monster tersisa: ${left} (left)`) +
+    ` <button id="leaveRun">Keluar (Leave)</button>`;
+  $("leaveRun").onclick = () => dialog("Keluar?", "Tinggalkan dungeon? Progres run ini hilang.\n(Leave the dungeon? This run's progress is lost.)",
+    [["Ya, keluar (Leave)", () => finishRun(false)], ["Tidak (Stay)", null]]);
+}
+function updateBossBar() {
+  const bar = $("bossBar");
+  if (!bossEntity || bossEntity.hp <= 0 || !entities.includes(bossEntity)) { bar.style.display = "none"; return; }
+  bar.style.display = "block";
+  bar.querySelector("b").textContent = `${bossEntity.def.name} · ${bossEntity.def.en}`;
+  bar.querySelector("i").style.width = (bossEntity.hp / bossEntity.maxHp) * 100 + "%";
+  bar.querySelector("em").textContent = `${fmt(bossEntity.hp)} / ${fmt(bossEntity.maxHp)}`;
+}
+// boss area attack: a red ring warns, then everyone inside is hit hard
+function bossSlam(m, dt) {
+  const S = m.def.slam;
+  m.slamT = (m.slamT ?? S.every) - dt;
+  if (m.slamT <= 1.2 && !m.slamRing) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(S.radius - 0.35, S.radius, 40), new THREE.MeshBasicMaterial({ color: "#ff3a2a", transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(m.obj.position.x, 0.06, m.obj.position.z);
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(S.radius, 40), new THREE.MeshBasicMaterial({ color: "#ff3a2a", transparent: true, opacity: 0.15 }));
+    fill.rotation.x = -Math.PI / 2; fill.position.copy(ring.position); fill.position.y = 0.05;
+    world.add(ring, fill); m.slamRing = [ring, fill];
+    log(`${m.def.name}: ${S.name}! (Get out of the red circle!)`, "dmg");
+    m.action = { name: "overhead", t: 0, dur: 1.2 };
+  }
+  if (m.slamRing) {
+    const k = 1 - Math.max(0, m.slamT) / 1.2;
+    m.slamRing[1].scale.setScalar(Math.max(0.01, k));
+  }
+  if (m.slamT <= 0) {
+    const [ring, fill] = m.slamRing; world.remove(ring, fill); m.slamRing = null;
+    m.slamT = S.every;
+    shake(0.35);
+    fx.burst?.(ring.position.clone().setY(0.4), "#ffb03a", 30);
+    if (!player.dead && Math.hypot(player.obj.position.x - ring.position.x, player.obj.position.z - ring.position.z) < S.radius) {
+      const D = derived();
+      const dmg = Math.max(1, Math.round(randi(m.def.atk[0], m.def.atk[1]) * S.mult - D.def));
+      P.hp -= dmg; player.flinch = 0.3; hitFlash(player.obj);
+      floatText(headPos(player), String(dmg), "taken");
+      if (P.hp <= 0) die();
+      updateHud();
+    }
+  }
+}
+
+// =====================================================================
+// character customisation (title screen and Salon Mbak Ayu)
+// =====================================================================
+function renderCreator(box, look, onChange) {
+  const row = (label, inner) => `<div class="cr-row"><span>${label}</span>${inner}</div>`;
+  const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${list[look[key]]}<br><small class="muted">${en[look[key]]}</small></b><button data-next="${key}">›</button></div>`;
+  box.innerHTML =
+    row("Jenis kelamin<br><small class='muted'>Gender</small>", `<div class="cr-pick cr-seg"><button data-g="m" class="${look.gender === "m" ? "on" : ""}">Laki-laki</button><button data-g="f" class="${look.gender === "f" ? "on" : ""}">Perempuan</button></div>`) +
+    row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN)) +
+    row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" style="background:${c}"></button>`).join("")}</div>`) +
+    row("Wajah<br><small class='muted'>Face</small>", pick("face", FACES, FACES_EN)) +
+    row("Kulit<br><small class='muted'>Skin</small>", `<div class="swatches">${SKINS.map((c, i) => `<button class="sw ${look.skin === i ? "on" : ""}" data-sk="${i}" style="background:${c}"></button>`).join("")}</div>`);
+  const counts = { hair: HAIR_STYLES.length, face: FACES.length };
+  const changed = () => { renderCreator(box, look, onChange); onChange(look); };
+  box.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { if (look.gender !== b.dataset.g) { look.gender = b.dataset.g; changed(); } });
+  box.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const k = b.dataset.prev; look[k] = (look[k] - 1 + counts[k]) % counts[k]; changed(); });
+  box.querySelectorAll("[data-next]").forEach(b => b.onclick = () => { const k = b.dataset.next; look[k] = (look[k] + 1) % counts[k]; changed(); });
+  box.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { look.hairColor = +b.dataset.hc; changed(); });
+  box.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => { look.skin = +b.dataset.sk; changed(); });
+}
+
+const SALON_PRICE = 500;
+let salonBackup = null;
+function talkSalon() {
+  dialog("Mbak Ayu", `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Rupiah.`, [
+    ["Ganti gaya (Change style)", () => { salonBackup = { ...P.look }; openWin("salonWin"); }], ["Tutup (Close)", null]]);
+}
+function renderSalon() {
+  const w = $("salonWin");
+  w.innerHTML = `<button class="x" data-close>✕</button><div id="salonCreator"></div><div class="sep"></div>
+    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>Simpan (${SALON_PRICE} Rp)</button><button id="salonCancel">Batal</button></div>`;
+  const look = P.look;
+  renderCreator($("salonCreator"), look, () => rebuildPlayerKeepPos());
+  const restore = () => { if (salonBackup) { P.look = salonBackup; salonBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
+  $("salonOk").onclick = () => {
+    if (P.zeny < SALON_PRICE) return;
+    P.zeny -= SALON_PRICE; salonBackup = null; w.classList.remove("open");
+    log("Gaya baru! (New look saved.)", "sys"); fx.sparkles(player.obj, "#ff9bd2", 20, 1.2); updateHud(); save();
+  };
+  $("salonCancel").onclick = restore;
+  w.querySelector("[data-close]").onclick = restore;
+}
+function rebuildPlayerKeepPos() {
+  const pos = player.obj.position.clone(), rot = player.obj.rotation.y;
+  buildPlayerModel();
+  player.obj.position.copy(pos); player.obj.rotation.y = rot;
+}
+
+// =====================================================================
+// start
+// =====================================================================
+const existing = loadSave();
+if (existing) {
+  $("nameInput").value = existing.name;
+  $("startBtn").textContent = `Lanjutkan sebagai ${existing.name} (Continue)`;
+} else $("newBtn").style.display = "none";
+
+function begin(data) {
+  P = data;
+  P.job = P.job || "novice";
+  if (preview) { scene.remove(preview); preview = null; }
+  document.body.classList.remove("titling");
+  player.obj.visible = true;
+  $("title").style.display = "none";
+  buildPlayerModel();
+  const D = derived();
+  if (P.hp <= 1) { P.hp = D.maxHp; P.sp = D.maxSp; }
+  loadMap(P.map || "kota", P.pos || [0, 6]);
+  updateHud();
+  renderHotbar();
+  if (!existing || data !== existing) {
+    log(`Selamat datang di Legenda Nusa, ${P.name}!`, "sys");
+    log("Kamu punya 48 status points. Buka Status (Alt+A) untuk membaginya.", "sys");
+    log("Bicara dengan Pak Kades (berpeci) untuk misi pertama.", "npc");
+    openWin("helpWin");
+  } else log(`Selamat datang kembali, ${P.name}!`, "sys");
+}
+$("startBtn").onclick = () => {
+  if (existing) return begin(existing);
+  const name = $("nameInput").value.trim() || "Pengembara";
+  const np = newPlayer(name); np.look = { ...previewLook };
+  begin(np);
+};
+$("newBtn").onclick = () => {
+  if (!creatingNew) {
+    // first click: show the creator for a new character
+    creatingNew = true;
+    previewLook = defaultLook("m");
+    $("creator").style.display = "block";
+    renderCreator($("creator"), previewLook, buildPreview);
+    buildPreview();
+    $("newBtn").textContent = "Buat karakter baru (Create)";
+    $("startBtn").style.display = "none";
+    $("nameInput").value = "";
+    return;
+  }
+  if (existing && !confirm("Start a new character? Your current progress will be replaced.")) return;
+  const name = $("nameInput").value.trim() || "Pengembara";
+  localStorage.removeItem(SAVE_KEY);
+  const np = newPlayer(name); np.look = { ...previewLook };
+  begin(np);
+};
+$("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") $("startBtn").click(); });
+
+// title screen: the town in the background and a live preview of your character
+let preview = null, previewLook = existing?.look ? { ...existing.look } : defaultLook("m"), previewDrag = null;
+function buildPreview() {
+  if (preview) scene.remove(preview);
+  const job = existing && !creatingNew ? existing.job || "novice" : "novice";
+  const L = JOBS[job].look;
+  const w = existing && !creatingNew ? existing.equip?.weapon : "pisau_dapur";
+  preview = character({ outfit: job, look: previewLook, shirt: L.shirt, pants: L.pants, hat: L.hat, hatColor: L.hatColor, robe: L.robe, sash: L.sash,
+                        mask: L.mask, weapon: w, hand: w ? ITEMS[w].hand || "right" : "right" });
+  preview.position.set(0, 0, 18);
+  preview.rotation.y = previewRot;
+  scene.add(preview);
+}
+let previewRot = 0.4, creatingNew = !existing;
+(function titleBackdrop() {
+  document.body.classList.add("titling");
+  P = newPlayer("x");
+  buildPlayerModel();
+  player.obj.visible = false;
+  player.label.style.display = "none";
+  mapId = "kota";
+  MAPS.kota.build();
+  entities.forEach(e => (e.label.style.display = "none"));
+  P = null;
+  buildPreview();
+  if (existing) $("creator").style.display = "none";
+  else renderCreator($("creator"), previewLook, buildPreview);
+})();
+canvas.addEventListener("pointerdown", ev => { if (!P) previewDrag = { x: ev.clientX, r: previewRot }; });
+addEventListener("pointermove", ev => { if (!P && previewDrag) previewRot = previewDrag.r + (ev.clientX - previewDrag.x) * 0.01; });
+addEventListener("pointerup", () => (previewDrag = null));
+function titleFrame(dt) {
+  if (!preview) return;
+  if (!previewDrag) previewRot += dt * 0.25;
+  preview.rotation.y = previewRot;
+  animateRig(preview, dt, {});
+  const wide = innerWidth / innerHeight > 1.2;
+  const off = wide ? -1.35 : 0;                                   // character sits to the right of the menu
+  preview.position.x = 0;
+  camera.position.set(off * 1.6, 1.3, 23.6);
+  camera.lookAt(off * 1.6, 1.0, 18);
+}
+requestAnimationFrame(frame);
+
+// test hooks (only with ?debug in the address)
+if (location.search.includes("debug")) window.__ln = { get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, get mapId() { return mapId; }, get SELF() { return SELF; } };

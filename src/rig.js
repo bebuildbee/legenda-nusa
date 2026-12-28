@@ -1,0 +1,497 @@
+// Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
+// a full joint rig (spine, neck, elbows, knees) and a blended animation system.
+import * as THREE from "./lib/three.min.js";
+import { weaponMesh } from "./models.js";
+import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
+
+// ---------------------------------------------------------------------
+// materials: cel shading + dark outline (inverted hull)
+// ---------------------------------------------------------------------
+const grad = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
+grad.magFilter = grad.minFilter = THREE.NearestFilter;
+grad.needsUpdate = true;
+const toonCache = new Map();
+export function toon(color, extra = {}) {
+  const key = color + JSON.stringify(extra);
+  if (!toonCache.has(key)) toonCache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra }));
+  return toonCache.get(key);
+}
+const OUTLINE = new THREE.MeshBasicMaterial({ color: "#2a1d17", side: THREE.BackSide });
+function part(geo, material, x = 0, y = 0, z = 0, outline = 1.07) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  if (outline) {
+    const o = new THREE.Mesh(geo, OUTLINE);
+    o.scale.setScalar(outline);
+    o.userData.noFlash = true;
+    m.add(o);
+  }
+  return m;
+}
+const sph = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
+const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
+
+// ---------------------------------------------------------------------
+// customisation options
+// ---------------------------------------------------------------------
+export const HAIR_STYLES = ["Pendek", "Jabrik", "Poni", "Panjang", "Kuncir", "Sanggul", "Kepang", "Ikal", "Belah Tengah"];
+export const HAIR_STYLES_EN = ["Short", "Spiky", "Bangs", "Long", "Ponytail", "Bun", "Twin braids", "Curly", "Middle part"];
+export const HAIR_COLORS = ["#1d1714", "#3b2a1f", "#6b4226", "#a8743f", "#d8b46a", "#c9c9c9", "#9b2f2f", "#2f4f9b", "#2f7a52", "#7a3f9b"];
+export const FACES = ["Ramah", "Tegas", "Lembut", "Ceria", "Dingin", "Semangat"];
+export const FACES_EN = ["Friendly", "Sharp", "Gentle", "Cheerful", "Cool", "Spirited"];
+export const SKINS = ["#f4d2ae", "#e3b38b", "#c98f62", "#a8714a", "#7a4e32"];
+export const defaultLook = gender => ({ gender, hair: gender === "f" ? 3 : 0, hairColor: 1, face: gender === "f" ? 2 : 0, skin: 2 });
+
+// ---------------------------------------------------------------------
+// build a character
+// o: { look:{gender,hair,hairColor,face,skin}, shirt, pants, shoes, hat, hatColor, sash, mask, robe,
+//      weapon, hand, scale, tuyul, angry }
+// ---------------------------------------------------------------------
+export function character(o = {}) {
+  const look = { ...defaultLook("m"), ...(o.look || {}) };
+  const female = look.gender === "f";
+  const skinC = o.skinColor || SKINS[look.skin];
+  const skin = toon(skinC), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
+  const shoes = toon(o.shoes || "#3b2a20"), hairM = toon(o.hairColor || HAIR_COLORS[look.hairColor]);
+  const tuyul = !!o.tuyul;
+
+  const root = new THREE.Group();
+  const J = {};                                       // joints
+  // hips (pelvis) carries everything above the legs
+  J.hips = grp(0, tuyul ? 0.5 : 0.8, 0);
+  root.add(J.hips);
+  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : pants, 0, 0, 0);
+  pelvis.scale.set(female ? 1.3 : 1.2, 0.85, 0.95);
+  J.hips.add(pelvis);
+
+  // spine + torso (lathe gives a smooth tapered body)
+  J.spine = grp(0, 0.05, 0);
+  J.hips.add(J.spine);
+  const prof = female
+    ? [[0.16, 0], [0.15, 0.1], [0.14, 0.2], [0.18, 0.32], [0.19, 0.4], [0.15, 0.5], [0.07, 0.56]]
+    : [[0.16, 0], [0.17, 0.1], [0.17, 0.22], [0.21, 0.36], [0.22, 0.45], [0.15, 0.54], [0.07, 0.57]];
+  const torsoScale = tuyul ? 0.7 : 1;
+  const outfit = !tuyul && o.outfit;
+  const torso = part(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28), tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
+  torso.scale.set(torsoScale, torsoScale, torsoScale * 0.78);
+  J.spine.add(torso);
+  const top = 0.56 * torsoScale;
+  if (o.sash && !outfit) {
+    const s = part(new THREE.TorusGeometry(0.17, 0.035, 8, 24), toon(o.sash), 0, 0.03, 0, 0);
+    s.rotation.x = Math.PI / 2; s.scale.set(1, 0.78, 1);
+    J.spine.add(s);
+  }
+  if (o.robe) {         // long robe / skirt flaring from the waist
+    const robe = part(new THREE.LatheGeometry([[0.17, 0.05], [0.2, -0.1], [0.27, -0.4], [0.31, -0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 24, 0, Math.PI * 2),
+      (outfit && outfitRobeMat(outfit, toon)) || toon(o.robe, { side: THREE.DoubleSide }), 0, 0, 0, 0);
+    robe.scale.z = 0.85;
+    J.hips.add(robe);
+  }
+
+  // neck + head
+  J.neck = grp(0, top, 0);
+  J.spine.add(J.neck);
+  J.neck.add(part(cap(0.05, 0.05), skin, 0, 0.03, 0, 0));
+  const headR = tuyul ? 0.34 : 0.27;
+  J.head = grp(0, 0.1 + headR * 0.9, 0.01);
+  J.neck.add(J.head);
+  const headM = part(sph(headR, 24, 18), skin);
+  headM.scale.set(1, 1.04, 0.97);
+  J.head.add(headM);
+  // ears
+  [-1, 1].forEach(s => J.head.add(part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02, 0, tuyul ? 1.1 : 0)));
+  face(J.head, tuyul ? -1 : look.face, headR, female, o);
+  if (!tuyul && o.hat !== "kerudung") hair(J.head, look.hair, hairM, headR);
+  hat(J.head, o, headR);
+
+  // arms: shoulder -> elbow -> hand
+  const arm = side => {
+    const sh = grp(side * (female ? 0.19 : 0.215) * torsoScale, top - 0.08, 0);
+    J.spine.add(sh);
+    sh.rotation.z = side * 0.12;
+    sh.add(part(sph(0.07, 12, 10), tuyul ? skin : shirt, 0, 0, 0, 0));
+    sh.add(part(cap(0.052, 0.17), tuyul ? skin : shirt, 0, -0.12, 0));
+    const el = grp(0, -0.25, 0);
+    sh.add(el);
+    el.add(part(cap(0.047, 0.15), skin, 0, -0.1, 0));
+    const hand = grp(0, -0.22, 0);
+    el.add(hand);
+    hand.add(part(sph(0.055, 12, 10), skin, 0, 0, 0.005));
+    return { sh, el, hand };
+  };
+  const L = arm(-1), R = arm(1);
+  J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
+  J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
+
+  // legs: hip -> knee -> foot
+  const leg = side => {
+    const hip = grp(side * 0.095, -0.04, 0);
+    J.hips.add(hip);
+    const thighLen = tuyul ? 0.1 : 0.2, shinLen = tuyul ? 0.08 : 0.2;
+    hip.add(part(cap(0.072, thighLen), tuyul ? skin : pants, 0, -(thighLen / 2 + 0.06), 0));
+    const kn = grp(0, -(thighLen + 0.13), 0);
+    hip.add(kn);
+    kn.add(part(cap(0.06, shinLen), tuyul ? skin : pants, 0, -(shinLen / 2 + 0.05), 0));
+    const foot = grp(0, -(shinLen + 0.12), 0);
+    kn.add(foot);
+    const shoe = part(sph(0.07, 14, 10), tuyul ? skin : shoes, 0, -0.005, 0.045);
+    shoe.scale.set(1, 0.62, 1.6);
+    foot.add(shoe);
+    return { hip, kn };
+  };
+  const LL = leg(-1), RL = leg(1);
+  J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn;
+
+  if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female });
+
+  // weapon in hand
+  if (o.weapon) {
+    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); h.add(w); };
+    if (o.hand === "left") put(J.lHand);
+    else { put(J.rHand); if (o.hand === "both") put(J.lHand); }
+  }
+
+  root.scale.setScalar(o.scale || 1);
+  root.userData.rig = J;
+  root.userData.kind = "rig";
+  root.userData.height = (tuyul ? 1.45 : 1.95) * (o.scale || 1);
+  root.userData.anim = { t: Math.random() * 10, rest: {} };
+  // remember the rest rotation of each joint so poses add on top of it
+  for (const k of Object.keys(J)) root.userData.anim.rest[k] = J[k].rotation.clone();
+  root.userData.anim.hipsY = J.hips.position.y;
+  return root;
+}
+
+// ---------------------------------------------------------------------
+// face styles
+// ---------------------------------------------------------------------
+function face(head, style, r, female, o) {
+  const z = r * 0.9;
+  const eyeY = -0.01;
+  const white = toon("#ffffff"), dark = new THREE.MeshBasicMaterial({ color: "#2b1d16" });
+  const glow = new THREE.MeshBasicMaterial({ color: "#fff27a" });
+  const add = (geo, m, x, y, zz, sx = 1, sy = 1, sz = 1, rz = 0) => {
+    const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, y, zz); mesh.scale.set(sx, sy, sz); mesh.rotation.z = rz;
+    head.add(mesh); return mesh;
+  };
+  if (style === -1) {                      // tuyul: glowing yellow eyes, no brows
+    [-1, 1].forEach(s => add(sph(0.06, 12, 10), glow, s * 0.12, 0, z * 0.95, 1, 1.2, 0.5));
+    add(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), dark, 0, -0.13, z * 0.93, 1, 1, 1, Math.PI);
+    return;
+  }
+  const P = [
+    { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" },     // Ramah
+    { ew: 1.05, eh: 0.8, tilt: 0.25, brow: -0.35, mouth: "flat" }, // Tegas
+    { ew: 1.1, eh: 1.35, tilt: -0.1, brow: 0.2, mouth: "smile" },  // Lembut
+    { ew: 1, eh: 1, tilt: 0, brow: 0.15, mouth: "open", closed: true }, // Ceria
+    { ew: 1, eh: 0.75, tilt: 0.1, brow: -0.1, mouth: "flat", lid: true }, // Dingin
+    { ew: 1.15, eh: 1.4, tilt: 0, brow: -0.15, mouth: "open" },  // Semangat
+  ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
+  [-1, 1].forEach(s => {
+    const x = s * 0.1;
+    if (P.closed) {                        // happy closed eyes ^ ^
+      add(new THREE.TorusGeometry(0.04, 0.011, 6, 12, Math.PI), dark, x, eyeY, z * 0.97);
+    } else {
+      add(sph(0.058, 14, 10), white, x, eyeY, z * 0.93, P.ew, P.eh, 0.45, s * P.tilt);
+      add(sph(0.043, 14, 10), dark, x + s * 0.004, eyeY - 0.005, z * 0.97, P.ew, P.eh, 0.45, s * P.tilt);
+      add(sph(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }), x - 0.012, eyeY + 0.025, z * 1.0);
+      if (P.lid) add(sph(0.06, 12, 8), toon(o.skinColor || SKINS[(o.look || {}).skin ?? 2]), x, eyeY + 0.04, z * 0.95, P.ew * 1.05, 0.6, 0.5, s * P.tilt);
+    }
+    // eyebrow
+    add(new THREE.BoxGeometry(0.07, 0.012, 0.01), dark, x, eyeY + 0.085 + (P.brow > 0 ? 0.01 : 0), z * 0.95, 1, 1, 1, -s * P.brow);
+  });
+  if (P.mouth === "smile") add(new THREE.TorusGeometry(0.035, 0.008, 6, 12, Math.PI), dark, 0, -0.1, z * 0.96, 1, 1, 1, Math.PI);
+  else if (P.mouth === "open") add(sph(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: "#7a2a2a" }), 0, -0.11, z * 0.95, 1.2, 0.8, 0.4);
+  else add(new THREE.BoxGeometry(0.05, 0.008, 0.01), dark, 0, -0.1, z * 0.97);
+  if (female) [-1, 1].forEach(s => add(sph(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#f19a9a", transparent: true, opacity: 0.5 }), s * 0.16, -0.06, z * 0.88, 1.3, 0.7, 0.3));
+  if (o.mask) {
+    const m = part(new THREE.TorusGeometry(r * 0.98, 0.04, 6, 24), toon("#111111"), 0, 0.0, 0, 0);
+    m.rotation.x = Math.PI / 2;
+    head.add(m);
+  }
+}
+
+// ---------------------------------------------------------------------
+// hair styles (sit on the head group)
+// ---------------------------------------------------------------------
+function hair(head, style, m, r) {
+  const g = new THREE.Group();
+  head.add(g);
+  // base cap tilted back so the forehead and eyes stay visible
+  const capM = part(new THREE.SphereGeometry(r * 1.07, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), m, 0, 0.02, -0.015, 1.04);
+  capM.rotation.x = -0.42;
+  g.add(capM);
+  const blob = (x, y, z, rr, sx = 1, sy = 1, sz = 1) => { const b = part(sph(rr, 14, 10), m, x, y, z, 1.06); b.scale.set(sx, sy, sz); g.add(b); return b; };
+  const lock = (x, y, z, rr, len, rx = 0, rz = 0) => { const c = part(cap(rr, len), m, x, y, z, 1.06); c.rotation.set(rx, 0, rz); g.add(c); return c; };
+  // side tufts that every style shares (cover the top of the ears)
+  [-1, 1].forEach(s => blob(s * r * 0.92, 0.03, -0.02, 0.09, 0.7, 1.1, 1.1));
+  switch (style) {
+    case 0: // Pendek
+      blob(0, r * 0.62, r * 0.55, 0.11, 1.9, 0.6, 0.7);
+      break;
+    case 1: // Jabrik
+      for (let i = 0; i < 11; i++) {
+        const a = (i / 11) * Math.PI * 2;
+        const c = part(new THREE.ConeGeometry(0.075, 0.24, 8), m, Math.cos(a) * r * 0.55, r * 0.8, Math.sin(a) * r * 0.5 - 0.04, 1.06);
+        c.rotation.set(Math.sin(a) * 0.9 - 0.3, 0, -Math.cos(a) * 0.9);
+        g.add(c);
+      }
+      blob(0, r * 0.6, r * 0.6, 0.1, 1.8, 0.6, 0.7);
+      break;
+    case 2: // Poni (bangs)
+      blob(0, r * 0.5, r * 0.68, 0.13, 2.1, 0.75, 0.6);
+      [-1, 1].forEach(s => lock(s * r * 0.75, -0.06, r * 0.35, 0.05, 0.14, 0, s * 0.1));
+      break;
+    case 3: // Panjang (long straight)
+      blob(0, r * 0.58, r * 0.6, 0.11, 2, 0.6, 0.7);
+      { const back = part(cap(r * 0.85, 0.42), m, 0, -0.22, -r * 0.45, 1.05); back.scale.set(1, 1, 0.55); g.add(back); }
+      [-1, 1].forEach(s => lock(s * r * 0.86, -0.18, r * 0.05, 0.06, 0.38, 0, s * 0.06));
+      break;
+    case 4: // Kuncir (ponytail)
+      blob(0, r * 0.58, r * 0.62, 0.1, 1.9, 0.6, 0.7);
+      blob(0, r * 0.35, -r * 0.95, 0.07);
+      lock(0, -0.05, -r * 1.25, 0.08, 0.35, 0.45, 0);
+      break;
+    case 5: // Sanggul (bun)
+      blob(0, r * 0.55, r * 0.62, 0.1, 1.9, 0.6, 0.7);
+      blob(0, r * 0.85, -r * 0.6, 0.13);
+      break;
+    case 6: // Kepang (twin braids)
+      blob(0, r * 0.55, r * 0.66, 0.11, 2, 0.65, 0.65);
+      [-1, 1].forEach(s => { for (let i = 0; i < 5; i++) blob(s * r * 0.9, -0.12 - i * 0.085, -0.02 + i * 0.012, 0.055 - i * 0.004); });
+      break;
+    case 7: // Ikal (curly)
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2, b = 0.3 + (i % 3) * 0.28;
+        blob(Math.cos(a) * r * Math.cos(b) * 1.0, r * Math.sin(b) * 1.0 + 0.02, Math.sin(a) * r * Math.cos(b) * 0.95 - 0.04, 0.09);
+      }
+      break;
+    case 8: // Belah tengah (middle part, chin length)
+      [-1, 1].forEach(s => {
+        const sweep = blob(s * r * 0.35, r * 0.62, r * 0.55, 0.1, 1.3, 0.6, 0.7); sweep.rotation.z = s * 0.4;
+        lock(s * r * 0.85, -0.08, r * 0.15, 0.07, 0.2, 0, s * 0.08);
+      });
+      { const back = part(cap(r * 0.8, 0.12), m, 0, -0.08, -r * 0.5, 1.05); back.scale.set(1.05, 1, 0.6); g.add(back); }
+      break;
+  }
+}
+
+// ---------------------------------------------------------------------
+// headgear
+// ---------------------------------------------------------------------
+function hat(head, o, r) {
+  const c = toon(o.hatColor || "#b23a2e");
+  if (o.hat === "bandana") {
+    const b = part(new THREE.TorusGeometry(r * 1.02, 0.04, 8, 28), c, 0, 0.08, 0, 0);
+    b.rotation.x = Math.PI / 2 - 0.25; head.add(b);
+    const k = part(sph(0.06, 10, 8), c, 0, 0.06, -r * 1.05); head.add(k);
+    [-1, 1].forEach(s => { const t = part(cap(0.03, 0.12), c, s * 0.05, -0.02, -r * 1.1); t.rotation.set(0.4, 0, s * 0.4); head.add(t); });
+  } else if (o.hat === "peci") {
+    head.add(part(new THREE.CylinderGeometry(r * 0.88, r * 0.95, 0.16, 24), toon("#1b1b1b"), 0, r * 0.82, -0.02));
+  } else if (o.hat === "caping") {
+    head.add(part(new THREE.ConeGeometry(r * 2.1, 0.3, 24), toon("#d9b26a"), 0, r * 1.05, 0));
+  } else if (o.hat === "blangkon") {
+    head.add(part(new THREE.CylinderGeometry(r * 1.02, r * 1.05, 0.15, 24), c, 0, r * 0.72, -0.02));
+    const k = part(sph(0.09, 12, 10), c, 0, r * 0.45, -r * 1.0); k.scale.set(1, 0.8, 0.7); head.add(k);
+  } else if (o.hat === "kerudung") {
+    const k = part(sph(r * 1.12, 24, 16), c, 0, 0.0, -0.03);
+    k.scale.set(1.02, 1.08, 1.05);
+    head.add(k);
+    // open the face: a skin-coloured disc in front so the face shows through
+    const faceHole = part(new THREE.CircleGeometry(r * 0.78, 24), toon(o.skinColor || SKINS[(o.look || {}).skin ?? 2]), 0, -0.02, r * 1.0, 0);
+    head.add(faceHole);
+    // re-add the face in front of the hole
+    face(head, (o.look || {}).face ?? 2, r * 1.06, (o.look || {}).gender === "f", o);
+    const drape = part(cap(r * 0.9, 0.12), c, 0, -r * 0.95, -0.05, 1.05); drape.scale.set(1.15, 0.7, 1); head.add(drape);
+  }
+}
+
+// =====================================================================
+// animation
+// =====================================================================
+const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "lHip", "lKn", "rHip", "rKn"];
+const ease = k => 0.5 - Math.cos(Math.PI * k) / 2;
+const bell = k => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
+const lerp = (a, b, k) => a + (b - a) * k;
+function strike(k, w, a, b, rest = 0) {      // wind up to a, snap to b, settle back to rest
+  if (k < w) return lerp(rest, a, ease(k / w));
+  const t = (k - w) / (1 - w);
+  if (t < 0.3) return lerp(a, b, t / 0.3);
+  return lerp(b, rest, ease((t - 0.3) / 0.7));
+}
+
+// ---------- base layers ----------
+function idle(t) {
+  const br = Math.sin(t * 1.7);
+  return {
+    spine: [0.025 * br, 0, 0], neck: [-0.02 * br, 0, 0], head: [0, Math.sin(t * 0.37) * 0.18, Math.sin(t * 0.23) * 0.04],
+    lSh: [0.03 * br, 0, -0.08], rSh: [0.03 * br, 0, 0.08], lEl: [-0.15, 0, 0], rEl: [-0.15, 0, 0],
+    hips: [0, 0, Math.sin(t * 0.5) * 0.025], lHip: [0, 0, -0.02], rHip: [0, 0, 0.02], lKn: [0.04, 0, 0], rKn: [0.04, 0, 0],
+    y: 0.006 * br,
+  };
+}
+function walk(t, amt = 1) {
+  const s = Math.sin(t), c = Math.cos(t);
+  return {
+    hips: [0, 0.1 * s * amt, 0.04 * s * amt], spine: [0.09 * amt, -0.16 * s * amt, 0], neck: [0, 0, 0], head: [-0.05, 0.1 * s * amt, 0],
+    lHip: [-0.6 * s * amt, 0, 0], rHip: [0.6 * s * amt, 0, 0],
+    lKn: [0.12 + 0.85 * Math.max(0, Math.sin(t + 1.4)) * amt, 0, 0], rKn: [0.12 + 0.85 * Math.max(0, Math.sin(t + Math.PI + 1.4)) * amt, 0, 0],
+    lSh: [0.5 * s * amt, 0, -0.1], rSh: [-0.5 * s * amt, 0, 0.1],
+    lEl: [-0.35 - 0.35 * Math.max(0, -s) * amt, 0, 0], rEl: [-0.35 - 0.35 * Math.max(0, s) * amt, 0, 0],
+    y: 0.045 * Math.abs(c) * amt - 0.02 * amt,
+  };
+}
+// combat-ready stance for each job style (when fighting)
+function combatIdle(style, t) {
+  const b = Math.sin(t * 4.2), slow = Math.sin(t * 1.6);
+  switch (style) {
+    case "melee": return {   // Pendekar: low kuda-kuda, sword back, open palm forward
+      hips: [0, -0.35, 0], spine: [0.1, -0.15, 0], head: [0, 0.45, 0], neck: [0, 0, 0],
+      lHip: [-0.45, 0, -0.35], lKn: [0.75, 0, 0], rHip: [0.3, 0, 0.35], rKn: [0.75, 0, 0],
+      rSh: [0.55, 0, 0.35], rEl: [-0.5, 0, 0], lSh: [-1.35, 0, -0.15], lEl: [-0.25, 0, 0], y: -0.15 + 0.015 * slow };
+    case "magic": return {   // Dukun: palm out, other hand at the chest, swaying
+      hips: [0, -0.2, 0], spine: [0.04 * slow, -0.1, 0], head: [0, 0.15, 0], neck: [0, 0, 0],
+      lSh: [-1.15, 0.1, -0.2], lEl: [-0.55 + 0.08 * slow, 0, 0], rSh: [-0.5, 0, 0.25], rEl: [-1.7, 0, 0],
+      lHip: [-0.15, 0, -0.08], rHip: [0.12, 0, 0.08], lKn: [0.2, 0, 0], rKn: [0.2, 0, 0], y: 0.02 * slow };
+    case "bow": return {     // Pemburu: side stance, bow held forward low
+      hips: [0, -0.55, 0], spine: [0.05, -0.2, 0], head: [0, 0.7, 0], neck: [0, 0, 0],
+      lSh: [-1.1, 0, -0.35], lEl: [-0.15, 0, 0], rSh: [-0.35, 0, 0.2], rEl: [-1.1, 0, 0],
+      lHip: [-0.35, 0, -0.2], lKn: [0.4, 0, 0], rHip: [0.3, 0, 0.2], rKn: [0.35, 0, 0], y: -0.06 + 0.01 * slow };
+    case "twin": return {    // Maling: low crouch, bouncing, knives forward
+      hips: [0.0, -0.25, 0], spine: [0.35, 0, 0], head: [-0.3, 0.2, 0], neck: [0, 0, 0],
+      lSh: [-0.8, 0, -0.25], lEl: [-1.3, 0, 0], rSh: [-1.0, 0, 0.25], rEl: [-1.1, 0, 0],
+      lHip: [-0.65, 0, -0.25], lKn: [1.1, 0, 0], rHip: [-0.1, 0, 0.25], rKn: [0.9, 0, 0], y: -0.2 + 0.035 * Math.abs(b) };
+    case "staff": return {   // Tabib: staff planted, calm
+      hips: [0, 0, 0], spine: [0.02 * slow, 0, 0], head: [0.05, 0, 0], neck: [0, 0, 0],
+      rSh: [-0.45, 0, 0.3], rEl: [-1.2, 0, 0], lSh: [-0.6, 0, -0.1], lEl: [-1.4, 0, 0],
+      lHip: [-0.1, 0, -0.08], rHip: [0.08, 0, 0.08], lKn: [0.1, 0, 0], rKn: [0.1, 0, 0], y: 0.005 * slow };
+    case "heavy": return {   // Saudagar / brawlers: weapon on the shoulder, feet apart
+      hips: [0, 0.2, 0], spine: [-0.05, 0.15, 0], head: [0, -0.15, 0], neck: [0, 0, 0],
+      rSh: [-2.55, 0, 0.25], rEl: [-1.9, 0, 0], lSh: [-0.35, 0, -0.25], lEl: [-0.7, 0, 0],
+      lHip: [-0.2, 0, -0.22], rHip: [0.15, 0, 0.22], lKn: [0.25, 0, 0], rKn: [0.25, 0, 0], y: -0.04 + 0.01 * slow };
+    case "brawler": return { // Preman: fists up, bouncing
+      hips: [0, -0.3, 0], spine: [0.15, -0.1, 0], head: [-0.1, 0.25, 0], neck: [0, 0, 0],
+      lSh: [-1.2, 0, -0.3], lEl: [-1.9, 0, 0], rSh: [-0.9, 0, 0.35], rEl: [-2.0, 0, 0],
+      lHip: [-0.35, 0, -0.18], lKn: [0.5, 0, 0], rHip: [0.25, 0, 0.18], rKn: [0.45, 0, 0], y: -0.06 + 0.025 * Math.abs(b) };
+    default: return {        // Pengangguran: nervous guard, knife forward
+      hips: [0, -0.2, 0], spine: [0.12, 0, 0], head: [-0.1, 0.15, 0], neck: [0, 0, 0],
+      rSh: [-0.7, 0, 0.2], rEl: [-1.1, 0, 0], lSh: [-0.6, 0, -0.25], lEl: [-1.5, 0, 0],
+      lHip: [-0.3, 0, -0.12], lKn: [0.45, 0, 0], rHip: [0.25, 0, 0.12], rKn: [0.4, 0, 0], y: -0.06 + 0.02 * Math.abs(b) };
+  }
+}
+const SIT = { hips: [0, 0, 0], spine: [0.15, 0, 0], head: [0.1, 0, 0], lHip: [-1.5, 0, -0.25], rHip: [-1.5, 0, 0.25],
+              lKn: [1.6, 0, 0], rKn: [1.6, 0, 0], lSh: [-0.4, 0, -0.1], rSh: [-0.4, 0, 0.1], lEl: [-0.8, 0, 0], rEl: [-0.8, 0, 0], y: -0.5 };
+
+// ---------- actions (attacks and skills), k = 0..1 ----------
+export const ACTIONS = {
+  swing: k => ({ rSh: [strike(k, 0.35, -2.5, 0.3), 0, 0.2], rEl: [strike(k, 0.35, -1.4, -0.1), 0, 0], spine: [0.1, strike(k, 0.35, -0.35, 0.4), 0],
+                 lSh: [-0.5, 0, -0.2], lEl: [-1.2, 0, 0], lHip: [-0.3, 0, -0.1], lKn: [0.35, 0, 0], rHip: [0.2, 0, 0.1], rKn: [0.3, 0, 0] }),
+  punch: k => ({ rSh: [strike(k, 0.3, -0.6, -1.6), 0, 0.15], rEl: [strike(k, 0.3, -2.2, -0.1), 0, 0], spine: [0.15, strike(k, 0.3, -0.4, 0.45), 0],
+                 lSh: [-1.2, 0, -0.3], lEl: [-1.9, 0, 0], lHip: [-0.4, 0, -0.15], lKn: [0.5, 0, 0], rHip: [0.3, 0, 0.15], rKn: [0.4, 0, 0], y: -0.05 }),
+  // Pendekar 3-hit combo
+  slash1: k => ({ ...KUDA, rSh: [strike(k, 0.3, -2.7, 0.1), 0, strike(k, 0.3, 0.7, -0.8)], rEl: [strike(k, 0.3, -1.2, -0.1), 0, 0],
+                  spine: [0.1, strike(k, 0.3, 0.6, -0.7), 0], head: [0, strike(k, 0.3, -0.3, 0.4), 0], lSh: [-1.0, 0, -0.4], lEl: [-0.6, 0, 0] }),
+  slash2: k => ({ ...KUDA, rSh: [strike(k, 0.3, -0.5, -2.2), 0, strike(k, 0.3, -1.1, 0.9)], rEl: [strike(k, 0.3, -0.2, -0.6), 0, 0],
+                  spine: [0.1, strike(k, 0.3, -0.7, 0.6), 0], head: [0, strike(k, 0.3, 0.4, -0.3), 0], lSh: [-0.6, 0, -0.6], lEl: [-1.0, 0, 0] }),
+  stab: k => ({ rSh: [strike(k, 0.35, 0.6, -1.6), 0, 0.1], rEl: [strike(k, 0.35, -1.7, 0), 0, 0], lSh: [strike(k, 0.35, -1.2, 0.5), 0, -0.3], lEl: [-0.4, 0, 0],
+                spine: [strike(k, 0.35, -0.1, 0.35), strike(k, 0.35, 0.3, -0.2), 0], lHip: [strike(k, 0.35, -0.1, -1.05), 0, -0.1],
+                lKn: [strike(k, 0.35, 0.3, 0.9), 0, 0], rHip: [strike(k, 0.35, 0.1, 0.55), 0, 0.1], rKn: [0.25, 0, 0], y: strike(k, 0.35, -0.05, -0.18), z: strike(k, 0.35, -0.15, 0.45) }),
+  jumpslash: k => {
+    const air = k < 0.62, a = Math.min(1, k / 0.62), l = Math.max(0, (k - 0.62) / 0.38);
+    return {
+      rSh: [air ? lerp(0, -3.0, ease(a)) : lerp(-3.0, 0.3, Math.min(1, l * 3)), 0, 0.1], rEl: [air ? -0.5 : lerp(-0.5, -0.1, l), 0, 0],
+      lSh: [air ? lerp(0, -2.6, ease(a)) : lerp(-2.6, 0.2, Math.min(1, l * 3)), 0, -0.1], lEl: [-0.5, 0, 0],
+      spine: [air ? -0.25 * bell(a) : 0.5 * bell(l), 0, 0], head: [air ? -0.2 : 0.2, 0, 0],
+      lHip: [air ? -1.1 * bell(a) : lerp(-0.9, -0.3, l), 0, -0.1], lKn: [air ? 1.5 * bell(a) : lerp(1.2, 0.4, l), 0, 0],
+      rHip: [air ? -0.6 * bell(a) : lerp(0.6, 0.2, l), 0, 0.1], rKn: [air ? 1.6 * bell(a) : lerp(0.9, 0.3, l), 0, 0], y: air ? 0 : -0.2 * bell(l),
+    };
+  },
+  // Dukun
+  thrust: k => ({ lSh: [strike(k, 0.3, -0.5, -1.6), 0, -0.1], lEl: [strike(k, 0.3, -1.6, 0), 0, 0], rSh: [-0.5, 0, 0.25], rEl: [-1.7, 0, 0],
+                  spine: [0.05, strike(k, 0.3, -0.35, 0.3), 0], lHip: [-0.3, 0, -0.1], lKn: [0.3, 0, 0], rHip: [0.25, 0, 0.1], rKn: [0.2, 0, 0] }),
+  cast: k => {
+    const up = ease(Math.min(1, k / 0.18)), end = k > 0.88 ? ease((k - 0.88) / 0.12) : 0, tr = 0.04 * Math.sin(k * 90) * up;
+    return { lSh: [lerp(0, -2.85, up) + end * 1.2, 0, lerp(0, -0.4, up)], rSh: [lerp(0, -2.85, up) + end * 1.2, 0, lerp(0, 0.4, up)],
+             lEl: [-0.3, 0, 0], rEl: [-0.3, 0, 0], head: [-0.35 * up + tr, 0, 0], spine: [-0.15 * up, 0, 0],
+             lHip: [-0.1, 0, -0.2], rHip: [0.1, 0, 0.2], lKn: [0.15, 0, 0], rKn: [0.15, 0, 0], y: 0.01 + tr * 0.5 };
+  },
+  // Pemburu
+  draw: k => {
+    const raise = ease(Math.min(1, k / 0.22)), pull = ease(Math.min(1, Math.max(0, (k - 0.15) / 0.5))), rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
+    return { lSh: [lerp(-1.1, -1.57, raise), 0, lerp(-0.35, 0, raise)], lEl: [lerp(-0.15, 0, raise), 0, 0],
+             rSh: [lerp(-0.35, -1.6, raise), lerp(0, 0.3, pull), lerp(0.2, 0.15, pull)], rEl: [lerp(-1.1, -2.4, pull) + rel * 1.6, 0, 0],
+             spine: [0.03, -0.55, 0], head: [0, 0.62, 0], hips: [0, -0.4, 0],
+             lHip: [-0.35, 0, -0.22], lKn: [0.35, 0, 0], rHip: [0.3, 0, 0.22], rKn: [0.3, 0, 0], y: -0.05 };
+  },
+  draw2: k => ACTIONS.draw(k < 0.5 ? 0.3 + k * 1.4 : 0.3 + (k - 0.5) * 1.4),
+  // Maling
+  doublestab: k => {
+    const a = k < 0.5 ? k * 2 : 1, c = k >= 0.5 ? (k - 0.5) * 2 : 0;
+    return { rSh: [k < 0.5 ? strike(a, 0.25, -0.6, -1.7) : -1.0, 0, 0.2], rEl: [k < 0.5 ? strike(a, 0.25, -1.8, -0.1) : -1.1, 0, 0],
+             lSh: [k >= 0.5 ? strike(c, 0.25, -0.5, -1.7) : -0.8, 0, -0.2], lEl: [k >= 0.5 ? strike(c, 0.25, -1.9, -0.1) : -1.3, 0, 0],
+             spine: [0.35, k < 0.5 ? -0.35 * bell(a) : 0.35 * bell(c), 0], head: [-0.25, 0, 0],
+             lHip: [-0.7, 0, -0.25], lKn: [1.0, 0, 0], rHip: [-0.1, 0, 0.25], rKn: [0.9, 0, 0], y: -0.18, z: 0.25 * bell(k) };
+  },
+  dash: k => ({ spine: [0.5 * bell(k), 0, 0], rSh: [-1.5 * bell(k * 1.2), 0, 0.3], rEl: [-0.3, 0, 0], lSh: [0.8 * bell(k), 0, -0.2], lEl: [-0.6, 0, 0],
+                lHip: [-0.9 * bell(k), 0, 0], lKn: [1.0 * bell(k), 0, 0], rHip: [0.8 * bell(k), 0, 0], rKn: [0.6, 0, 0], y: -0.12 * bell(k) }),
+  // Tabib
+  overhead: k => ({ rSh: [strike(k, 0.4, -3.0, -0.4), 0, 0.15], lSh: [strike(k, 0.4, -2.7, -0.6), 0, -0.15], rEl: [-0.3, 0, 0], lEl: [-0.4, 0, 0],
+                    spine: [strike(k, 0.4, -0.25, 0.35), 0, 0], lHip: [-0.3, 0, -0.1], lKn: [0.35, 0, 0], rHip: [0.2, 0, 0.1], rKn: [0.3, 0, 0] }),
+  pray: k => { const t = bell(Math.min(1, k * 1.2));
+    return { lSh: [-1.05 * t, 0, 0.55 * t], rSh: [-1.05 * t, 0, -0.55 * t], lEl: [-1.25 * t, 0, 0], rEl: [-1.25 * t, 0, 0],
+             head: [0.3 * t, 0, 0], spine: [0.1 * t, 0, 0] }; },
+  bless: k => { const t = bell(Math.min(1, k * 1.2));
+    return { lSh: [-2.2 * t, 0, -0.5 * t], rSh: [-2.2 * t, 0, 0.5 * t], lEl: [-0.3, 0, 0], rEl: [-0.3, 0, 0], head: [-0.25 * t, 0, 0], spine: [-0.1 * t, 0, 0] }; },
+  // Saudagar
+  heavy: k => ({ rSh: [strike(k, 0.5, -3.1, -0.6), 0, 0.15], lSh: [strike(k, 0.5, -2.9, -0.7), 0, -0.15], rEl: [strike(k, 0.5, -1.2, -0.1), 0, 0],
+                 lEl: [strike(k, 0.5, -1.2, -0.2), 0, 0], spine: [strike(k, 0.5, -0.3, 0.55), 0, 0], head: [strike(k, 0.5, -0.2, 0.2), 0, 0],
+                 lHip: [strike(k, 0.5, 0, -0.6), 0, -0.2], lKn: [0.5, 0, 0], rHip: [0.3, 0, 0.2], rKn: [0.35, 0, 0], y: strike(k, 0.5, 0.02, -0.15) }),
+  spin: k => ({ rSh: [-0.4, 0, 1.4 * bell(k)], lSh: [-0.4, 0, -1.4 * bell(k)], rEl: [-0.2, 0, 0], lEl: [-0.2, 0, 0], spine: [0.1, 0, 0],
+                lHip: [-0.2, 0, -0.2], rHip: [0.2, 0, 0.2], lKn: [0.4, 0, 0], rKn: [0.4, 0, 0], y: -0.08 }),
+  // being hit
+  hit: k => ({ spine: [-0.35 * bell(k), 0, 0], head: [-0.3 * bell(k), 0, 0], lSh: [0.3 * bell(k), 0, -0.4], rSh: [0.3 * bell(k), 0, 0.4], z: -0.12 * bell(k) }),
+};
+const KUDA = { hips: [0, -0.3, 0], lHip: [-0.45, 0, -0.35], lKn: [0.75, 0, 0], rHip: [0.3, 0, 0.35], rKn: [0.7, 0, 0], y: -0.14 };
+
+// ---------------------------------------------------------------------
+// drive a rig each frame. s = { moving, speed(0..1.5), combat, style, sit, dead, action:{name,k}, flinch(0..1), dodge(-1..1) }
+// ---------------------------------------------------------------------
+export function animateRig(obj, dt, s) {
+  const J = obj.userData.rig, A = obj.userData.anim;
+  if (!J) return;
+  A.t += dt;
+  A.walkT = (A.walkT || 0) + dt * (s.moving ? 9 * (s.speed || 1) : 0);
+  // pick the base layer
+  let target;
+  if (s.sit) target = SIT;
+  else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
+  else if (s.combat) target = combatIdle(s.style, A.t);
+  else target = idle(A.t);
+  target = { ...target };
+  // actions override the joints they use
+  if (s.action && ACTIONS[s.action.name]) Object.assign(target, ACTIONS[s.action.name](s.action.k));
+  if (s.flinch > 0) {
+    const h = ACTIONS.hit(1 - s.flinch);
+    for (const k of Object.keys(h)) {
+      if (Array.isArray(h[k])) target[k] = (target[k] || [0, 0, 0]).map((v, i) => v + h[k][i]);
+      else target[k] = (target[k] || 0) + h[k];
+    }
+  }
+  // blend toward the target pose (fast for attacks, soft otherwise)
+  const rate = s.action ? 26 : s.flinch > 0 ? 30 : s.moving ? 14 : 7;
+  const f = 1 - Math.exp(-rate * dt);
+  for (const k of JOINTS) {
+    const j = J[k]; if (!j) continue;
+    const r = A.rest[k];
+    const t = target[k] || [0, 0, 0];
+    j.rotation.x += (r.x + t[0] - j.rotation.x) * f;
+    j.rotation.y += (r.y + t[1] - j.rotation.y) * f;
+    j.rotation.z += (r.z + t[2] - j.rotation.z) * f;
+  }
+  const ty = A.hipsY + (target.y || 0), tz = (target.z || 0), tx = (s.dodge || 0) * 0.7;
+  J.hips.position.y += (ty - J.hips.position.y) * f;
+  J.hips.position.z += (tz - J.hips.position.z) * f;
+  J.hips.position.x += (tx - J.hips.position.x) * (1 - Math.exp(-30 * dt));
+}
