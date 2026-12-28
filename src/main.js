@@ -460,6 +460,13 @@ function loadMap(id, pos) {
   renderRunHud();
   world.add(player.obj);
   player.obj.position.set(pos[0], 0, pos[1]);
+  // never arrive inside a tree, rock or wall (old saves, changed maps)
+  if (blocked(pos[0], pos[1], 0.6)) {
+    outer: for (let r = 1; r < 30; r += 0.75) for (let a = 0; a < Math.PI * 2; a += 0.3) {
+      const x = pos[0] + Math.cos(a) * r, z = pos[1] + Math.sin(a) * r;
+      if (!blocked(x, z, 0.8)) { player.obj.position.set(x, 0, z); break outer; }
+    }
+  }
   player.dest = null; player.target = null; player.cast = null; player.support = null;
   $("mapName").textContent = `${m.name} · ${m.en}`;
   log(`Kamu tiba di ${m.name} (${m.en})${m.lv ? ` · monster Lv ${m.lv}` : ""}.`, "sys");
@@ -1736,6 +1743,25 @@ function switchJob(id) {
   renderHotbar();
 }
 function runSecretCommand(text) {
+  // /unstuck: step to the nearest open ground · /town: back to Kota Nusa
+  if (/^\/(unstuck|stuck|lepas)$/i.test(text.trim())) {
+    if (P.run || MAPS[mapId].dungeon) { log("Di dalam run, pakai Keluar di kotak run. (In a run, use Leave.)", "sys"); return true; }
+    const me = player.obj.position;
+    let best = null;
+    for (let r = 1; r < 30 && !best; r += 0.75) for (let a = 0; a < Math.PI * 2; a += 0.3) {
+      const x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r;
+      if (!blocked(x, z, 0.8)) { best = [x, z]; break; }
+    }
+    player.dest = null; player.target = null; player.sitting = false; player.action = null;
+    if (best) { me.set(best[0], 0, best[1]); fx.sparkles(player.obj, "#8fe0ff", 16, 0.8); log("Kamu dipindah ke tempat terbuka. (Moved to open ground.)", "sys"); }
+    else loadMap(mapId, null);
+    save(); return true;
+  }
+  if (/^\/(town|kota|pulang)$/i.test(text.trim())) {
+    if (P.run) { P.run = null; renderRunHud(); }
+    if (player.dead) { player.dead = false; P.hp = Math.max(1, Math.floor(derived().maxHp / 2)); }
+    loadMap("kota", [0, 6]); log("Kembali ke Kota Nusa. (Back to town.)", "sys"); return true;
+  }
   const jc = text.match(/^\/setjob_cha\s+(.+)$/i);
   if (jc) {
     const id = findJob(jc[1]);
