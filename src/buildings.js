@@ -317,3 +317,73 @@ export function chest(open = false) {
   b.add(box(0.18, 0.22, 0.06), "#d9b25a", M4(0, 0.6, 0.43));
   return one(b);
 }
+
+// ---------- swamp, jungle, haunted house, graveyard and Bali temple pieces ----------
+export function reeds() {
+  const b = new Builder();
+  const n = 6 + Math.floor(rnd() * 6);
+  for (let i = 0; i < n; i++) {
+    const h = rr(0.9, 1.8), x = rr(-0.4, 0.4), z = rr(-0.4, 0.4);
+    b.add(cyl(0.015, 0.03, h, 4), rnd() < 0.5 ? "#6a8a3a" : "#7a9a44", M4(x, h / 2, z, rr(-0.15, 0.15), 0, rr(-0.15, 0.15)));
+    if (rnd() < 0.5) b.add(cyl(0.05, 0.05, 0.28, 6), "#6a4a2a", M4(x, h + 0.1, z));
+  }
+  return one(b);
+}
+export function fern(s = 1) {
+  const b = new Builder();
+  const n = 7 + Math.floor(rnd() * 4);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rr(-0.2, 0.2), l = rr(0.7, 1.1) * s;
+    const g = new THREE.ConeGeometry(0.16 * s, l, 3, 1); g.rotateX(Math.PI / 2); g.scale(1, 0.25, 1);
+    b.add(g, rnd() < 0.5 ? "#2f6a2a" : "#3a7a30", M4(Math.sin(a) * l * 0.45, 0.32 * s, Math.cos(a) * l * 0.45, -0.45, a, 0), jitter(0.12));
+  }
+  return one(b);
+}
+export function innerWall(len = 10, h = 3.2) {           // old plank wall inside the empty house
+  const b = new Builder();
+  for (let x = -len / 2; x < len / 2; x += 0.5) b.add(box(0.48, h - rr(0, 0.5), 0.25), rnd() < 0.5 ? "#5a4632" : "#4a3a2a", M4(x + 0.25, h / 2 - 0.2, 0, 0, 0, rr(-0.03, 0.03)), jitter(0.15));
+  b.add(box(len, 0.15, 0.32), "#3a2c20", M4(0, h - 0.3, 0));
+  return one(b);
+}
+export function furniture(kind = 0) {
+  const b = new Builder();
+  const w = "#5a4430", d = "#3e2e20";
+  if (kind === 0) {                       // dusty table with a broken chair
+    b.add(box(1.6, 0.1, 0.9), w, M4(0, 0.8, 0), jitter(0.12));
+    for (const [x, z] of [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]]) b.add(box(0.1, 0.8, 0.1), d, M4(x, 0.4, z));
+    b.add(box(0.5, 0.06, 0.5), w, M4(1.2, 0.2, 0.6, 0.6, 0.4, 0));
+  } else if (kind === 1) {                // tall wardrobe
+    b.add(box(1.2, 2.2, 0.6), w, M4(0, 1.1, 0), jitter(0.1));
+    b.add(box(0.04, 2.0, 0.62), d, M4(0, 1.1, 0.01));
+    b.add(box(0.08, 0.08, 0.05), "#b89a4a", M4(0.1, 1.2, 0.32));
+  } else if (kind === 2) {                // old bed with a white sheet
+    b.add(box(1.1, 0.4, 2.0), w, M4(0, 0.3, 0));
+    b.add(box(1.0, 0.15, 1.9), "#d8d2c4", M4(0, 0.55, 0), jitter(0.08));
+    b.add(box(1.1, 0.9, 0.1), d, M4(0, 0.65, -1.0));
+  } else {                                // stacked crates and a cracked mirror
+    b.add(box(0.8, 0.8, 0.8), "#6a5236", M4(0, 0.4, 0), jitter(0.12));
+    b.add(box(0.6, 0.6, 0.6), "#7a5e3e", M4(0.1, 1.1, 0.05, 0, 0.4, 0), jitter(0.12));
+    b.add(box(0.6, 1.2, 0.06), "#9ab0b8", M4(0.9, 0.9, 0, 0, 0, 0.15));
+  }
+  return one(b);
+}
+export function nisan(kind = 0) {         // grave: mound + headstone
+  const b = new Builder();
+  b.add(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#4a3e30", M4(0, 0, 0.2, 0, 0, 0, 0.9, 0.35, 1.5), jitter(0.15));
+  if (kind === 0) b.add(box(0.42, 0.7, 0.12), "#b8b2a4", M4(0, 0.35, -0.75, rr(-0.1, 0.1), 0, rr(-0.12, 0.12)), jitter(0.12));
+  else if (kind === 1) { b.add(cyl(0.12, 0.14, 0.7, 8), "#c8c0b0", M4(0, 0.35, -0.75)); b.add(new THREE.SphereGeometry(0.13, 8, 6), "#c8c0b0", M4(0, 0.76, -0.75)); }
+  else { b.add(box(0.12, 0.9, 0.08), "#6a5236", M4(0, 0.45, -0.75, 0, 0, rr(-0.2, 0.2))); b.add(box(0.5, 0.1, 0.08), "#6a5236", M4(0, 0.65, -0.75)); }
+  return one(b);
+}
+export function meru(tiers = 3) {           // Balinese pagoda shrine with stacked thatch roofs
+  const b = new Builder();
+  b.add(box(1.8, 0.8, 1.8), "#8a6a52", M4(0, 0.4, 0), jitter(0.12));
+  b.add(box(1.0, 1.4, 1.0), "#a2826a", M4(0, 1.5, 0));
+  for (let i = 0; i < tiers; i++) {
+    const s = 2.2 - i * (1.4 / tiers), y = 2.3 + i * 0.7;
+    b.add(new THREE.ConeGeometry(s * 0.8, 0.5, 4), "#2e2620", M4(0, y, 0, 0, Math.PI / 4, 0), jitter(0.1));
+    b.add(cyl(0.25, 0.25, 0.3, 6), "#7a5634", M4(0, y + 0.35, 0));
+  }
+  b.add(new THREE.ConeGeometry(0.2, 0.6, 6), "#d9b25a", M4(0, 2.3 + tiers * 0.7 + 0.1, 0));
+  return one(b);
+}

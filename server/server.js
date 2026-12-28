@@ -147,7 +147,11 @@ function tickMonster(inst, m, alive) {
   }
   const wasMv = m.mv;
   m.mv = false;
-  if (target) {
+  if (target && d.coward && m.hp < m.maxHp * 0.3) {
+    // cowards run away when badly hurt
+    const dx = m.x - target.x, dz = m.z - target.z, l = Math.hypot(dx, dz) || 1;
+    m.mv = !moveToward(inst, m, m.x + dx / l * 4, m.z + dz / l * 4, d.speed * speedK, TICK); m.dirty = true;
+  } else if (target) {
     if (dist(m, target) > d.range) { m.mv = !moveToward(inst, m, target.x, target.z, d.speed * speedK, TICK); m.dirty = true; }
     else {
       const ry = Math.atan2(target.x - m.x, target.z - m.z);
@@ -198,11 +202,11 @@ function killMonster(inst, m) {
     if (!inst.monsters.size && !inst.cleared) {
       inst.cleared = true;
       const run = runs.get(inst.runId);
-      const last = inst.info.floor >= 3;
+      const last = !!inst.info.last;
       toInst(inst, { t: "clear", floor: inst.info.floor, last });
       if (run && last) run.done = true;
     }
-  } else inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: m.def.boss ? 1800 : rand(12, 22) });
+  } else inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: rand(m.def.respawn?.[0] || 12, m.def.respawn?.[1] || 22) });
 }
 
 // ------------------------------------------------------------------ players
@@ -220,7 +224,7 @@ function enter(c, msg) {
   if (msg.info && !mapInfoCache.has(msg.map)) {
     const i = msg.info;
     if (Array.isArray(i.obstacles) && i.bounds && Array.isArray(i.spawns))
-      mapInfoCache.set(msg.map, { bounds: i.bounds, obstacles: i.obstacles.slice(0, 20000), spawns: i.spawns, dungeon: i.dungeon || null, floor: i.floor || 0, avoid: i.avoid || null });
+      mapInfoCache.set(msg.map, { bounds: i.bounds, obstacles: i.obstacles.slice(0, 20000), spawns: i.spawns, dungeon: i.dungeon || null, floor: i.floor || 0, last: !!i.last, avoid: i.avoid || null });
   }
   let runId = null;
   if (mapInfoCache.get(msg.map)?.dungeon) {
@@ -235,7 +239,7 @@ function enter(c, msg) {
   inst.players.add(c);
   send(c, { t: "map", map: msg.map, players: [...inst.players].filter(o => o !== c).map(playerView),
             monsters: [...inst.monsters.values()].map(monsterView), loot: [...inst.loot.values()].map(l => ({ id: l.id, item: l.item, x: l.x, z: l.z })),
-            cleared: inst.cleared, last: (inst.info.floor || 0) >= 3 });
+            cleared: inst.cleared, last: !!inst.info.last });
   toInst(inst, { t: "pj", p: playerView(c) }, c);
   partyUpdate(c.partyId);
 }
@@ -313,6 +317,8 @@ function handle(c, msg) {
       m.dmgBy.set(c.id, (m.dmgBy.get(c.id) || 0) + dmg);
       if (!m.target || !clients.get(m.target)) m.target = c.id;
       m.dirty = true;
+      // assist monsters of the same kind nearby join in
+      for (const o of inst.monsters.values()) if (o !== m && o.kind === m.kind && o.def.assist && !o.target && dist(o, m) < 10) o.target = c.id;
       toInst(inst, { t: "mhit", id: m.id, hp: Math.max(0, m.hp), dmg, by: c.id, crit: !!msg.crit });
       if (m.hp <= 0) killMonster(inst, m);
       return;

@@ -11,7 +11,8 @@ const frame = (bg1, bg2, body, id = "ig" + gid++) =>
 
 const BG = {
   heal: ["#e9f7e1", "#a9d79a"], etc: ["#f6ecd8", "#d2b98a"], weapon: ["#e7eef6", "#9fb2c9"],
-  head: ["#f7e4dc", "#d79a85"], armor: ["#efe6dc", "#b79c80"], empty: ["#eef0f3", "#c9ced6"],
+  head: ["#f7e4dc", "#d79a85"], armor: ["#efe6dc", "#b79c80"], empty: ["#eef0f3", "#c9ced6"], use: ["#ede4fb", "#b39be0"],
+  shield: ["#efe6dc", "#b79c80"], garment: ["#efe6dc", "#b79c80"], shoes: ["#efe6dc", "#b79c80"], mid: ["#f7e4dc", "#d79a85"], low: ["#f7e4dc", "#d79a85"], acc: ["#fbf3d8", "#e0c47a"],
   novice: ["#eef2f8", "#b8c4d8"], pendekar: ["#fbe3d8", "#e08a6a"], dukun: ["#ece0fb", "#a487d6"],
   pemburu: ["#e6f4dc", "#93c27a"], maling: ["#e3e6ee", "#8890a6"], tabib: ["#fdf6dc", "#e8cf7a"], saudagar: ["#f7ead8", "#cfa36e"],
 };
@@ -151,14 +152,65 @@ const GLYPH = {
   _empty: `<rect x="18" y="18" width="28" height="28" rx="4" fill="none" stroke="#9aa3ad" stroke-dasharray="4 4"/>`,
 };
 
+// ---------- glyphs made from the item's kind, for the many database items ----------
+const potion = c => `<path d="M26 9 h12 v9 l7 8 v22 a6 6 0 0 1 -6 6 h-14 a6 6 0 0 1 -6 -6 v-22 l7 -8 z" fill="#eef3f5"/>
+  <path d="M21 32 h22 v16 a5 5 0 0 1 -5 4 h-12 a5 5 0 0 1 -5 -4 z" fill="${c}" stroke="none"/>
+  <path d="M26 9 h12 v9 l7 8 v22 a6 6 0 0 1 -6 6 h-14 a6 6 0 0 1 -6 -6 v-22 l7 -8 z" fill="none"/><rect x="25" y="6" width="14" height="5" rx="2" fill="#9a6b3c"/>
+  <path d="M25 36 q3 -2 4 2" fill="none" stroke="#ffffff" stroke-width="2"/>`;
+const sack = (c, mark) => `<path d="M18 22 q14 -10 28 0 l6 24 a6 6 0 0 1 -6 6 h-28 a6 6 0 0 1 -6 -6 z" fill="${c}"/><path d="M24 20 l4 -8 h8 l4 8" fill="none"/>${mark || ""}`;
+const glyphs2 = {
+  spear: c => `<path d="M12 54 L46 18" stroke="#8a6a3a" stroke-width="4"/><path d="M44 12 L54 10 L52 20 L46 22 Z" fill="${c}"/><circle cx="42" cy="24" r="3" fill="#b8322a"/>`,
+  club: c => `<path d="M14 54 L36 30" stroke="#6a4a2a" stroke-width="6"/><circle cx="42" cy="22" r="11" fill="${c}"/><path d="M42 8 v5 M56 22 h-5 M42 36 v-5 M30 14 l4 4 M52 32 l-4 -4" stroke="#3a3a3a" stroke-width="3"/>`,
+  shield: c => `<path d="M32 8 L52 16 Q52 42 32 56 Q12 42 12 16 Z" fill="${c}"/><path d="M32 16 L44 20 Q44 38 32 48 Q20 38 20 20 Z" fill="none" stroke="#f2e2c2" stroke-width="2"/>`,
+  garment: c => `<path d="M14 12 Q32 20 50 12 L54 50 Q32 58 10 50 Z" fill="${c}"/><path d="M14 22 Q32 30 50 22 M12 36 Q32 44 52 36" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="2"/>`,
+  shoes: c => `<path d="M10 40 Q10 30 20 30 L30 30 L34 38 L54 42 Q56 50 48 50 L12 50 Z" fill="${c}"/><path d="M10 50 h40" stroke-width="4"/>`,
+  hat: c => `<path d="M8 42 Q32 50 56 42 Q50 36 44 36 Q44 16 32 16 Q20 16 20 36 Q14 36 8 42 Z" fill="${c}"/><path d="M20 34 Q32 38 44 34" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="2"/>`,
+  mid: c => `<path d="M8 28 Q8 22 16 22 h10 l6 6 l6 -6 h10 Q56 22 56 28 Q56 40 46 40 Q38 40 34 32 h-4 Q26 40 18 40 Q8 40 8 28 Z" fill="${c}"/>`,
+  low: c => `<path d="M14 36 Q32 50 50 36" fill="none" stroke="${c}" stroke-width="7"/><path d="M14 36 Q32 50 50 36" fill="none" stroke="#1e2330" stroke-width="2"/>`,
+  ring: c => `<circle cx="32" cy="38" r="14" fill="none" stroke="#d9b25a" stroke-width="6"/><circle cx="32" cy="38" r="14" fill="none" stroke="#1e2330" stroke-width="1.5"/><path d="M24 18 L32 10 L40 18 L32 26 Z" fill="${c}"/>`,
+  tunic: c => `<path d="M22 10 L14 14 L6 26 L14 32 L18 26 L18 54 L46 54 L46 26 L50 32 L58 26 L50 14 L42 10 Q32 18 22 10 Z" fill="${c}"/><path d="M24 11 Q32 18 40 11" fill="none"/>`,
+  robe: c => `<path d="M22 8 L12 14 L10 56 L54 56 L52 14 L42 8 Q32 16 22 8 Z" fill="${c}"/><path d="M32 16 V56" stroke="#d9b25a" stroke-width="2"/><path d="M10 50 h44" stroke="#d9b25a" stroke-width="2"/>`,
+  scroll: c => `<rect x="14" y="14" width="36" height="36" rx="4" fill="#f4ead2"/><path d="M14 14 h36 M14 50 h36" stroke="${c}" stroke-width="5"/><path d="M22 26 h20 M22 32 h16 M22 38 h20" stroke="#8a6a3a" stroke-width="2"/>`,
+  rope: c => `<circle cx="32" cy="32" r="18" fill="none" stroke="${c}" stroke-width="7"/><circle cx="32" cy="32" r="9" fill="none" stroke="${c}" stroke-width="5"/>`,
+};
+const POTION = { jamu_merah: "#e8443a", jamu_oranye: "#f2903a", jamu_kuning: "#f2d23a", jamu_putih: "#f4f4f4", jamu_putih_pekat: "#e0e4ea",
+  jamu_ajaib: "#3a7fe8", jamu_ajaib_pekat: "#2a4ab8", bandrek: "#8a4a2a", rendang_sakti: "#7a2a10" };
+const JUNK = { botol_plastik: "#9ad0f2", kaleng_bekas: "#b4bcc6", sandal_jepit_putus: "#3fbf6a", kulit_kerang: "#f2d8c0", gigi_taring: "#f4efe0",
+  daun_kering: "#c9a35a", kain_kafan_sobek: "#f4f1ea", batu_bata: "#b8582a", ban_bekas: "#2a2a2a", galon_kosong: "#7ab8e8", panci_penyok: "#9aa3ad",
+  arang: "#2a2a2a", tulang_belulang: "#f2ead8", kayu_bakar: "#8a5a2a", bijih_besi: "#6a6a72", batu_belerang: "#e8d84a", sisik_ikan: "#7ab8c8",
+  bulu_elang: "#8a5a2a", ekor_tuyul: "#a9b8a0" };
+function derivedGlyph(id, it) {
+  if (POTION[id]) return potion(POTION[id]);
+  if (!it) return null;
+  const tierC = it.reqLv >= 80 ? "#e0b04a" : it.reqLv >= 55 ? "#7a5ab8" : it.reqLv >= 40 ? "#4a8ab8" : it.reqLv >= 20 ? "#9aa3ad" : "#c9a878";
+  if (it.type === "heal") return potion(it.sp && !it.hp ? "#3a7fe8" : "#e8443a");
+  if (it.type === "use") return it.use === "escape" ? glyphs2.rope("#c9a35a") : glyphs2.scroll(it.use === "home" ? "#3a7fe8" : "#b06bff");
+  if (it.type === "etc") return sack(JUNK[id] || "#c9b892", `<circle cx="32" cy="38" r="7" fill="#ffffff" fill-opacity=".5" stroke="none"/>`);
+  if (it.type === "weapon") {
+    const base = { Belati: it.reqLv >= 55 ? "keris" : "pisau_dapur", Pedang: "pedang", "Golok Besar": "golok", Busur: "busur", Kapak: "kapak", Tongkat: it.reqLv >= 40 ? "tongkat_sihir" : "tongkat_kayu" }[it.wtype];
+    if (base) return GLYPH[base];
+    if (it.wtype === "Tombak") return glyphs2.spear(tierC === "#c9a878" ? "#cfd8e0" : tierC);
+    if (it.wtype === "Gada") return glyphs2.club(tierC === "#c9a878" ? "#7a5a3a" : tierC);
+  }
+  if (it.type === "armor") return it.jobs ? glyphs2.robe(tierC === "#c9a878" ? "#6a8ab8" : tierC) : glyphs2.tunic(tierC);
+  if (it.type === "shield") return glyphs2.shield(tierC);
+  if (it.type === "garment") return glyphs2.garment(tierC === "#c9a878" ? "#b8705a" : tierC);
+  if (it.type === "shoes") return glyphs2.shoes(tierC === "#c9a878" ? "#8a5a2a" : tierC);
+  if (it.type === "head") return glyphs2.hat(tierC);
+  if (it.type === "mid") return glyphs2.mid(id.includes("kacamata") ? "#1c1c1e" : "#c9302a");
+  if (it.type === "low") return glyphs2.low(tierC);
+  if (it.type === "acc") return glyphs2.ring(tierC === "#c9a878" ? "#e8443a" : tierC);
+  return null;
+}
+
 const cache = new Map();
-// kind: item type or job id; returns an <svg> string
-export function iconSVG(id, kind) {
+// kind: item type or job id; item: the item (for the many database items without a hand-drawn glyph)
+export function iconSVG(id, kind, item) {
   const key = id + "|" + kind;
   if (!cache.has(key)) {
     const [a, b] = BG[kind] || BG.etc;
-    cache.set(key, frame(a, b, GLYPH[id] || GLYPH._empty));
+    cache.set(key, frame(a, b, GLYPH[id] || derivedGlyph(id, item) || GLYPH._empty));
   }
   return cache.get(key);
 }
-export const iconURL = (id, kind) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSVG(id, kind));
+export const iconURL = (id, kind, item) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSVG(id, kind, item));

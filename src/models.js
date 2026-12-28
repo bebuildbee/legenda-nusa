@@ -156,6 +156,32 @@ export function weaponMesh(kind) {
     const head = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 12, 1, false, 0, Math.PI), mat("#b8c0c8", { metalness: .6, roughness: .35 }), 0.02, 0, 0.75);
     head.rotation.set(0, 0, Math.PI / 2);
     w.add(head);
+  } else if (kind === "tombak") {
+    w.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 1.9, 6), mat("#8a6a3a"), 0, 0, 0.5).rotateX(Math.PI / 2));
+    w.add(mesh(new THREE.ConeGeometry(0.06, 0.3, 4), mat("#cfd6dd", { metalness: .6, roughness: .3 }), 0, 0, 1.55).rotateX(Math.PI / 2));
+    w.add(mesh(new THREE.TorusGeometry(0.05, 0.015, 5, 10), mat("#b8322a"), 0, 0, 1.36));
+  } else if (kind === "gada") {
+    w.add(mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 7), mat("#6a4a2a"), 0, 0, 0.3).rotateX(Math.PI / 2));
+    w.add(mesh(new THREE.SphereGeometry(0.13, 10, 8), mat("#5a5a5a", { metalness: .5, roughness: .4 }), 0, 0, 0.68));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; w.add(mesh(new THREE.ConeGeometry(0.03, 0.1, 4), mat("#3a3a3a"), Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.68).rotateZ(a - Math.PI / 2)); }
+  } else if (kind === "pedang_kayu") {
+    w.add(mesh(new THREE.BoxGeometry(0.05, 0.06, 0.18), mat("#3b2416"), 0, 0, 0));
+    w.add(mesh(new THREE.BoxGeometry(0.04, 0.09, 0.8), mat("#a8824e"), 0, 0, 0.5));
+  } else if (kind === "gitar") {
+    const gb = mesh(new THREE.SphereGeometry(0.16, 10, 8), mat("#b8703a"), 0, 0, 0.55); gb.scale.set(1, 0.4, 1.2); w.add(gb);
+    w.add(mesh(new THREE.BoxGeometry(0.06, 0.03, 0.5), mat("#5a3a1a"), 0, 0, 0.2));
+  } else if (kind === "tas") {
+    w.add(mesh(new THREE.BoxGeometry(0.25, 0.2, 0.1), mat("#b8322a"), 0, -0.15, 0.05));
+    w.add(mesh(new THREE.TorusGeometry(0.08, 0.012, 5, 12, Math.PI), mat("#1c1c1e"), 0, -0.05, 0.05));
+  } else if (kind === "tiket") {
+    w.add(mesh(new THREE.BoxGeometry(0.02, 0.12, 0.22), mat("#f2c230"), 0, 0, 0.1));
+  } else if (kind === "buku") {
+    w.add(mesh(new THREE.BoxGeometry(0.04, 0.22, 0.3), mat("#1c1c1e"), 0, 0, 0.12));
+  } else if (kind === "pikulan") {
+    w.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), mat("#8a6a3a"), 0, 0, 0).rotateZ(Math.PI / 2));
+    [-0.75, 0.75].forEach(x => w.add(mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.25, 8), mat("#c9a868"), x, -0.3, 0)));
+  } else if (kind === "sumpit") {
+    w.add(mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.3, 6), mat("#5a4a2a"), 0, 0, 0.4).rotateX(Math.PI / 2));
   } else if (kind === "stick") {
     w.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 8), mat("#6b4a2b"), 0, 0, 0.35).rotateX(Math.PI / 2));
   } else if (kind === "chain") {

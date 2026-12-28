@@ -168,6 +168,52 @@ export const TEX = {
       wrap(n, (dx, dy) => { g.beginPath(); g.arc(x + dx, y + dy, l, 3.6, 5.8); g.stroke(); });
     }
   }),
+  wood: () => make("wood", (g, n) => {
+    g.fillStyle = "#6a4a2e"; g.fillRect(0, 0, n, n);
+    const rows = 8, h = n / rows;
+    for (let r = 0; r < rows; r++) {
+      const sh = 90 + Math.floor(rnd() * 40);
+      g.fillStyle = `rgb(${sh + 20},${sh - 10},${sh - 40})`; g.fillRect(0, r * h + 1, n, h - 2);
+      g.strokeStyle = "rgba(40,25,10,.35)"; g.lineWidth = 1;
+      for (let k = 0; k < 4; k++) { g.beginPath(); const y = r * h + rnd() * h; g.moveTo(0, y); for (let x = 0; x <= n; x += 16) g.lineTo(x, y + Math.sin(x * 0.05 + r) * 2); g.stroke(); }
+      const cut = rnd() * n; g.fillStyle = "rgba(30,18,8,.6)"; g.fillRect(cut, r * h, 2, h);
+    }
+    speckle(g, n, 40, ["#2a1a0a"], 1, 2.5, 0.6);
+  }),
+  mud: () => make("mud", (g, n) => {
+    g.fillStyle = "#5a4a32"; g.fillRect(0, 0, n, n);
+    blotches(g, n, 40, ["#4a3a26", "#6a5a3a", "#3e5a3a", "#5a6a3a"], 15, 50, 0.6);
+    blotches(g, n, 12, ["#4a6a6a"], 10, 30, 0.45);                            // puddles
+    speckle(g, n, 120, ["#3a2a1a", "#7a6a4a"], 1, 3, 0.8);
+    blades(g, n, 300, ["#5a7a3a", "#6a8a40"], 6);
+  }),
+  lava: () => make("lava", (g, n) => {
+    g.fillStyle = "#ff5a1a"; g.fillRect(0, 0, n, n);
+    blotches(g, n, 30, ["#ffb03a", "#ff3a1a", "#ffd23a"], 15, 45, 0.6);
+    for (let i = 0; i < 22; i++) {                                           // cooling crust plates
+      const x = rnd() * n, y = rnd() * n, r = 8 + rnd() * 22;
+      wrap(n, (dx, dy) => { g.fillStyle = "rgba(40,20,10,.75)"; g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.7, rnd() * 3, 0, 7); g.fill(); });
+    }
+  }),
+  savanna: () => make("savanna", (g, n) => {
+    g.fillStyle = "#b8a45a"; g.fillRect(0, 0, n, n);
+    blotches(g, n, 30, ["#a8944a", "#c9b46a", "#8a9a4a", "#d2be7a"], 20, 60, 0.5);
+    blades(g, n, 1400, ["#c9b46a", "#a8944a", "#e0cc8a", "#8a7a3a"], 8);
+    speckle(g, n, 40, ["#8a6a4a", "#6e5a3a"], 1, 2.2, 0.6);
+  }),
+  asphalt: () => make("asphalt", (g, n) => {
+    g.fillStyle = "#4a4a4e"; g.fillRect(0, 0, n, n);
+    blotches(g, n, 30, ["#3e3e42", "#56565a", "#444448"], 15, 50, 0.5);
+    speckle(g, n, 500, ["#2e2e32", "#6a6a6e", "#5a5a5e"], 0.5, 1.4, 0.8);
+    g.strokeStyle = "rgba(20,20,22,.6)"; g.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) { let x = rnd() * n, y = rnd() * n; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (rnd() - 0.5) * 40; y += (rnd() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
+  }),
+  darkgrass: () => make("darkgrass", (g, n) => {
+    g.fillStyle = "#3a4a2e"; g.fillRect(0, 0, n, n);
+    blotches(g, n, 30, ["#2e3a26", "#4a5a36", "#3a3a2e"], 20, 60, 0.5);
+    blades(g, n, 1200, ["#2e4a26", "#3e5a30", "#4a5a36", "#26361e"], 7);
+    speckle(g, n, 40, ["#5a4a3a"], 1, 2.2, 0.6);
+  }),
 };
 
 // a ground or road material using one of the textures, repeated every `tile` world units

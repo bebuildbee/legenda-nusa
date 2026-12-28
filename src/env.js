@@ -71,10 +71,11 @@ const jitter = (amt, topLight = 0) => (c, x, y, z, ny) => {
 // ---------------------------------------------------------------------
 // broadleaf tree: bent trunk, branches, clustered lumpy crowns, roots
 // ---------------------------------------------------------------------
-export function tree(s = 1) {
+// o: { greens: [...], bark, dead, flat (acacia), stilts (mangrove), flowers }
+export function tree(s = 1, o = {}) {
   const b = new Builder();
-  const bark = "#6a4b2f", barkDark = "#4e3622";
-  const h = 2.6 * s;
+  const bark = o.bark || "#6a4b2f", barkDark = o.barkDark || "#4e3622";
+  const h = 2.6 * s * (o.tall || 1);
   let x = 0, z = 0, y = 0;
   const lean = rr(-0.25, 0.25), leanZ = rr(-0.25, 0.25);
   for (let i = 0; i < 4; i++) {                 // trunk in 4 tapered, slightly bent segments
@@ -86,9 +87,10 @@ export function tree(s = 1) {
     b.add(cyl, i % 2 ? bark : barkDark, new THREE.Matrix4().compose(new THREE.Vector3((x + nx) / 2, y + seg / 2, (z + nz) / 2), q, new THREE.Vector3(1, 1, 1)), jitter(0.25));
     x = nx; z = nz; y += seg;
   }
-  for (let i = 0; i < 5; i++) {                 // roots
-    const a = (i / 5) * Math.PI * 2 + rr(0, 0.5);
-    b.add(new THREE.ConeGeometry(0.16 * s, 0.9 * s, 5), barkDark, M4(Math.cos(a) * 0.32 * s, 0.12 * s, Math.sin(a) * 0.32 * s, Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25));
+  for (let i = 0; i < (o.stilts ? 8 : 5); i++) {  // roots (mangroves stand on arching stilt roots)
+    const a = (i / (o.stilts ? 8 : 5)) * Math.PI * 2 + rr(0, 0.5);
+    if (o.stilts) b.add(new THREE.TorusGeometry(0.6 * s, 0.05 * s, 5, 10, Math.PI), barkDark, M4(Math.cos(a) * 0.5 * s, 0, Math.sin(a) * 0.5 * s, 0, -a, 0));
+    else b.add(new THREE.ConeGeometry(0.16 * s, 0.9 * s, 5), barkDark, M4(Math.cos(a) * 0.32 * s, 0.12 * s, Math.sin(a) * 0.32 * s, Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25));
   }
   const crowns = [];
   for (let i = 0; i < 3; i++) {                 // branches
@@ -103,10 +105,12 @@ export function tree(s = 1) {
     crowns.push([ex, ey + 0.2 * s, ez, rr(0.85, 1.1)]);
   }
   crowns.push([x, y + 0.9 * s, z, 1.35], [x + rr(-0.4, 0.4) * s, y + 1.7 * s, z + rr(-0.4, 0.4) * s, 1.0]);
-  const greens = ["#3f7f34", "#4c8f3c", "#5a9e45", "#356d2e"];
+  const greens = o.greens || ["#3f7f34", "#4c8f3c", "#5a9e45", "#356d2e"];
+  if (o.dead) { const g0 = new THREE.Group(); g0.add(b.mesh()); return g0; }
+  if (o.flowers) crowns.forEach(([cx, cy, cz, r]) => { for (let k = 0; k < 6; k++) b.add(new THREE.IcosahedronGeometry(0.12 * s, 0), o.flowers, M4(cx + rr(-1, 1) * r * s, cy + rr(0, 0.8) * r * s, cz + rr(-1, 1) * r * s)); });
   crowns.forEach(([cx, cy, cz, r], i) => {
     const leaf = lumpy(r * s, 2, 0.16);
-    b.add(leaf, greens[i % greens.length], M4(cx, cy, cz, 0, rr(0, 6), 0, 1, rr(0.8, 0.95), 1), jitter(0.22, 0.25));
+    b.add(leaf, greens[i % greens.length], M4(cx, cy + (o.flat ? 0.4 * s : 0), cz, 0, rr(0, 6), 0, o.flat ? 1.5 : 1, o.flat ? 0.4 : rr(0.8, 0.95), o.flat ? 1.5 : 1), jitter(0.22, 0.25));
     for (let k = 0; k < 3; k++)                 // small leaf clumps break up the silhouette
       b.add(lumpy(r * s * 0.45, 1, 0.2), greens[(i + k + 1) % greens.length],
         M4(cx + rr(-1, 1) * r * s, cy + rr(-0.4, 0.6) * r * s, cz + rr(-1, 1) * r * s), jitter(0.25, 0.25));

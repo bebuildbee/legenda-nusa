@@ -1,6 +1,6 @@
 // Legenda Nusa (web) - single-player slice
 import * as THREE from "./lib/three.min.js";
-import { ITEMS, MONSTERS, SKILLS, QUESTS, JOBS, baseExpNeed, jobExpNeed, JOB_MAX, JOB1_MAX } from "./data.js";
+import { ITEMS, MONSTERS, SKILLS, QUESTS, JOBS, ELEMENTS, baseExpNeed, jobExpNeed, JOB_MAX, JOB1_MAX } from "./data.js";
 import { createCombatFx, resetPose, hitFlash } from "./combat.js";
 import { iconSVG, iconURL } from "./icons.js";
 import * as E from "./env.js";
@@ -10,7 +10,7 @@ import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
 const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
-const icI = id => `<span class="sq">${iconSVG(id, itemKind(id))}</span>`;
+const icI = id => `<span class="sq">${iconSVG(id, itemKind(id), ITEMS[id])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
 import * as M from "./models.js";
@@ -72,10 +72,10 @@ const newPlayer = name => ({
   name, job: "novice", baseLv: 1, jobLv: 1, bexp: 0, jexp: 0,
   str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statPts: 48, skillPts: 0,
   hp: 1, sp: 1, zeny: 300,
-  inv: { jamu_kunyit: 8, pisau_dapur: 1, kaos_oblong: 1 },
-  equip: { weapon: "pisau_dapur", head: null, armor: "kaos_oblong" },
+  inv: { jamu_merah: 10, pisau_dapur: 1, kaos_oblong: 1, sandal_jepit: 1 },
+  equip: { weapon: "pisau_dapur", head: null, armor: "kaos_oblong", shoes: "sandal_jepit" },
   skills: { bash: 0, aid: 1, regen: 0 },
-  hotbar: [{ t: "item", id: "jamu_kunyit" }, { t: "skill", id: "bash" }, { t: "skill", id: "aid" }, null, null, null, null, null, null],
+  hotbar: [{ t: "item", id: "jamu_merah" }, { t: "skill", id: "bash" }, { t: "skill", id: "aid" }, null, null, null, null, null, null],
   quests: {},          // id -> { kills, done }
   map: "kota", pos: [0, 6],
   kills: 0, deaths: 0,
@@ -89,25 +89,34 @@ function derived() {
   const J = JOBS[P.job || "novice"];
   const wItem = P.equip.weapon ? ITEMS[P.equip.weapon] : null;
   const w = wItem ? wItem.atk : 0;
-  const def = ["head", "armor"].reduce((s, k) => s + (P.equip[k] ? ITEMS[P.equip[k]].def || 0 : 0), 0);
+  const worn = EQUIP_SLOTS.map(([k]) => P.equip[k] && ITEMS[P.equip[k]]).filter(Boolean);
+  const def = worn.reduce((s, it) => s + (it.type !== "weapon" ? it.def || 0 : 0), 0);
+  const bon = k => worn.reduce((s, it) => s + (it.bonus?.[k] || 0), 0);
   const toughness = P.skills.regen || 0;
   const bless = player.buffs.berkah ? player.buffs.berkah.lv : 0;
-  const STR = P.str + bless, DEX = P.dex + bless, INT = P.int + bless;
+  const STR = P.str + bless + bon("str"), DEX = P.dex + bless + bon("dex"), INT = P.int + bless + bon("int");
+  const AGI = P.agi + bon("agi"), VIT = P.vit + bon("vit"), LUK = P.luk + bon("luk");
   return {
-    atk: STR + Math.floor(STR / 10) ** 2 + Math.floor(DEX / 5) + Math.floor(P.luk / 5) + w,
+    atk: STR + Math.floor(STR / 10) ** 2 + Math.floor(DEX / 5) + Math.floor(LUK / 5) + w,
     weaponAtk: w,
     matk: INT + Math.floor(INT / 7) ** 2 + (wItem?.matk || 0),
-    def, softDef: Math.floor(P.vit / 2),
-    hit: lv + DEX,
-    flee: lv + P.agi + (P.job === "maling" ? 10 : 0),
-    crit: 1 + P.luk * 0.3 + (P.job === "maling" ? 3 : 0),
-    maxHp: Math.floor((40 + lv * 9) * (1 + P.vit / 100) * (1 + toughness * 0.04) * J.hpMul),
-    maxSp: Math.floor((10 + lv * 2.2) * (1 + INT / 100) * J.spMul),
-    delay: Math.max(0.38, 1.45 - P.agi * 0.011 - DEX * 0.003),
+    def, softDef: Math.floor(VIT / 2),
+    hit: lv + DEX + 25,                                         // database rule: Lv + DEX + 25
+    flee: lv + AGI + 25 + bon("flee") + (P.job === "maling" ? 10 : 0),
+    crit: 1 + LUK * 0.3 + (P.job === "maling" ? 3 : 0) + (wItem?.crit || 0) + bon("crit"),
+    maxHp: Math.floor((40 + lv * 9) * (1 + VIT / 100) * (1 + toughness * 0.04) * J.hpMul * (1 + bon("hpPct") / 100)),
+    maxSp: Math.floor(((10 + lv * 2.2) * (1 + INT / 100) * J.spMul + bon("sp")) * (1 + bon("spPct") / 100)),
+    delay: Math.max(0.38, 1.45 - AGI * 0.011 - DEX * 0.003),
     speed: 4.6,
     range: J.range,
   };
 }
+
+// every slot a character can wear something in
+const EQUIP_SLOTS = [["head", "Kepala Atas (Head)"], ["mid", "Kepala Tengah (Face)"], ["low", "Kepala Bawah (Mouth)"], ["armor", "Baju (Armor)"],
+  ["weapon", "Senjata (Weapon)"], ["shield", "Tameng (Shield)"], ["garment", "Selendang (Garment)"], ["shoes", "Alas Kaki (Shoes)"],
+  ["acc", "Aksesoris 1"], ["acc2", "Aksesoris 2"]];
+const WEARABLE = ["weapon", "head", "mid", "low", "armor", "shield", "garment", "shoes", "acc"];
 
 // =====================================================================
 // world: maps, entities
@@ -183,25 +192,44 @@ const MA = {
   },
   portal: (x, z, to, toPos, name, en, color) => addPortal(x, z, to, toPos, name, en, color),
   townNPCs: () => townNPCs(),
-  dungeonKeeper: (kind, x, z) => {
+  area: () => ({ x: bounds.x, z: bounds.z }),
+  obstacleCircle: (x, z, r) => obstacles.push({ x, z, r }),
+  // a dungeon entrance: its look, a keeper who explains it, and the portal down to floor 1
+  entrance: (kind, x, z, style) => {
     const D = DUNGEONS[kind];
-    const look = kind === "gua"
-      ? { shirt: "#3a3a2a", pants: "#2a2a22", hat: "blangkon", hatColor: "#4a3a2a", skin: "#9a6a4a", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 4 } }
-      : { outfit: "tabib", shirt: "#f2efe6", pants: "#d9d3c2", robe: "#e9e3d2", skin: "#b88a5a", look: { gender: "m", hair: 5, hairColor: 5, face: 4 } };
-    addNPC("keeper_" + kind, D.keeper, D.keeperEn, x, z, look, () => talkDungeon(kind), Math.PI / 2);
-  },
-  caveKeeper: (x, z) => addNPC("keeper_gua", "Mbah Darmo", "Cave Keeper", x, z,
-    { shirt: "#3a3a2a", pants: "#2a2a22", hat: "blangkon", hatColor: "#4a3a2a", skin: "#9a6a4a", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 4 } },
-    () => say("Mbah Darmo", "Semua hantu Nusantara berkumpul di Gua Hantu.\nB1: Tuyul (Lv 3-16) · B2: Pocong, Kuntilanak, Banaspati (Lv 16-27) · B3: Leak, Genderuwo, dan Buto Ijo (Lv 24-32).\nPenyembuhan Tabib membakar mereka!\n(Every ghost of Nusantara gathers in the Haunted Cave. A Tabib's Heal burns them!)"), Math.PI / 2),
-  caveMouth: (x, z) => {
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI / 2 + (i - 3) * 0.42;
-      addObstacle(E.rock(rand(1.6, 2.4), true), x + Math.cos(a) * 3.2, z + Math.sin(a) * 2.2 - 1, 1.4);
+    const l = Math.hypot(x, z) || 1, dx = -x / l, dz = -z / l;          // facing the middle of the map
+    const bx = x - dx * 3.2, bz = z - dz * 3.2, rot = Math.atan2(dx, dz);
+    if (style === "house") {
+      addSolid(B.limasan(6, 4.6, "#6a6052", "#3a2e26"), bx - dx * 1.5, bz - dz * 1.5, 6, 4.6, rot);
+      addObstacle(B.nisan(0), x + dz * 4, z - dx * 4, 0.5, rot);
+    } else if (style === "temple" || style === "pura") {
+      const g = B.gapura(5); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
+      for (const s of [-1, 1]) obstacles.push({ x: x + s * 3.3 * dz, z: z - s * 3.3 * dx, r: 1.1 });
+      for (const s of [-1, 1]) addObstacle(style === "pura" ? B.meru(3) : B.stupa(1.2), bx + s * 5 * dz, bz - s * 5 * dx, 1.2);
+    } else {
+      for (let i = 0; i < 7; i++) {
+        const a = rot + Math.PI + (i - 3) * 0.42;
+        addObstacle(E.rock(rand(1.6, 2.4), true), x + Math.sin(a) * 3.2, z + Math.cos(a) * 3.2, 1.4);
+      }
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), new THREE.MeshBasicMaterial({ color: style === "crater" ? "#3a0a04" : "#05040a" }));
+      mouth.rotation.x = -Math.PI / 2; mouth.position.set(x - dx * 0.8, 0.03, z - dz * 0.8); world.add(mouth);
     }
-    const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: "#05040a" }));
-    mouth.position.set(x, 0.02, z + 0.6); world.add(mouth);
-    addObstacle(B.torch(), x - 2.6, z + 1.4, 0.3); addObstacle(B.torch(), x + 2.6, z + 1.4, 0.3);
-    addPortal(x, z + 1.4, "gua1", [0, 22], "Gua Hantu", "Haunted Cave · ghosts and spirits", "#ff6a5a");
+    addObstacle(B.torch(), x + dz * 2.6 + dx, z - dx * 2.6 + dz, 0.3); addObstacle(B.torch(), x - dz * 2.6 + dx, z + dx * 2.6 + dz, 0.3);
+    const look = { shirt: "#3a3a2a", pants: "#2a2a22", skin: "#9a6a4a", sash: "#6b4a2a", look: { gender: "m", hair: 5, hairColor: 5, face: 4 } };
+    addNPC("keeper_" + kind, D.keeper, D.keeperEn, x + dz * 4 + dx * 2, z - dx * 4 + dz * 2, look, () => talkDungeon(kind), rot);
+    addPortal(x, z, kind + "1", [0, D.half - 7], D.name, `${D.en} · Lv ${D.floors[0].lv}`, "#ff6a5a");
+  },
+  wall: (theme, len) => {
+    if (theme === "temple" || theme === "pura" || theme === "grave") return MA.templeWall(len, theme === "pura" ? "#7a5a48" : theme === "grave" ? "#5a564e" : "#857f72");
+    if (theme === "house") { const g = B.innerWall(len, 4.4); return g; }
+    return B.caveWall(len, 6);
+  },
+  pool: (x, z, r, color, tex) => {
+    const mat = tex === "lava" ? new THREE.MeshBasicMaterial({ color: "#ff6a1a" }) : new THREE.MeshStandardMaterial({ color: color || "#2a7fa0", roughness: 0.2, transparent: true, opacity: 0.85 });
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); m.userData.noFlash = true;
+    if (tex === "lava") { const l = new THREE.PointLight("#ff6a2a", 6, r * 4, 1.6); l.position.set(x, 1.5, z); world.add(l); }
+    return m;
   },
   sea: (x, z, w, d) => {
     const t = TEX.water().clone(); t.needsUpdate = true; t.repeat.set(w / 10, d / 10);
@@ -218,16 +246,16 @@ const MA = {
     }
     world.add(g); world.userData.smoke = g;
   },
-  templeWall: len => {
+  templeWall: (len, col = "#857f72") => {
     const b = new E.Builder();
     for (let x = -len / 2; x < len / 2; x += 2) {
-      b.add(new THREE.BoxGeometry(2.02, 4.2, 1.4), "#857f72", E.M4(x + 1, 2.1, 0), E.jitter(0.12, 0.1));
+      b.add(new THREE.BoxGeometry(2.02, 4.2, 1.4), col, E.M4(x + 1, 2.1, 0), E.jitter(0.12, 0.1));
       b.add(new THREE.BoxGeometry(2.1, 0.35, 1.6), "#7d776a", E.M4(x + 1, 4.3, 0));
       if ((x / 2) % 2 === 0) b.add(new THREE.ConeGeometry(0.5, 0.9, 4), "#7d776a", E.M4(x + 1, 4.9, 0, 0, Math.PI / 4, 0));
     }
     return b.mesh();
   },
-  torchLights: list => list.forEach(([x, z]) => { const l = new THREE.PointLight("#ffa34a", 9, 16, 1.6); l.position.set(x, 2.4, z); world.add(l); }),
+  torchLights: (list, col = "#ffa34a") => list.forEach(([x, z]) => { const l = new THREE.PointLight(col, 9, 16, 1.6); l.position.set(x, 2.4, z); world.add(l); }),
 };
 const MAPS = createMaps(MA);
 // ---------- labels ----------
@@ -289,10 +317,10 @@ function spawnMonster(kind, xr, zr, at = null) {
 
 function dropLoot(x, z, id, qty = 1) {
   const it = ITEMS[id];
-  const obj = M.lootDrop(iconURL(id, itemKind(id)));
+  const obj = M.lootDrop(iconURL(id, itemKind(id), ITEMS[id]));
   obj.position.set(x + rand(-0.7, 0.7), 0, z + rand(-0.7, 0.7));
   world.add(obj);
-  const e = { type: "loot", id, qty, obj, height: 0.7, life: 60, label: makeLabel("item", `<img class="li" src="${iconURL(id, itemKind(id))}"> ${it.name}${qty > 1 ? " x" + qty : ""}`) };
+  const e = { type: "loot", id, qty, obj, height: 0.7, life: 60, label: makeLabel("item", `<img class="li" src="${iconURL(id, itemKind(id), ITEMS[id])}"> ${it.name}${qty > 1 ? " x" + qty : ""}`) };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
 }
@@ -321,6 +349,7 @@ function loadMap(id, pos) {
   scene.add(world);
   seaMesh = null;
   if (!MAPS[id]) id = "kota";
+  if (!pos) pos = MAPS[id].cave || MAPS[id].dungeon ? [0, (DUNGEONS[MAPS[id].cave ? id.replace(/\d+$/, "") : MAPS[id].dungeon]?.half || 26) - 7] : [0, 6];
   if (MAPS[id].dungeon && !P.run) [id, pos] = DUNGEONS[MAPS[id].dungeon].exit;
   mapId = id;
   const m = MAPS[id];
@@ -348,7 +377,7 @@ function loadMap(id, pos) {
   snapMinimap();
   if (NET.on) NET.send({ t: "enter", map: id, x: pos[0], z: pos[1], run: P.run?.runId || null, app: appearance(),
     info: { bounds, obstacles: obstacles.map(o => ({ x: +o.x.toFixed(2), z: +o.z.toFixed(2), r: +o.r.toFixed(2) })), spawns: m.spawns,
-            dungeon: m.dungeon || null, floor: m.floor || 0, avoid: m.dungeon ? pos : null } });
+            dungeon: m.dungeon || null, floor: m.floor || 0, last: !!m.last, avoid: m.dungeon ? pos : null } });
 }
 
 // =====================================================================
@@ -363,12 +392,13 @@ const appearance = () => ({ look: P.look, job: P.job, equip: { ...P.equip } });
 function charFromApp(app) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
-  const head = eq.head === "ikat_kepala" ? "bandana" : eq.head === "caping" ? "caping" : eq.head === "blangkon" ? "blangkon" : L.hat;
-  const hatColor = eq.head === "ikat_kepala" ? "#c0392b" : eq.head === "blangkon" ? "#6b4a2a" : L.hatColor || "#c0392b";
+  const HAT = { ikat_kepala: "bandana", caping: "caping", topi_caping: "caping", blangkon: "blangkon", peci: "peci", udeng_bali: "bandana" };
+  const head = HAT[eq.head] || L.hat;
+  const hatColor = eq.head === "ikat_kepala" ? "#c0392b" : eq.head === "blangkon" ? "#6b4a2a" : eq.head === "udeng_bali" ? "#f2efe6" : L.hatColor || "#c0392b";
   const shirt = eq.armor === "rompi_kulit" ? "#7a5232" : L.shirt;
   const wItem = eq.weapon ? ITEMS[eq.weapon] : null;
   const obj = character({ outfit: job, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
-                          sash: L.sash, mask: L.mask, weapon: eq.weapon, hand: wItem?.hand || "right",
+                          sash: L.sash, mask: L.mask, weapon: wItem?.mesh || eq.weapon, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   return obj;
@@ -690,10 +720,13 @@ function playerHit(m, mult = 1, opts = {}) {
     dmg = D.atk * rand(0.88, 1.12) * mult;
     if (crit) dmg *= 1.4; else dmg -= m.def.def;
   }
+  const elMod = ELEMENTS[opts.element || "Neutral"]?.[m.def.element] ?? 1;   // element table from the database
+  dmg *= elMod;
+  if (elMod === 0) { floatText(headPos(m), "Kebal", "miss"); return false; }
   dmg = Math.max(1, Math.round(dmg));
   m.flinch = 0.22;
   hitFlash(m.obj);
-  floatText(headPos(m), String(dmg), crit ? "crit" : "mine");
+  floatText(headPos(m), String(dmg), crit ? "crit" : elMod > 1 ? "crit" : "mine");
   if (crit) slowMo(0.28);
   hurtMonster(m, dmg, crit);
   return true;
@@ -767,7 +800,7 @@ function doSkill(id, lv, m) {
     const cast = 0.9;
     fx.runeCircle(me, cast + 0.2, "#ff8a3d");
     startAction("cast", cast, [], { after: () => {
-      for (let i = 0; i < n; i++) fx.fireball(m, i * 0.22, () => playerHit(m, 1 + 0.2 * lv, { magic: true }));
+      for (let i = 0; i < n; i++) fx.fireball(m, i * 0.22, () => playerHit(m, 1 + 0.2 * lv, { magic: true, element: "Fire" }));
     } });
   } else if (id === "panah_ganda") {
     const shot = () => fx.projectile(handPos(), m, "arrow", 30, () => playerHit(m, 1 + 0.1 * lv));
@@ -885,6 +918,7 @@ function killMonster(m) {
   P.zeny += z;
   log(`+${z} Rupiah`, "loot");
   d.drops.forEach(([id, ch]) => { if (Math.random() < ch) dropLoot(m.obj.position.x, m.obj.position.z, id); });
+  (m.looted || []).forEach(id => dropLoot(m.obj.position.x, m.obj.position.z, id));
   P.kills++;
   Object.entries(P.quests).forEach(([qid, q]) => {
     if (!q.done && QUESTS[qid].target === m.kind && q.kills < QUESTS[qid].count) {
@@ -896,7 +930,7 @@ function killMonster(m) {
   if (player.target === m) player.target = null;
   if (m.slamRing) { world.remove(...m.slamRing); m.slamRing = null; }
   if (MAPS[mapId].dungeon) { if (P.run) P.run.kills++; setTimeout(checkFloorClear, 400); }
-  else respawnQueue.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: d.boss ? 1800 : rand(12, 22) });
+  else respawnQueue.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: rand(d.respawn?.[0] || 12, d.respawn?.[1] || 22) });
   updateHud();
   renderOpenWindows();
 }
@@ -964,10 +998,24 @@ function useItem(id) {
   if (!P.inv[id]) { log(`${it.name} habis. (Out of ${it.en}.)`, "sys"); return; }
   if (it.type === "heal") {
     const D = derived();
-    if (it.hp) { P.hp = Math.min(D.maxHp, P.hp + it.hp); floatText(headPos(player), "+" + it.hp, "heal"); }
+    const hp = (it.hp || 0) + Math.round((it.hpPct || 0) * D.maxHp);
+    if (hp) { P.hp = Math.min(D.maxHp, P.hp + hp); floatText(headPos(player), "+" + hp, "heal"); }
     if (it.sp) { P.sp = Math.min(D.maxSp, P.sp + it.sp); floatText(headPos(player), "+" + it.sp + " SP", "heal"); }
     removeItem(id, 1);
-  } else if (["weapon", "head", "armor"].includes(it.type)) equipItem(id);
+  } else if (it.type === "use") {
+    const m = MAPS[mapId];
+    if (it.use === "home") { removeItem(id, 1); if (P.run) { P.run = null; renderRunHud(); } loadMap("kota", [0, 6]); }
+    else if (it.use === "escape") {
+      if (!m.cave && !m.dungeon) return log("Hanya bisa dipakai di dalam dungeon. (Only works inside a dungeon.)", "sys");
+      removeItem(id, 1);
+      if (P.run) finishRun(false); else loadMap(m.exit[0], m.exit[1]);
+    } else if (it.use === "teleport") {
+      if (m.town) return log("Tidak bisa di kota. (Not in town.)", "sys");
+      const [x, z] = freeSpot({ x: bounds.x - 2, z: bounds.z - 2 }, () => true, 1);
+      removeItem(id, 1); player.dest = null; player.target = null;
+      player.obj.position.set(x, 0, z); fx.sparkles(player.obj, "#b06bff", 20, 1.2);
+    }
+  } else if (WEARABLE.includes(it.type)) equipItem(id);
   updateHud(); renderOpenWindows(); renderHotbar();
 }
 
@@ -1072,7 +1120,10 @@ function hurtMonster(m, dmg, crit) {
     return;
   }
   m.hp -= dmg;
-  if (m.hp > 0) { m.target = "player"; m.state = "chase"; } else killMonster(m);
+  if (m.hp > 0) {
+    m.target = "player"; m.state = "chase";
+    if (m.def.assist) entities.forEach(e => { if (e.type === "monster" && e.kind === m.kind && e.hp > 0 && !e.target && distTo(e.obj, m.obj) < 9) { e.target = "player"; e.state = "chase"; } });
+  } else killMonster(m);
 }
 
 function useSkillOn(id, m) {
@@ -1085,8 +1136,11 @@ function useSkillOn(id, m) {
 function addItem(id, n = 1) { P.inv[id] = (P.inv[id] || 0) + n; }
 function removeItem(id, n = 1) { P.inv[id] -= n; if (P.inv[id] <= 0) delete P.inv[id]; }
 function equipItem(id) {
-  const slot = ITEMS[id].type;
+  let slot = ITEMS[id].type;
+  if (slot === "acc") slot = P.equip.acc === id ? "acc" : P.equip.acc2 === id ? "acc2" : !P.equip.acc ? "acc" : !P.equip.acc2 ? "acc2" : "acc";
   const jobs = ITEMS[id].jobs;
+  if (ITEMS[id].reqLv && P.baseLv < ITEMS[id].reqLv && P.equip[slot] !== id)
+    return log(`${ITEMS[id].name} butuh Base Lv ${ITEMS[id].reqLv}. (Requires Base Lv ${ITEMS[id].reqLv}.)`, "sys");
   if (jobs && P.equip[slot] !== id && !jobs.includes(P.job)) {
     return log(`${ITEMS[id].name} hanya untuk: ${jobs.map(j => JOBS[j].name).join(", ")}. (Not for your job.)`, "sys");
   }
@@ -1198,11 +1252,12 @@ function changeJob(id) {
   updateHud(); renderHotbar(); renderOpenWindows(); save();
 }
 
+const dbShop = test => Object.keys(ITEMS).filter(id => ITEMS[id].shop && test(ITEMS[id])).sort((a, b) => (ITEMS[a].reqLv || 0) - (ITEMS[b].reqLv || 0) || ITEMS[a].price - ITEMS[b].price);
 const SHOPS = {
-  jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa"],
-  smith: ["golok", "pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", "rompi_kulit"],
-  kue: ["pisang", "kue_lapis", "es_dawet", "air_kelapa"],
-  tailor: ["caping", "blangkon", "kaos_oblong", "rompi_kulit", "baju_lurik"],
+  jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa", ...dbShop(it => it.type === "heal")],
+  smith: ["pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", ...dbShop(it => it.type === "weapon")],
+  kue: ["pisang", "kue_lapis", "es_dawet", ...dbShop(it => it.type === "use")],
+  tailor: dbShop(it => !["weapon", "heal", "use", "etc"].includes(it.type)),
   pengepul: [],
 };
 let shopTab = "buy", shopId = null;
@@ -1215,7 +1270,7 @@ function renderShop() {
              `<button data-tab="sell" class="${shopTab === "sell" ? "on" : ""}">Jual (Sell)</button></div>`;
   if (shopTab === "buy") {
     html += SHOPS[shopId].map(id => { const it = ITEMS[id];
-      return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.en} · ${it.desc}</small></span>` +
+      return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.desc}${it.jobs ? " · " + it.jobs.map(j => JOBS[j].name).join(", ") : ""}</small></span>` +
              `<button data-buy="${id}" ${P.zeny < it.price ? "disabled" : ""}>${fmt(it.price)} Rp</button></div>`; }).join("");
   } else {
     const ids = Object.keys(P.inv).filter(id => !Object.values(P.equip).includes(id) || P.inv[id] > 1);
@@ -1285,7 +1340,7 @@ function renderWin(id) {
       Array(Math.max(0, 18 - ids.length)).fill(`<div class="inv-cell"></div>`).join("") + `</div>`;
     if (invSel && P.inv[invSel]) {
       const it = ITEMS[invSel];
-      const usable = ["heal", "weapon", "head", "armor"].includes(it.type);
+      const usable = ["heal", "use", ...WEARABLE].includes(it.type);
       const label = it.type === "heal" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
       html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Rp</span>
         <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
@@ -1293,7 +1348,7 @@ function renderWin(id) {
   } else if (id === "equipWin") {
     const row = (slot, label) => { const e = P.equip[slot];
       return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}">Lepas</button>` : ""}</div>`; };
-    html += row("head", "Kepala (Head)") + row("armor", "Baju (Armor)") + row("weapon", "Senjata (Weapon)");
+    html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
     html += `<p class="muted small">Klik dua kali untuk melepas. (Double-click to take off.) Pakai perlengkapan dari Items.</p>`;
   } else if (id === "skillWin") {
     html += `<p>Skill points: <b>${P.skillPts}</b></p>` + Object.entries(SKILLS).filter(([, sk]) => sk.job === "novice" || sk.job === P.job).map(([sid, sk]) => {
@@ -1316,7 +1371,7 @@ function renderWin(id) {
   w.querySelectorAll("[data-it]").forEach(b => b.onclick = () => {
     const it = b.dataset.it;
     if (doubleTap("inv:" + it)) {                       // double-click: use or wear (or take off)
-      if (["heal", "weapon", "head", "armor"].includes(ITEMS[it].type)) useItem(it);
+      if (["heal", "use", ...WEARABLE].includes(ITEMS[it].type)) useItem(it);
       else log(`${ITEMS[it].name} tidak bisa dipakai. (Can't be used.)`, "sys");
       invSel = it; renderOpenWindows(); return;
     }
@@ -1394,7 +1449,7 @@ function renderHotbar() {
     let icon = "", q = "";
     if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
     if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
-    d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q">${q}</span>`;
+    d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
     d.title = s ? (s.t === "item" ? ITEMS[s.id].name : SKILLS[s.id].name) : "Empty";
     d.onclick = () => useHotbar(i);
     d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
@@ -1772,7 +1827,12 @@ function updateMonster(m, dt) {
   } else {
   // aggressive monsters notice the player
   if (!m.target && d.aggressive && !player.dead && distTo(o, me) < d.sight) { m.target = "player"; m.state = "chase"; }
-  if (m.target === "player") {
+  const scared = d.coward && m.hp < m.maxHp * 0.3;            // cowards run away when hurt
+  if (m.target === "player" && scared) {
+    const ax = o.position.x - me.position.x, az = o.position.z - me.position.z, al = Math.hypot(ax, az) || 1;
+    moveToward(o, o.position.x + ax / al * 3, o.position.z + az / al * 3, d.speed * 1.1, dt, 0.4); moving = true;
+    if (distTo(o, me) > 16) { m.target = null; m.state = "idle"; }
+  } else if (m.target === "player") {
     if (player.dead || distTo(o, me) > 22) { m.target = null; m.state = "idle"; }
     else if (distTo(o, me) > d.range) { moveToward(o, me.position.x, me.position.z, d.speed * (m.cursed > 0 ? 0.45 : 1), dt, 0.4); moving = true; }
     else {
@@ -1780,6 +1840,12 @@ function updateMonster(m, dt) {
       if (m.atkTimer <= 0) { monsterAttack(m); m.atkTimer = d.delay; }
     }
   } else {
+    // looters go for items lying on the ground and keep them until they die
+    const loot = d.looter && entities.find(e => e.type === "loot" && distTo(e.obj, o) < 7);
+    if (loot) {
+      if (moveToward(o, loot.obj.position.x, loot.obj.position.z, d.speed * 0.7, dt, 0.4)) { (m.looted ||= []).push(loot.id); removeEntity(loot); }
+      moving = true;
+    } else
     // wander
     if (m.dest) {
       moving = !moveToward(o, m.dest.x, m.dest.z, d.speed * 0.45, dt, 0.4);
@@ -1847,7 +1913,8 @@ function townNPCs() {
   addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", hat: "kerudung", hatColor: "#c98aa0", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
 }
 const say = (name, text) => dialog(name, text, [["Tutup (Close)", null]]);
-const WARPS = [["sawah", [-52, 0], 200], ["hutan", [0, 32], 500], ["pantai", [44, 0], 500], ["merapi", [0, 34], 1200]];
+const WARPS = [["sawah", [-52, 0], 200], ["pasar", [0, -28], 300], ["hutan", [0, 32], 500], ["pantai", [47, 0], 600], ["rawa", [40, 0], 900],
+  ["hujan", [40, 0], 1400], ["savana", [44, 0], 2000], ["merapi", [0, 34], 2600]];
 function talkKusir() {
   dialog("Pak Kusir", "Mau ke mana? Delman siap berangkat!\nWhere to? My cart is ready.",
     WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Rp`, () => {
@@ -1865,7 +1932,7 @@ function talkCollector() {
       .concat([["Beli / Jual satu-satu (Shop)", () => openShop("pengepul")], ["Tutup (Close)", null]]));
 }
 function talkGuard() {
-  say("Pak Polisi", "Jalan utara ke Hutan Bambu (Lv 8-15). Hati-hati Ular Sawah!\nDi timur Gua Hantu ada, tapi masuk hanya kalau sudah Lv 15.\n(North road: Bamboo Forest. The Haunted Cave there needs Lv 15.)");
+  say("Pak Polisi", "Timur: Sawah & Desa (Lv 1-15). Selatan: Kota & Pasar (Lv 10-35).\nUtara: Hutan Jawa, di sana ada Rumah Kosong yang angker dan Candi Agung.\nBarat: Pantai, lalu Rawa, Hutan Hujan, dan Savana.\n(East: paddies. South: the market. North: Java Forest with the Empty House and the Great Temple. West: the coast and beyond.)");
 }
 function talkElder() {
   say("Mbah Karto", "Dulu kala, Garuda turun dari langit dan bersarang di puncak Candi Kuno, di kaki Merapi.\nHanya pendekar Lv 28 ke atas yang boleh naik.\n(Long ago the Garuda nested atop the Ancient Temple at Merapi's foot. Only those Lv 28+ may climb.)");
@@ -1873,7 +1940,7 @@ function talkElder() {
 function talkGamelan() { say("Mas Gendhing", "Dengar gamelan ini... Gong! Kalau capek, duduk saja di pendopo.\n(Listen to the gamelan. Rest here if you're tired.)"); }
 function talkKid() {
   const lines = ["Kak, aku mau jadi Pendekar kalau besar!\n(I want to be a Pendekar when I grow up!)", "Di pantai ada kepiting segede meja!\n(There are crabs as big as tables at the beach!)",
-    "Jangan masuk Gua Hantu malam-malam ya, Kak...\n(Don't go into the Haunted Cave at night...)", "Main petak umpet yuk!\n(Let's play hide and seek!)"];
+    "Jangan masuk Rumah Kosong malam-malam ya, Kak...\n(Don't go into the Empty House at night...)", "Main petak umpet yuk!\n(Let's play hide and seek!)"];
   say("Anak", lines[Math.floor(Math.random() * lines.length)]);
 }
 function talkShopper() { say("Bu Siti", "Harga cabai naik lagi... Eh, Koh Ahong mau beli barang bekasmu tuh.\n(Koh Ahong buys your loot, you know.)"); }
@@ -1884,23 +1951,25 @@ function talkShopper() { say("Bu Siti", "Harga cabai naik lagi... Eh, Koh Ahong 
 function talkDungeon(kind) {
   const D = DUNGEONS[kind];
   const best = P.best?.[kind];
-  const info = `${D.name} (${D.en}) · minimal Base Lv ${D.minLv}\n3 lantai. Bersihkan tiap lantai untuk turun. Bos menunggu di bawah.\n(3 floors. Clear each floor to go on. A boss waits at the end.)` +
+  const info = `${D.name} (${D.en}) · minimal Base Lv ${D.minLv}\n${D.floors.map((f, i) => `${i + 1}. ${f.name} (Lv ${f.lv})`).join(" · ")}\nRun party: ${D.floors.length} lantai. Bersihkan tiap lantai untuk turun. Bos menunggu di bawah.\n(Open floors are always free to explore. A party run is a timed instance: clear each floor to go on, a chest waits at the end.)` +
                (best ? `\nRekor terbaik (best time): ${fmtTime(best)}` : "");
-  if (P.baseLv < D.minLv) return say(D.keeper, `${info}\n\nKamu belum siap, Nak. Kembali saat Base Lv ${D.minLv}.\n(You're not ready yet.)`);
-  dialog(D.keeper, info, [[NET.on && partyMembers.length ? "Masuk / gabung party (Start or join your party's run)" : "Masuk (Start the run)",
+  if (P.baseLv < D.minLv) return dialog(D.keeper, `${info}\n\nHati-hati, Nak. Run party baru boleh di Base Lv ${D.minLv}, tapi lantai terbuka boleh kamu jelajahi.\n(Runs need Base Lv ${D.minLv}; the open floors are yours to risk.)`,
+    [["Masuk lantai terbuka (Enter the open floors)", () => loadMap(kind + "1", [0, D.half - 7])], ["Nanti (Later)", null]]);
+  dialog(D.keeper, info, [["Masuk lantai terbuka (Enter the open floors)", () => loadMap(kind + "1", [0, D.half - 7])],
+    [NET.on && partyMembers.length ? "Run party (Start or join your party's run)" : "Run berwaktu (Start a timed run)",
     () => NET.on ? NET.send({ t: "run", kind }) : startRun(kind)], ["Nanti (Later)", null]]);
 }
 function startRun(kind) {
   P.run = { kind, floor: 0, t: 0, kills: 0 };
   log(`Memulai ${DUNGEONS[kind].name}! Semoga selamat. (Run started.)`, "sys");
-  loadMap(DUNGEONS[kind].floors[0], [0, 18]);
+  loadMap(DUNGEONS[kind].runFloors[0], [0, DUNGEONS[kind].half - 7]);
 }
 function nextFloor() {
   if (NET.on) return NET.send({ t: "floor", run: P.run.runId });
   const D = DUNGEONS[P.run.kind];
   P.run.floor++;
-  loadMap(D.floors[P.run.floor], [0, P.run.floor === 2 ? 14 : 18]);
-  log(`Lantai ${P.run.floor + 1}/3`, "sys");
+  loadMap(D.runFloors[P.run.floor], [0, D.half - 7]);
+  log(`Lantai ${P.run.floor + 1}/${D.floors.length}`, "sys");
 }
 function checkFloorClear() {
   const m = MAPS[mapId];
@@ -1912,7 +1981,7 @@ function onFloorClear() {
   const m = MAPS[mapId];
   if (floorCleared || !P.run) return;
   floorCleared = true;
-  if (m.floor < 3) {
+  if (!m.last) {
     log("Lantai bersih! Portal ke lantai berikutnya terbuka. (Floor clear! The way down is open.)", "sys");
     floatText(headPos(player), "FLOOR CLEAR!", "lvl");
     addPortal(0, 0, "#next", null, `Turun ke lantai ${m.floor + 1}`, `Floor ${m.floor + 1}`, "#ffcf6a");
@@ -1957,8 +2026,8 @@ function renderRunHud() {
   if (!P?.run || !m?.dungeon) { box.style.display = "none"; return; }
   const left = entities.filter(e => e.type === "monster" && e.hp > 0).length;
   box.style.display = "block";
-  box.innerHTML = `<b>${DUNGEONS[P.run.kind].name}</b> · Lantai ${m.floor}/3 · ⏱ ${fmtTime(P.run.t)}<br>` +
-    (floorCleared ? (m.floor < 3 ? "Lantai bersih! Masuk portal. (Floor clear!)" : "Selesai! Buka peti, lalu keluar. (Done! Open the chest.)") : `Monster tersisa: ${left} (left)`) +
+  box.innerHTML = `<b>${DUNGEONS[P.run.kind].name}</b> · Lantai ${m.floor}/${DUNGEONS[P.run.kind].floors.length} · ⏱ ${fmtTime(P.run.t)}<br>` +
+    (floorCleared ? (!m.last ? "Lantai bersih! Masuk portal. (Floor clear!)" : "Selesai! Buka peti, lalu keluar. (Done! Open the chest.)") : `Monster tersisa: ${left} (left)`) +
     ` <button id="leaveRun">Keluar (Leave)</button>`;
   $("leaveRun").onclick = () => dialog("Keluar?", "Tinggalkan dungeon? Progres run ini hilang.\n(Leave the dungeon? This run's progress is lost.)",
     [["Ya, keluar (Leave)", () => finishRun(false)], ["Tidak (Stay)", null]]);
@@ -2222,8 +2291,8 @@ Object.assign(NET.handlers, {
     const D = DUNGEONS[msg.kind];
     if (!P.run || P.run.runId !== msg.run) { P.run = { kind: msg.kind, floor: msg.floor, t: msg.elapsed || 0, kills: 0, runId: msg.run }; log(`Memulai ${D.name}! (Run started.)`, "sys"); }
     P.run.floor = msg.floor;
-    if (msg.floor > 0) log(`Lantai ${msg.floor + 1}/3`, "sys");
-    loadMap(D.floors[msg.floor], [0, msg.floor === 2 ? 14 : 18]);
+    if (msg.floor > 0) log(`Lantai ${msg.floor + 1}/${D.floors.length}`, "sys");
+    loadMap(D.runFloors[msg.floor], [0, D.half - 7]);
   },
   clear() { onFloorClear(); renderRunHud(); },
   _closed() {
@@ -2424,4 +2493,4 @@ function titleFrame(dt) {
 requestAnimationFrame(frame);
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

@@ -280,3 +280,10 @@ canvas#view { touch-action: none; }
   #dialog { max-height: calc(100dvh - 24px); }
   .panel { max-height: calc(100dvh - 16px); }
 }
+
+/* item count in the middle of the hotbar icon, readable on any icon */
+.slot .q.cnt { inset: 0; right: auto; bottom: auto; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 800; color: #fff; z-index: 2; pointer-events: none;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; -webkit-text-stroke: 0.5px #000; }
+.slot .q.cnt.none { color: #ff8a7a; }
+@media (max-height: 520px) { .slot .q.cnt { font-size: 15px; } }

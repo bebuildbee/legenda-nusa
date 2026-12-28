@@ -70,88 +70,19 @@ export const ITEMS = {
 };
 
 // aggressive: attacks on sight. stats follow the Legenda Nusa monster sheet fields.
-export const MONSTERS = {
-  ayam: {
-    name: "Ayam Kampung", en: "Village Chicken", model: "ayam", lv: 1, hp: 45, atk: [6, 9], def: 0,
-    str: 1, agi: 2, dex: 3, luk: 5, hit: 6, flee: 4, aggressive: false, speed: 2.4, range: 1.4, delay: 1.8,
-    exp: 3, jexp: 2, zeny: [2, 6], drops: [["bulu_ayam", 0.7], ["telur_ayam", 0.25], ["jamu_kunyit", 0.04]],
-  },
-  tuyul: {
-    name: "Tuyul", en: "Tuyul", model: "tuyul", spirit: true, lv: 3, hp: 70, atk: [9, 13], def: 2,
-    str: 3, agi: 18, dex: 8, luk: 15, hit: 12, flee: 22, aggressive: false, speed: 3.6, range: 1.4, delay: 1.5,
-    exp: 7, jexp: 5, zeny: [12, 35], drops: [["koin_kuno", 0.45], ["jamu_kunyit", 0.08], ["caping", 0.01]],
-  },
-  preman_pasar: {
-    name: "Preman Pasar", en: "Market Thug", model: "preman", lv: 5, hp: 150, atk: [15, 21], def: 4,
-    str: 12, agi: 6, dex: 10, luk: 3, hit: 16, flee: 9, aggressive: true, sight: 7, speed: 2.9, range: 1.6, delay: 1.7,
-    exp: 18, jexp: 12, zeny: [15, 45], drops: [["gesper_besi", 0.5], ["jamu_kunyit", 0.12], ["ikat_kepala", 0.025]],
-  },
-  preman_terminal: {
-    name: "Preman Terminal", en: "Terminal Thug", model: "preman2", lv: 9, hp: 330, atk: [30, 40], def: 9,
-    str: 22, agi: 12, dex: 18, luk: 5, hit: 30, flee: 16, aggressive: true, sight: 8, speed: 3.1, range: 1.7, delay: 1.6,
-    exp: 48, jexp: 30, zeny: [40, 90], drops: [["rantai_besi", 0.45], ["jamu_kencur", 0.1], ["golok", 0.02], ["keris", 0.004]],
-  },
-};
-
-
-// new fields and dungeons. style = combat stance for rig bodies, float = hover height
-Object.assign(MONSTERS, {
-  monyet: { name: "Monyet Ekor Panjang", en: "Long-tailed Macaque", model: "monyet", lv: 8, hp: 210, atk: [16, 22], def: 3,
-    str: 8, agi: 22, dex: 15, luk: 20, hit: 24, flee: 28, aggressive: false, speed: 4.2, range: 1.3, delay: 1.3,
-    exp: 30, jexp: 22, zeny: [10, 30], drops: [["pisang", 0.4], ["koin_kuno", 0.15]] },
-  babi_hutan: { name: "Babi Hutan", en: "Wild Boar", model: "babi_hutan", lv: 11, hp: 420, atk: [24, 32], def: 8,
-    str: 20, agi: 8, dex: 12, luk: 5, hit: 26, flee: 12, aggressive: false, speed: 3.6, range: 1.6, delay: 1.7,
-    exp: 55, jexp: 38, zeny: [20, 50], drops: [["taring_babi", 0.5], ["pisang", 0.1], ["baju_lurik", 0.006]] },
-  ular_sawah: { name: "Ular Sawah", en: "Paddy Python", model: "ular", lv: 13, hp: 360, atk: [26, 36], def: 5,
-    str: 15, agi: 18, dex: 20, luk: 8, hit: 34, flee: 22, aggressive: true, sight: 6, speed: 2.8, range: 1.5, delay: 1.5,
-    exp: 68, jexp: 46, zeny: [20, 55], drops: [["sisik_ular", 0.5], ["jamu_kencur", 0.06]] },
-  kepiting: { name: "Kepiting Bakau", en: "Mangrove Crab", model: "kepiting", lv: 15, hp: 560, atk: [30, 40], def: 22,
-    str: 22, agi: 6, dex: 18, luk: 10, hit: 34, flee: 10, aggressive: false, speed: 2.4, range: 1.5, delay: 1.9,
-    exp: 85, jexp: 60, zeny: [25, 60], drops: [["capit", 0.5], ["mutiara", 0.01]] },
-  ubur_ubur: { name: "Ubur-ubur", en: "Jellyfish", model: "ubur_ubur", lv: 17, hp: 480, atk: [36, 46], def: 2, float: 0.4,
-    str: 10, agi: 20, dex: 30, luk: 15, hit: 44, flee: 30, aggressive: true, sight: 5, speed: 2.0, range: 1.6, delay: 1.6,
-    exp: 96, jexp: 70, zeny: [20, 60], drops: [["es_dawet", 0.08], ["mutiara", 0.015]] },
-  bajak_laut: { name: "Bajak Laut", en: "Pirate", model: "bajak_laut", lv: 20, hp: 900, atk: [48, 62], def: 14, style: "brawler",
-    str: 30, agi: 20, dex: 28, luk: 10, hit: 52, flee: 30, aggressive: true, sight: 8, speed: 3.3, range: 1.7, delay: 1.5,
-    exp: 150, jexp: 110, zeny: [60, 140], drops: [["capit", 0.2], ["kue_lapis", 0.08], ["baju_rantai", 0.005], ["golok", 0.03]] },
-  komodo: { name: "Komodo", en: "Komodo Dragon", model: "komodo", lv: 24, hp: 1400, atk: [62, 80], def: 20,
-    str: 40, agi: 15, dex: 30, luk: 10, hit: 60, flee: 26, aggressive: true, sight: 7, speed: 3.4, range: 2.0, delay: 1.7,
-    exp: 230, jexp: 170, zeny: [60, 150], drops: [["sisik_ular", 0.3], ["kue_lapis", 0.1]] },
-  banaspati: { name: "Banaspati", en: "Banaspati Fire Spirit", model: "banaspati", spirit: true, lv: 27, hp: 1000, atk: [70, 92], def: 10, float: 0.3,
-    str: 30, agi: 40, dex: 40, luk: 20, hit: 72, flee: 52, aggressive: true, sight: 8, speed: 3.8, range: 1.8, delay: 1.4,
-    exp: 270, jexp: 200, zeny: [50, 160], drops: [["batu_lava", 0.45], ["es_dawet", 0.08], ["golok_lava", 0.004]] },
-  genderuwo: { name: "Genderuwo", en: "Genderuwo", model: "genderuwo", spirit: true, lv: 30, hp: 2200, atk: [90, 115], def: 26, style: "brawler",
-    str: 55, agi: 18, dex: 35, luk: 10, hit: 78, flee: 32, aggressive: true, sight: 7, speed: 3.0, range: 2.2, delay: 1.8,
-    exp: 380, jexp: 280, zeny: [90, 220], drops: [["batu_lava", 0.2], ["kue_lapis", 0.15], ["blangkon", 0.02]] },
-  // ---- Gua Hantu (Haunted Cave) ----
-  tuyul_hitam: { name: "Tuyul Hitam", en: "Black Tuyul", model: "tuyul_hitam", spirit: true, lv: 15, hp: 420, atk: [30, 40], def: 6,
-    str: 10, agi: 35, dex: 20, luk: 25, hit: 40, flee: 45, aggressive: true, sight: 7, speed: 4.2, range: 1.4, delay: 1.2,
-    exp: 80, jexp: 60, zeny: [30, 90], drops: [["koin_kuno", 0.6], ["mutiara", 0.005]] },
-  pocong: { name: "Pocong", en: "Pocong", model: "pocong", spirit: true, lv: 17, hp: 650, atk: [36, 48], def: 12,
-    str: 20, agi: 10, dex: 22, luk: 5, hit: 40, flee: 14, aggressive: true, sight: 7, speed: 2.6, range: 1.5, delay: 1.7,
-    exp: 105, jexp: 80, zeny: [20, 70], drops: [["kain_kafan", 0.55], ["jamu_kencur", 0.08]] },
-  kuntilanak: { name: "Kuntilanak", en: "Kuntilanak", model: "kuntilanak", spirit: true, lv: 22, hp: 950, atk: [52, 68], def: 10, float: 0.35, style: "magic",
-    str: 20, agi: 30, dex: 40, luk: 20, hit: 60, flee: 40, aggressive: true, sight: 9, speed: 3.6, range: 1.7, delay: 1.4,
-    exp: 175, jexp: 130, zeny: [40, 110], drops: [["rambut_kunti", 0.5], ["es_dawet", 0.08]] },
-  leak: { name: "Leak", en: "Leak", model: "leak", spirit: true, lv: 24, hp: 820, atk: [60, 76], def: 8, float: 0.2,
-    str: 25, agi: 38, dex: 40, luk: 30, hit: 66, flee: 50, aggressive: true, sight: 9, speed: 4.0, range: 1.6, delay: 1.3,
-    exp: 190, jexp: 140, zeny: [40, 120], drops: [["rambut_kunti", 0.25], ["topeng_kayu", 0.01]] },
-  buto_ijo: { name: "Buto Ijo", en: "Green Giant", model: "buto_ijo", boss: true, lv: 30, hp: 12000, atk: [110, 150], def: 30, style: "brawler",
-    str: 80, agi: 20, dex: 50, luk: 20, hit: 90, flee: 30, aggressive: true, sight: 14, speed: 3.0, range: 3.0, delay: 1.9,
-    exp: 2400, jexp: 1800, zeny: [2000, 4000], drops: [["mahkota_buto", 0.25], ["kue_lapis", 1], ["mutiara", 0.4], ["keris", 0.1]],
-    slam: { every: 7, radius: 4.5, mult: 1.6, name: "Hentakan Buto" } },
-  // ---- Candi Kuno (Ancient Temple) ----
-  arca: { name: "Arca Penjaga", en: "Temple Guardian", model: "arca", lv: 30, hp: 2600, atk: [95, 120], def: 45, style: "heavy",
-    str: 60, agi: 10, dex: 40, luk: 5, hit: 80, flee: 20, aggressive: true, sight: 7, speed: 2.4, range: 2.2, delay: 2.0,
-    exp: 420, jexp: 310, zeny: [80, 200], drops: [["pecahan_arca", 0.5], ["kue_lapis", 0.1]] },
-  naga: { name: "Naga Muda", en: "Young Naga", model: "naga", lv: 33, hp: 2000, atk: [100, 130], def: 25,
-    str: 50, agi: 35, dex: 50, luk: 20, hit: 90, flee: 45, aggressive: true, sight: 9, speed: 3.6, range: 2.0, delay: 1.5,
-    exp: 480, jexp: 350, zeny: [90, 240], drops: [["sisik_naga", 0.45], ["es_dawet", 0.1]] },
-  garuda: { name: "Garuda", en: "Garuda, King of Birds", model: "garuda", boss: true, lv: 42, hp: 30000, atk: [170, 220], def: 40, float: 0.6, style: "melee",
-    str: 100, agi: 60, dex: 80, luk: 40, hit: 130, flee: 60, aggressive: true, sight: 16, speed: 4.2, range: 3.0, delay: 1.6,
-    exp: 7000, jexp: 5200, zeny: [6000, 10000], drops: [["bulu_garuda", 1], ["zirah_garuda", 0.3], ["golok_lava", 0.2], ["kue_lapis", 1]],
-    slam: { every: 6, radius: 5.5, mult: 1.8, name: "Badai Sayap" } },
-});
+// monsters come from the Legenda Nusa Monster Database (see db.js / tools/gen_db.py)
+import { MONSTER_DB, ITEM_DB, ELEMENTS } from "./db.js";
+import { LOOKS } from "./monster_looks.js";
+export { ELEMENTS };
+const FLOAT = { ghost: 0.35, mermaid: 0.35, jelly: 0.4, head: 0.2, fire: 0.3, bade: 0.5, jelangkung: 0.3, fish: 0.35, garuda: 0.6 };
+export const MONSTERS = {};
+for (const [id, m] of Object.entries(MONSTER_DB)) {
+  const [en, spec] = LOOKS[id] || [m.name, {}];
+  const fl = spec.fly ?? FLOAT[spec.k] ?? 0;
+  MONSTERS[id] = { ...m, en, float: fl, style: spec.k === "human" || spec.k === "hairy" || spec.k === "ape" ? "brawler" : spec.k === "ghost" ? "magic" : spec.k === "statue" || spec.k === "golem" ? "heavy" : spec.k === "tuyul" ? "twin" : undefined };
+}
+// database items join the original web-game items (same id = the database version wins, keeping its icon)
+for (const [id, it] of Object.entries(ITEM_DB)) ITEMS[id] = { ...(ITEMS[id] || {}), ...it };
 
 export const SKILLS = {
   bash: { name: "Pukulan Keras", en: "Bash", icon: "👊", max: 5, target: true, job: "novice", range: 1.6,
@@ -206,38 +137,29 @@ export const JOBS = {
               desc: "Trader with an axe and a cart. Heavy hits, area spin." },
 };
 
-export const QUESTS = {
-  ayam: { name: "Ayam di Sawah", en: "Chickens in the Field", giver: "Pak Kades",
-          target: "ayam", count: 8, reward: { zeny: 200, exp: 40, jexp: 25, items: [["jamu_kunyit", 5]] },
-          text: "Ayam-ayam liar merusak sawah. Usir 8 Ayam Kampung di Sawah Pinggiran.\n(Wild chickens are ruining the paddies. Defeat 8 Village Chickens.)" },
-  tuyul: { name: "Koin yang Hilang", en: "The Missing Coins", giver: "Pak Kades", needs: "ayam",
-           target: "tuyul", count: 6, reward: { zeny: 400, exp: 90, jexp: 50, items: [["air_kelapa", 3]] },
-           text: "Uang warga hilang dicuri Tuyul! Mereka bersembunyi di Gua Hantu B1 (di Hutan Bambu, utara kota). Kalahkan 6 Tuyul.\n(Tuyul stole the villagers' money! They hide in the Haunted Cave, floor 1, in the Bamboo Forest north of town. Defeat 6.)" },
-  preman: { name: "Pasar yang Aman", en: "A Safe Market", giver: "Pak Kades", needs: "tuyul",
-            target: "preman_pasar", count: 10, reward: { zeny: 900, exp: 260, jexp: 150, items: [["jamu_kencur", 5]] },
-            text: "Preman Pasar memalak pedagang. Kalahkan 10 Preman Pasar.\n(Market Thugs are extorting traders. Defeat 10 of them.)" },
-  monyet: { name: "Pencuri Pisang", en: "Banana Thieves", giver: "Pak Kades", needs: "preman",
-            target: "monyet", count: 12, reward: { zeny: 1200, exp: 420, jexp: 260, items: [["pisang", 10]] },
-            text: "Monyet dari Hutan Bambu mencuri pisang warga. Kalahkan 12 Monyet.\n(Macaques from the Bamboo Forest steal our bananas. Defeat 12.)" },
-  ular: { name: "Ular di Hutan", en: "Snakes in the Forest", giver: "Pak Kades", needs: "monyet",
-          target: "ular_sawah", count: 10, reward: { zeny: 1800, exp: 700, jexp: 450, items: [["jamu_kencur", 8]] },
-          text: "Ular Sawah menggigit pencari bambu. Kalahkan 10 Ular Sawah di Hutan Bambu.\n(Pythons are biting bamboo cutters. Defeat 10.)" },
-  kepiting: { name: "Pantai yang Damai", en: "A Peaceful Beach", giver: "Pak Kades", needs: "ular",
-              target: "kepiting", count: 12, reward: { zeny: 2400, exp: 1100, jexp: 700, items: [["air_kelapa", 8]] },
-              text: "Nelayan tidak bisa melaut karena kepiting raksasa. Kalahkan 12 Kepiting di Pantai Selatan.\n(Fishermen can't launch their boats. Defeat 12 crabs on the South Beach.)" },
-  bajak: { name: "Bajak Laut!", en: "Pirates!", giver: "Pak Kades", needs: "kepiting",
-           target: "bajak_laut", count: 10, reward: { zeny: 4000, exp: 2000, jexp: 1300, items: [["kue_lapis", 5]] },
-           text: "Bajak laut mendarat di Pantai Selatan. Usir 10 Bajak Laut!\n(Pirates landed on the South Beach. Drive off 10!)" },
-  komodo: { name: "Kadal Raksasa", en: "Giant Lizards", giver: "Pak Kades", needs: "bajak",
-            target: "komodo", count: 8, reward: { zeny: 5500, exp: 3200, jexp: 2100, items: [["kue_lapis", 6]] },
-            text: "Komodo turun ke kaki Merapi. Kalahkan 8 Komodo.\n(Komodo dragons came down to Merapi's foothills. Defeat 8.)" },
-  genderuwo: { name: "Penunggu Merapi", en: "Guardians of Merapi", giver: "Pak Kades", needs: "komodo",
-               target: "genderuwo", count: 6, reward: { zeny: 8000, exp: 5000, jexp: 3400, items: [["es_dawet", 6]] },
-               text: "Genderuwo bersarang di Gua Hantu B3. Kalahkan 6 Genderuwo.\n(Genderuwo lurk on floor 3 of the Haunted Cave. Defeat 6.)" },
-  buto: { name: "Raksasa Gua Hantu", en: "The Giant of the Haunted Cave", giver: "Pak Kades", needs: "ular",
-          target: "buto_ijo", count: 1, reward: { zeny: 6000, exp: 3000, jexp: 2000, items: [["kue_lapis", 8]] },
-          text: "Buto Ijo bersarang di Gua Hantu B3 (Hutan Bambu). Kalahkan dia!\n(Buto Ijo lairs at the bottom of the Haunted Cave in the Bamboo Forest. Defeat him!)" },
-  garuda: { name: "Ujian Sang Garuda", en: "Trial of the Garuda", giver: "Pak Kades", needs: "genderuwo",
-            target: "garuda", count: 1, reward: { zeny: 20000, exp: 12000, jexp: 8000, items: [["kue_lapis", 10], ["es_dawet", 10]] },
-            text: "Garuda menjaga puncak Candi Kuno di Kaki Merapi. Buktikan dirimu!\n(The Garuda guards the top of the Ancient Temple. Prove yourself!)" },
-};
+// Pak Kades's quest chain, area by area. [id, monster, count, needs]
+const QUEST_CHAIN = [
+  ["ayam", "anak_ayam", 8, null], ["katak", "katak_sawah", 8, "ayam"], ["tikus", "tikus_sawah", 10, "katak"],
+  ["kambing", "kambing_ngamuk", 8, "tikus"], ["kerbau", "kerbau", 5, "kambing"],
+  ["copet", "copet", 10, "kerbau"], ["preman", "preman_pasar", 12, "copet"], ["bos_terminal", "bos_preman_terminal", 1, "preman"],
+  ["tuyul", "tuyul", 15, "preman"], ["babi", "babi_hutan", 10, "preman"], ["kepiting", "kepiting_pantai", 12, "preman"],
+  ["kuntilanak", "kuntilanak", 12, "tuyul"], ["ratu_kunti", "ratu_kuntilanak", 1, "kuntilanak"],
+  ["buaya", "buaya_muara", 8, "kepiting"], ["orangutan", "orangutan", 10, "buaya"], ["kasuari", "kasuari", 8, "orangutan"],
+  ["golem", "golem_batu_belerang", 6, "kasuari"], ["garuda", "garuda", 1, "golem"], ["antaboga", "naga_antaboga", 1, "garuda"],
+];
+const potion = lv => (lv < 15 ? "jamu_merah" : lv < 35 ? "jamu_oranye" : lv < 60 ? "jamu_kuning" : "jamu_putih");
+const where = m => (m.area.startsWith("Dgn: ") ? `dungeon ${m.area.slice(5)}` : m.area);
+export const QUESTS = {};
+for (const [id, mon, count, needs] of QUEST_CHAIN) {
+  const m = MONSTERS[mon];
+  if (!m) continue;
+  const boss = m.boss || m.mini;
+  QUESTS[id] = {
+    name: boss ? `Tantangan: ${m.name}` : `Buru ${m.name}`, en: boss ? `Challenge: ${m.en}` : `Hunt: ${m.en}`, giver: "Pak Kades", needs,
+    target: mon, count,
+    reward: { zeny: Math.round(m.lv * count * (boss ? 60 : 12) + 100), exp: Math.round(m.exp * count * (boss ? 0.5 : 1.3)),
+              jexp: Math.round(m.jexp * count * (boss ? 0.5 : 1.3)), items: [[potion(m.lv), boss ? 10 : 5]] },
+    text: `Kalahkan ${count} ${m.name} (Lv ${m.lv}) di ${where(m)}.\n(Defeat ${count} ${m.en} in ${where(m)}.)`,
+  };
+}
+
