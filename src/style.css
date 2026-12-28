@@ -255,3 +255,9 @@ canvas#view { touch-action: none; }
 #chatLog .party { color: #7dff7a; }
 #chatLog .whisper { color: #ffd06a; }
 @media (max-height: 520px) { #partyBox { top: 110px; left: 4px; width: 170px; } }
+
+/* keep the HUD clear of the notch / rounded corners (phones, Home Screen app) */
+#basicInfo, #chat, #partyBox { margin-left: env(safe-area-inset-left); }
+#mapInfo, #hotbar { margin-right: env(safe-area-inset-right); }
+#hotbar, #chat { margin-bottom: env(safe-area-inset-bottom); }
+#basicInfo, #mapInfo { margin-top: env(safe-area-inset-top); }

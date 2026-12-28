@@ -517,8 +517,14 @@ $("sitBtn").onclick = () => { if (P) toggleSit(); };
 const fsEl = document.documentElement;
 const canFs = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
 const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-if (!canFs) $("fsBtn").style.display = "none";
+// iPhone Safari has no full screen for web pages: installing the game to the Home Screen does the same
+const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone;
+if (standalone) $("fsBtn").style.display = "none";
+else if (!canFs && !/iPhone|iPad|iPod/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent))) $("fsBtn").style.display = "none";
 $("fsBtn").onclick = async () => {
+  if (!canFs) return dialog("Layar penuh (Full screen)",
+    "iPhone tidak mengizinkan halaman web layar penuh. Pasang game ke layar utama:\n1. Ketuk tombol Bagikan (kotak dengan panah ke atas) di Safari\n2. Pilih \"Tambah ke Layar Utama\" (Add to Home Screen)\n3. Buka Legenda Nusa dari ikon barunya: tampil layar penuh!\n\n(iPhone doesn't allow full screen web pages. Tap Share, then \"Add to Home Screen\", and open the game from the new icon to play full screen.)",
+    [["OK", null]]);
   try {
     if (isFs()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else {

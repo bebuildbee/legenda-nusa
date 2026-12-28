@@ -38,6 +38,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
     return fs.createReadStream(GAME_PAGE).pipe(res);
   }
+  const files = { "/manifest.webmanifest": "application/manifest+json", "/icon-180.png": "image/png", "/icon-192.png": "image/png", "/icon-512.png": "image/png" };
+  if (files[url]) {
+    const f = path.join(path.dirname(GAME_PAGE || DIR), url.slice(1));
+    if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": files[url], "Cache-Control": "max-age=3600" }); return fs.createReadStream(f).pipe(res); }
+  }
   if (url === "/status") {
     res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
     return res.end(JSON.stringify({ name: "Legenda Nusa", online: clients.size }));
