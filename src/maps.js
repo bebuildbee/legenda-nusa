@@ -5,7 +5,7 @@ import * as B from "./buildings.js";
 import * as M from "./models.js";
 
 export function createMaps(A) {
-  const { rand } = A;
+  const rand = (a, b) => A.rand(a, b);
   const R = Math.PI;
 
   // ---------------------------------------------------------------- town
@@ -81,10 +81,10 @@ export function createMaps(A) {
     A.patch(E.texturedPatch(130, 4.5, "dirt", 5, 0.03), 0, 0);
     A.patch(E.texturedPatch(18, 70, "ash", 8, 0.026), 51, 0);           // the rough terminal lot
     for (let i = 0; i < 34; i++) {
-      const x = rand(-58, 58), z = (Math.random() < 0.5 ? -1 : 1) * rand(6, 35);
-      A.obstacle(Math.random() < 0.65 ? E.palm(rand(4.5, 6.5)) : E.tree(rand(1, 1.4)), x, z, 0.8);
+      const x = rand(-58, 58), z = (A.rand(0, 1) < 0.5 ? -1 : 1) * rand(6, 35);
+      A.obstacle(A.rand(0, 1) < 0.65 ? E.palm(rand(4.5, 6.5)) : E.tree(rand(1, 1.4)), x, z, 0.8);
     }
-    for (let i = 0; i < 16; i++) A.obstacle(E.rock(rand(0.8, 1.6)), rand(-56, 56), (Math.random() < .5 ? -1 : 1) * rand(5, 34), 0.8);
+    for (let i = 0; i < 16; i++) A.obstacle(E.rock(rand(0.8, 1.6)), rand(-56, 56), (A.rand(0, 1) < .5 ? -1 : 1) * rand(5, 34), 0.8);
     A.obstacle(M.gubuk(), -30, -10, 1.8, 0.4);
     A.obstacle(M.gubuk(), 8, 18, 1.8, -0.2);
     A.obstacle(M.gubuk(), 36, -16, 1.8, 0.9);
@@ -105,7 +105,7 @@ export function createMaps(A) {
     A.add(E.pathRibbon(pts, 5, "dirt", 5));
     for (let i = 0; i < 55; i++) {
       const [x, z] = A.freeSpot({ x: 50, z: 40 }, forestFree, 1.6);
-      A.obstacle(B.bambooClump(5 + Math.floor(Math.random() * 5), rand(6, 9)), x, z, 1.0);
+      A.obstacle(B.bambooClump(5 + Math.floor(A.rand(0, 1) * 5), rand(6, 9)), x, z, 1.0);
     }
     for (let i = 0; i < 12; i++) { const [x, z] = A.freeSpot({ x: 50, z: 40 }, forestFree, 1.8); A.obstacle(E.tree(rand(1.1, 1.5)), x, z, 0.9); }
     for (let i = 0; i < 14; i++) { const [x, z] = A.freeSpot({ x: 50, z: 40 }, forestFree, 1.2); A.obstacle(E.rock(rand(0.7, 1.4)), x, z, 0.8); }

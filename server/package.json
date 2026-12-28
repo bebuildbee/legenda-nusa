@@ -1,0 +1,10 @@
+{
+  "name": "legenda-nusa-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Legenda Nusa game server: accounts, saves and the shared world",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

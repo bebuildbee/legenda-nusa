@@ -74,7 +74,19 @@ export function character(o = {}) {
     : [[0.16, 0], [0.17, 0.1], [0.17, 0.22], [0.21, 0.36], [0.22, 0.45], [0.15, 0.54], [0.07, 0.57]];
   const torsoScale = tuyul ? 0.7 : 1;
   const outfit = !tuyul && o.outfit;
-  const torso = part(new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28), tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
+  const torsoGeo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28);
+  if (female && !tuyul) {                         // fuller chest: push the front of the torso out in two soft lobes
+    const p = torsoGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (z <= 0) continue;
+      const k = Math.exp(-(((y - 0.35) / 0.075) ** 2)) * Math.exp(-(((Math.abs(x) - 0.075) / 0.07) ** 2));
+      p.setZ(i, z + 0.085 * k);
+      p.setY(i, y - 0.01 * k);
+    }
+    torsoGeo.computeVertexNormals();
+  }
+  const torso = part(torsoGeo, tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
   torso.scale.set(torsoScale, torsoScale, torsoScale * 0.78);
   J.spine.add(torso);
   const top = 0.56 * torsoScale;
@@ -126,14 +138,33 @@ export function character(o = {}) {
   J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
 
   // legs: hip -> knee -> foot
+  // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
+  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", pemburu: "#6b4a2a", maling: "#2a3346" }[outfit || "novice"];
+  const legMat = tuyul ? skin : female && (outfit || "novice") === "novice" && !o.robe ? skin : pants;
+  if (skirtJob) {
+    const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
+    const pp = g.attributes.position;                 // pleats
+    for (let i = 0; i < pp.count; i++) {
+      const x = pp.getX(i), z = pp.getZ(i), y = pp.getY(i), a = Math.atan2(x, z);
+      const f = 1 + Math.sin(a * 14) * 0.05 * Math.min(1, (0.06 - y) / 0.3);
+      pp.setX(i, x * f); pp.setZ(i, z * f);
+    }
+    g.computeVertexNormals();
+    const sk = part(g, toon(skirtJob, { side: THREE.DoubleSide }), 0, 0, 0, 0);
+    sk.scale.z = 0.88;
+    J.hips.add(sk);
+    const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon(outfit === "maling" ? "#6e2626" : "#f2efe6"), 0, -0.26, 0, 0);
+    hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1);
+    J.hips.add(hem);
+  }
   const leg = side => {
     const hip = grp(side * 0.095, -0.04, 0);
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.2, shinLen = tuyul ? 0.08 : 0.2;
-    hip.add(part(cap(0.072, thighLen), tuyul ? skin : pants, 0, -(thighLen / 2 + 0.06), 0));
+    hip.add(part(cap(female ? 0.066 : 0.072, thighLen), legMat, 0, -(thighLen / 2 + 0.06), 0));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(cap(0.06, shinLen), tuyul ? skin : pants, 0, -(shinLen / 2 + 0.05), 0));
+    kn.add(part(cap(female ? 0.055 : 0.06, shinLen), legMat, 0, -(shinLen / 2 + 0.05), 0));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     const shoe = part(sph(0.07, 14, 10), tuyul ? skin : shoes, 0, -0.005, 0.045);
@@ -153,10 +184,11 @@ export function character(o = {}) {
     else { put(J.rHand); if (o.hand === "both") put(J.lHand); }
   }
 
-  root.scale.setScalar(o.scale || 1);
+  const sizeK = (o.scale || 1) * (female && !tuyul ? 0.9 : 1);   // women are 10% shorter
+  root.scale.setScalar(sizeK);
   root.userData.rig = J;
   root.userData.kind = "rig";
-  root.userData.height = (tuyul ? 1.45 : 1.95) * (o.scale || 1);
+  root.userData.height = (tuyul ? 1.45 : 1.95) * sizeK;
   root.userData.anim = { t: Math.random() * 10, rest: {} };
   // remember the rest rotation of each joint so poses add on top of it
   for (const k of Object.keys(J)) root.userData.anim.rest[k] = J[k].rotation.clone();

@@ -233,3 +233,25 @@ canvas#view { touch-action: none; }
 #bossBar em { position: relative; font-style: normal; font-size: 10px; line-height: 14px; }
 .lbl.boss { color: #ffd06a; font-weight: 700; font-size: 13px; }
 @media (max-height: 520px) { #runHud { top: 4px; font-size: 10px; padding: 3px 8px; } #bossBar { top: 46px; } }
+
+/* login + online */
+#loginBox input { margin: 5px 0; }
+#serverRow input { margin-top: 12px; }
+.login-btns { display: flex; gap: 6px; }
+.login-btns button { flex: 1; }
+#loginStatus { min-height: 16px; margin: 6px 0 2px; color: #a0442a; }
+#loginBox a { color: #3f6390; }
+#partyBox { display: none; top: 150px; left: 8px; width: 200px; padding: 6px 8px; z-index: 10; font-size: 11px; }
+#partyBox button { float: right; padding: 0 6px; font-size: 10px; }
+#partyBox .pm { margin-top: 4px; }
+#partyBox .pm small { float: right; color: #6b7c8f; }
+#partyBox .pm.off { opacity: .5; }
+#partyBox .bar { height: 5px; margin-top: 2px; }
+.lbl.pc { color: #ffffff; }
+.lbl.pc.party { color: #7dff7a; }
+.lbl .bubble { background: rgba(255,255,255,.94); color: #1d2b3a; border-radius: 8px; padding: 3px 8px; margin-bottom: 3px; font-size: 12px;
+  max-width: 220px; white-space: normal; text-shadow: none; font-weight: 500; box-shadow: 0 2px 5px rgba(0,0,0,.3); }
+.dmgnum.other { color: #ffffff; opacity: .85; }
+#chatLog .party { color: #7dff7a; }
+#chatLog .whisper { color: #ffd06a; }
+@media (max-height: 520px) { #partyBox { top: 110px; left: 4px; width: 170px; } }

@@ -8,7 +8,8 @@ A single-player 3D browser RPG in the style of Ragnarok Online, set in Indonesia
 - 6 first jobs: Pendekar, Dukun, Pemburu, Maling, Tabib, Saudagar
 - Maps: Kota Nusa, Sawah Pinggiran, Hutan Bambu, Pantai Selatan, Kaki Merapi
 - Dungeon runs: Gua Hantu (boss Buto Ijo) and Candi Kuno (boss Garuda)
-- Progress is saved in your browser
+- **Online**: log in with a username and password and play together (shared monsters, chat, parties, party dungeon runs). The server runs on a laptop: see [server/README.md](server/README.md)
+- **Offline**: single player, progress saved in your browser
 
 ## Files
 

@@ -8,6 +8,7 @@ import * as B from "./buildings.js";
 import { monsterBody, animateExtras } from "./monsters.js";
 import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
+import { NET, connect, defaultServer, servedByServer } from "./net.js";
 const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
 const icI = id => `<span class="sq">${iconSVG(id, itemKind(id))}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
@@ -15,7 +16,13 @@ import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_C
 import * as M from "./models.js";
 
 const $ = id => document.getElementById(id);
-const rand = (a, b) => a + Math.random() * (b - a);
+let rng = Math.random;                          // maps are built with a seeded generator so every player sees the same world
+const rand = (a, b) => a + rng() * (b - a);
+function seeded(str) {
+  let h = 2166136261;
+  for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.floor(n).toLocaleString("id-ID");
@@ -253,13 +260,16 @@ function addPortal(x, z, to, toPos, name, en, color) {
   entities.push(e);
 }
 
-function spawnMonster(kind, xr, zr) {
+function spawnMonster(kind, xr, zr, at = null) {
   const def = MONSTERS[kind];
   const obj = monsterBody(def.model);
   let x, z, tries = 0;
+  if (at) { x = at.x; z = at.z; tries = 99; }
+  else
   do { x = rand(xr[0], xr[1]); z = rand(zr[0], zr[1]); tries++; }
   while ((blocked(x, z, 0.6) || (mapId === "sawah" && Math.abs(z) < 2.5 && Math.abs(x) > 50) ||
           (spawnAvoid && Math.hypot(x - spawnAvoid[0], z - spawnAvoid[1]) < (def.boss ? 0 : 11))) && tries < 40);
+  if (at) { x = at.x; z = at.z; }
   obj.position.set(x, 0, z);
   obj.rotation.y = rand(0, Math.PI * 2);
   world.add(obj);
@@ -311,7 +321,9 @@ function loadMap(id, pos) {
   if (MAPS[id].dungeon && !P.run) [id, pos] = DUNGEONS[MAPS[id].dungeon].exit;
   mapId = id;
   const m = MAPS[id];
+  rng = seeded(id);
   m.build();
+  rng = Math.random;
   scene.background.set(m.sky);
   scene.fog.color.set(m.sky);
   const L = m.light || {};
@@ -319,7 +331,7 @@ function loadMap(id, pos) {
   scene.fog.near = L.fog?.[0] ?? 55; scene.fog.far = L.fog?.[1] ?? 120;
   respawnQueue = [];
   spawnAvoid = m.dungeon ? pos : null;
-  m.spawns.forEach(([kind, count, xr, zr]) => { for (let i = 0; i < count; i++) spawnMonster(kind, xr, zr); });
+  if (!NET.on) m.spawns.forEach(([kind, count, xr, zr]) => { for (let i = 0; i < count; i++) spawnMonster(kind, xr, zr); });
   bossEntity = entities.find(e => e.type === "monster" && e.def.boss) || null;
   floorCleared = false;
   renderRunHud();
@@ -331,6 +343,9 @@ function loadMap(id, pos) {
   if (!m.dungeon) P.map = id;
   save();
   snapMinimap();
+  if (NET.on) NET.send({ t: "enter", map: id, x: pos[0], z: pos[1], run: P.run?.runId || null, app: appearance(),
+    info: { bounds, obstacles: obstacles.map(o => ({ x: +o.x.toFixed(2), z: +o.z.toFixed(2), r: +o.r.toFixed(2) })), spawns: m.spawns,
+            dungeon: m.dungeon || null, floor: m.floor || 0, avoid: m.dungeon ? pos : null } });
 }
 
 // =====================================================================
@@ -340,30 +355,31 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
                  cast: null, cooldown: 0, dead: false, label: null, hurt: 0, action: null, combo: 0, buffs: {}, dodge: 0 };
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
+// what other players need to draw you
+const appearance = () => ({ look: P.look, job: P.job, equip: { ...P.equip } });
+function charFromApp(app) {
+  const job = JOBS[app.job] ? app.job : "novice";
+  const L = JOBS[job].look, eq = app.equip || {};
+  const head = eq.head === "ikat_kepala" ? "bandana" : eq.head === "caping" ? "caping" : eq.head === "blangkon" ? "blangkon" : L.hat;
+  const hatColor = eq.head === "ikat_kepala" ? "#c0392b" : eq.head === "blangkon" ? "#6b4a2a" : L.hatColor || "#c0392b";
+  const shirt = eq.armor === "rompi_kulit" ? "#7a5232" : L.shirt;
+  const wItem = eq.weapon ? ITEMS[eq.weapon] : null;
+  const obj = character({ outfit: job, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
+                          sash: L.sash, mask: L.mask, weapon: eq.weapon, hand: wItem?.hand || "right",
+                          scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
+  if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
+  return obj;
+}
 function buildPlayerModel() {
   if (player.obj) { player.obj.parent?.remove(player.obj); }
-  const J = JOBS[P.job || "novice"];
-  const L = J.look;
-  const head = P.equip.head === "ikat_kepala" ? "bandana" : P.equip.head === "caping" ? "caping" : L.hat;
-  const hatColor = P.equip.head === "ikat_kepala" ? "#c0392b" : L.hatColor || "#c0392b";
-  const shirt = P.equip.armor === "rompi_kulit" ? "#7a5232" : L.shirt;
-  const wItem = P.equip.weapon ? ITEMS[P.equip.weapon] : null;
-  // Pengangguran (Novice) characters are 10% smaller
   P.look = P.look || defaultLook("m");
-  player.obj = character({ outfit: P.job, look: P.look, shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
-                           sash: L.sash, mask: L.mask, weapon: P.equip.weapon, hand: wItem?.hand || "right",
-                           scale: P.job === "novice" ? 0.9 : 1 });
-  if (L.cart) {                                  // Saudagar pulls a cart
-    const c = M.cart();
-    c.position.set(0, 0, -1.5);
-    player.obj.add(c);
-    player.obj.userData.cart = c;
-  }
+  player.obj = charFromApp(appearance());
   player.obj.traverse(o => (o.userData.entity = SELF));
   if (player.label) player.label.remove();
   player.label = makeLabel("me", P.name);
   player.height = player.obj.userData.height + 0.2;
   world.add(player.obj);
+  if (NET.on) NET.send({ t: "app", app: appearance() });
 }
 
 // =====================================================================
@@ -408,7 +424,7 @@ function onPress(ev) {
   const p = pick(ev);
   if (player.cast) {             // a targeted skill is armed
     const ally = SKILLS[player.cast].target === "ally";
-    if (ally && p.entity && ["self", "npc", "monster"].includes(p.entity.type)) supportOn(player.cast, p.entity);
+    if (ally && p.entity && ["self", "npc", "monster", "pc"].includes(p.entity.type)) supportOn(player.cast, p.entity);
     else if (!ally && p.entity && p.entity.type === "monster") useSkillOn(player.cast, p.entity);
     else log(ally ? "Klik karakter atau dirimu sendiri. (Click a character or yourself.)" : "Pilih monster sebagai target. (Click a monster.)", "sys");
     player.cast = null; renderHotbar(); return;
@@ -565,6 +581,8 @@ function drawMinimap(dt) {
       c.fillStyle = "#4aa3ff"; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.strokeStyle = "#0d2a4a"; c.stroke();
     } else if (e.type === "portal") {
       c.fillStyle = "#c56bff"; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill(); c.strokeStyle = "#fff"; c.stroke();
+    } else if (e.type === "pc") {
+      c.fillStyle = e.party ? "#7dff7a" : "#ffffff"; c.beginPath(); c.arc(x, y, 5, 0, 7); c.fill(); c.strokeStyle = "#103010"; c.stroke();
     } else if (e.type === "loot") {
       c.fillStyle = "#ffe14d"; c.fillRect(x - 3, y - 3, 6, 6);
     }
@@ -625,13 +643,11 @@ function playerHit(m, mult = 1, opts = {}) {
     if (crit) dmg *= 1.4; else dmg -= m.def.def;
   }
   dmg = Math.max(1, Math.round(dmg));
-  m.hp -= dmg;
   m.flinch = 0.22;
   hitFlash(m.obj);
   floatText(headPos(m), String(dmg), crit ? "crit" : "mine");
   if (crit) slowMo(0.28);
-  if (m.hp > 0) { m.target = "player"; m.state = "chase"; }
-  else killMonster(m);
+  hurtMonster(m, dmg, crit);
   return true;
 }
 
@@ -641,6 +657,7 @@ function slowMo(sec) { timeScale = 0.3; slowT = sec; }
 
 // ---------- actions: an animation with impact moments ----------
 function startAction(pose, dur, impacts = [], extra = {}) {
+  if (NET.on) NET.send({ t: "act", name: pose });
   player.action = { pose, dur, t: 0, impacts: impacts.map(([at, fn]) => ({ at, fn, done: false })), ...extra };
 }
 const chest = e => e.obj.position.clone().add(new THREE.Vector3(0, (e.height || 2) * 0.55, 0));
@@ -782,10 +799,13 @@ function stepBack(m, d) {
 let shakeT = 0;
 function shake(sec) { shakeT = Math.max(shakeT, sec); }
 
-function monsterAttack(m) {
-  const D = derived();
+function monsterAnim(m) {
   if (m.obj.userData.rig) m.action = { name: m.def.model === "tuyul" ? "punch" : m.def.model === "preman" ? "swing" : "punch", t: 0, dur: 0.5 };
   else swing(m.obj);
+}
+function monsterAttack(m) {
+  const D = derived();
+  monsterAnim(m);
   const chance = clamp(80 + m.def.hit - D.flee, 5, 95);
   if (Math.random() * 100 > chance) {
     floatText(headPos(player), "Miss", "miss");
@@ -949,12 +969,16 @@ function applySupport(id, lv, t) {
     if (t.type === "monster" && t.hp <= 0) return;
     if (id === "penyembuhan") {
       if (t.type === "self") { P.hp = Math.min(derived().maxHp, P.hp + heal); floatText(headPos(player), "+" + heal, "heal"); fx.sparkles(player.obj, "#6dff8a"); updateHud(); }
-      else if (t.type === "monster" && t.def.spirit) {        // holy light burns spirits
+      else if (t.type === "pc") {
+        floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
+        NET.send({ t: "aid", to: t.netId, kind: "heal", amt: heal });
+      } else if (t.type === "monster" && t.def.spirit) {        // holy light burns spirits
         const dmg = Math.floor(heal / 2);
         fx.sparkles(t.obj, "#fff6a8", 16, 0.8);
         spiritDamage(t, dmg);
       } else if (t.type === "monster") {
         t.hp = Math.min(t.maxHp, t.hp + heal); floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
+        if (NET.on && t.netId) NET.send({ t: "mheal", id: t.netId, amt: heal });
       } else {                                                  // NPC
         floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
         log(`${t.name}: Wah, segar! Terima kasih, ${P.name}. (Thank you!)`, "npc");
@@ -966,8 +990,12 @@ function applySupport(id, lv, t) {
         player.buffs.berkah = { lv, t: dur, fx: fx.aura(player.obj) };
         fx.sparkles(player.obj, "#ffd86b", 22, 1.3);
         log(`Berkah aktif: STR, DEX, INT +${lv}.`, "sys"); updateHud(); renderOpenWindows();
+      } else if (t.type === "pc") {
+        fx.sparkles(t.obj, "#ffd86b", 22, 1.3);
+        NET.send({ t: "aid", to: t.netId, kind: "bless", lv, dur });
       } else if (t.type === "monster" && t.def.spirit) {        // spirits get cursed: slower
         t.cursed = 10 + lv;
+        if (NET.on && t.netId) NET.send({ t: "curse", id: t.netId, sec: 10 + lv });
         fx.sparkles(t.obj, "#a06bff", 18, 1);
         floatText(headPos(t), "Terkutuk!", "miss");
         t.target = "player"; t.state = "chase";
@@ -983,10 +1011,19 @@ function applySupport(id, lv, t) {
   }]]);
 }
 function spiritDamage(m, dmg) {
-  m.hp -= dmg;
   m.flinch = 0.22;
   hitFlash(m.obj);
   floatText(headPos(m), String(dmg), "crit");
+  hurtMonster(m, dmg, true);
+}
+// offline: the monster loses HP here. online: the server decides, we only show it right away
+function hurtMonster(m, dmg, crit) {
+  if (NET.on && m.netId) {
+    m.hp = Math.max(1, m.hp - dmg);
+    NET.send({ t: "hit", id: m.netId, dmg, crit });
+    return;
+  }
+  m.hp -= dmg;
   if (m.hp > 0) { m.target = "player"; m.state = "chase"; } else killMonster(m);
 }
 
@@ -1332,7 +1369,9 @@ chatInput.addEventListener("keydown", ev => {
   chatInput.value = "";
   chatInput.blur();
   if (!text || !P) return;
-  if (!runSecretCommand(text)) log(`${P.name} : ${text}`, "say");
+  if (runSecretCommand(text)) return;
+  if (NET.on) return netChat(text);
+  log(`${P.name} : ${text}`, "say");
 });
 
 // level up properly so status / skill points come with it
@@ -1406,6 +1445,7 @@ function runSecretCommand(text) {
 function save() {
   if (!P) return;
   if (!MAPS[mapId]?.dungeon) P.pos = [player.obj.position.x, player.obj.position.z];
+  if (NET.on) { NET.send({ t: "save", data: { ...P, run: null } }); return; }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(P)); } catch {}
 }
 function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
@@ -1507,10 +1547,12 @@ function frame(now) {
         else {
           player.target = null;
           if (t.type === "npc") { me.rotation.y = Math.atan2(t.obj.position.x - me.position.x, t.obj.position.z - me.position.z); t.onTalk(); }
-          if (t.type === "loot") {
+          if (t.type === "loot" && t.netId) NET.send({ t: "pick", id: t.netId });
+          else if (t.type === "loot") {
             addItem(t.id, t.qty); log(`Mengambil ${ITEMS[t.id].name}${t.qty > 1 ? " x" + t.qty : ""}.`, "loot");
             removeEntity(t); renderOpenWindows(); renderHotbar();
           }
+          if (t.type === "pc") pcMenu(t);
           if (t.type === "portal") {
             if (t.to.startsWith("@")) { talkDungeon(t.to.slice(1)); return; }
             if (t.to === "#next") { nextFloor(); return; }
@@ -1605,7 +1647,8 @@ function frame(now) {
   for (const m of entities) {
     if (m.type === "monster") updateMonster(m, dt);
     if (m.type === "portal") m.obj.userData.spin.rotation.z += dt * 1.5;
-    if (m.type === "loot") { m.life -= dt; m.obj.rotation.y += dt; if (m.life <= 0) removeEntity(m); }
+    if (m.type === "loot") { m.life -= dt; m.obj.rotation.y += dt; if (m.life <= 0 && !m.netId) removeEntity(m); }
+    if (m.type === "pc") updateRemote(m, dt);
   }
   respawnQueue = respawnQueue.filter(r => { r.t -= dt; if (r.t <= 0) { spawnMonster(r.kind, r.xr, r.zr); return false; } return true; });
   envT += dt;
@@ -1613,6 +1656,7 @@ function frame(now) {
   if (world.userData.smoke) world.userData.smoke.children.forEach(p => { p.position.y += dt * 2; p.rotation.y += dt * 0.1; if (p.position.y > 90) p.position.y = 32; });
   if (P.run) { P.run.t += realDt; runHudT -= realDt; if (runHudT <= 0) { runHudT = 0.5; renderRunHud(); } }
   updateBossBar();
+  if (NET.on) netTick(realDt);
 
   // ---------- camera follows player ----------
   const target = me.position;
@@ -1655,6 +1699,14 @@ function updateMonster(m, dt) {
   m.atkTimer -= dt * (m.cursed > 0 ? 0.6 : 1);
   if (m.cursed > 0) m.cursed -= dt;
   let moving = false;
+  if (m.netId) {                                             // online: glide to where the server says
+    const dx = m.tx - o.position.x, dz = m.tz - o.position.z, dd = Math.hypot(dx, dz);
+    if (dd > 6) { o.position.x = m.tx; o.position.z = m.tz; }
+    else if (dd > 0.02) { const k = Math.min(1, dt * 10); o.position.x += dx * k; o.position.z += dz * k; }
+    let dr = m.try - o.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.rotation.y += dr * Math.min(1, dt * 12);
+    moving = m.mv || dd > 0.15;
+    m.target = m.combat ? "player" : null;
+  } else {
   // aggressive monsters notice the player
   if (!m.target && d.aggressive && !player.dead && distTo(o, me) < d.sight) { m.target = "player"; m.state = "chase"; }
   if (m.target === "player") {
@@ -1673,6 +1725,7 @@ function updateMonster(m, dt) {
       m.dest = { x: clamp(m.home.x + rand(-6, 6), -bounds.x + 1, bounds.x - 1), z: clamp(m.home.z + rand(-6, 6), -bounds.z + 1, bounds.z - 1) };
     }
   }
+  }
   if (m.flinch > 0) m.flinch -= dt;
   if (o.userData.rig) {
     let act = null;
@@ -1686,7 +1739,7 @@ function updateMonster(m, dt) {
   }
   m.anim += dt;
   animateExtras(o, m.anim, moving);
-  if (d.slam && m.target === "player" && !player.dead) bossSlam(m, dt);
+  if (d.slam && m.target === "player" && !player.dead && !NET.on) bossSlam(m, dt);
   o.position.y = d.float ? d.float + Math.sin(m.anim * 2.2) * 0.15 : 0;
 }
 
@@ -1771,7 +1824,8 @@ function talkDungeon(kind) {
   const info = `${D.name} (${D.en}) · minimal Base Lv ${D.minLv}\n3 lantai. Bersihkan tiap lantai untuk turun. Bos menunggu di bawah.\n(3 floors. Clear each floor to go on. A boss waits at the end.)` +
                (best ? `\nRekor terbaik (best time): ${fmtTime(best)}` : "");
   if (P.baseLv < D.minLv) return say(D.keeper, `${info}\n\nKamu belum siap, Nak. Kembali saat Base Lv ${D.minLv}.\n(You're not ready yet.)`);
-  dialog(D.keeper, info, [["Masuk (Start the run)", () => startRun(kind)], ["Nanti (Later)", null]]);
+  dialog(D.keeper, info, [[NET.on && partyMembers.length ? "Masuk / gabung party (Start or join your party's run)" : "Masuk (Start the run)",
+    () => NET.on ? NET.send({ t: "run", kind }) : startRun(kind)], ["Nanti (Later)", null]]);
 }
 function startRun(kind) {
   P.run = { kind, floor: 0, t: 0, kills: 0 };
@@ -1779,6 +1833,7 @@ function startRun(kind) {
   loadMap(DUNGEONS[kind].floors[0], [0, 18]);
 }
 function nextFloor() {
+  if (NET.on) return NET.send({ t: "floor", run: P.run.runId });
   const D = DUNGEONS[P.run.kind];
   P.run.floor++;
   loadMap(D.floors[P.run.floor], [0, P.run.floor === 2 ? 14 : 18]);
@@ -1786,8 +1841,13 @@ function nextFloor() {
 }
 function checkFloorClear() {
   const m = MAPS[mapId];
-  if (!m.dungeon || floorCleared || !P.run) return;
+  if (!m.dungeon || floorCleared || !P.run || NET.on) return;
   if (entities.some(e => e.type === "monster" && e.hp > 0)) return;
+  onFloorClear();
+}
+function onFloorClear() {
+  const m = MAPS[mapId];
+  if (floorCleared || !P.run) return;
   floorCleared = true;
   if (m.floor < 3) {
     log("Lantai bersih! Portal ke lantai berikutnya terbuka. (Floor clear! The way down is open.)", "sys");
@@ -1821,6 +1881,7 @@ function openChest(e) {
 }
 function finishRun(done) {
   const D = DUNGEONS[P.run.kind];
+  if (NET.on) NET.send({ t: "leaveRun" });
   P.run = null;
   loadMap(D.exit[0], D.exit[1]);
   renderRunHud();
@@ -1881,6 +1942,274 @@ function bossSlam(m, dt) {
 }
 
 // =====================================================================
+// online play: everything that talks to the server on your laptop
+// =====================================================================
+let partyMembers = [], netPosT = 0, netHpT = 0, lastSent = "", lastHp = "";
+const byNet = id => entities.find(e => e.netId === id);
+function netTick(dt) {
+  if (!player.obj) return;
+  netPosT -= dt; netHpT -= dt;
+  const me = player.obj;
+  if (netPosT <= 0) {
+    netPosT = 0.12;
+    const mv = !!(player.dest || player.target || player.support) ? 1 : 0;
+    const msg = `${me.position.x.toFixed(2)},${me.position.z.toFixed(2)},${me.rotation.y.toFixed(2)},${mv}`;
+    if (msg !== lastSent) { lastSent = msg; NET.send({ t: "pos", x: +me.position.x.toFixed(2), z: +me.position.z.toFixed(2), ry: +me.rotation.y.toFixed(2), mv }); }
+  }
+  if (netHpT <= 0) {
+    netHpT = 0.5;
+    const D = derived(), h = `${Math.max(0, Math.round(P.hp))}/${D.maxHp}`;
+    if (h !== lastHp) { lastHp = h; NET.send({ t: "hp", hp: Math.max(0, Math.round(P.hp)), max: D.maxHp }); }
+  }
+}
+
+// other players are entities of type "pc"
+function addRemote(p) {
+  if (byNet(p.id)) removeRemote(p.id);
+  const obj = charFromApp(p.app || { look: defaultLook("m"), job: "novice", equip: {} });
+  obj.position.set(p.x, 0, p.z); obj.rotation.y = p.ry || 0;
+  world.add(obj);
+  const party = partyMembers.some(m => m.name === p.name);
+  const e = { type: "pc", netId: p.id, name: p.name, obj, app: p.app, tx: p.x, tz: p.z, try: p.ry || 0, mv: 0, party,
+              height: obj.userData.height + 0.2, label: makeLabel(party ? "pc party" : "pc", p.name), combatT: 0, action: null };
+  obj.traverse(o => (o.userData.entity = e));
+  entities.push(e);
+  return e;
+}
+function removeRemote(id) { const e = byNet(id); if (e) removeEntity(e); }
+function updateRemote(e, dt) {
+  const o = e.obj, dx = e.tx - o.position.x, dz = e.tz - o.position.z, dd = Math.hypot(dx, dz);
+  if (dd > 8) { o.position.x = e.tx; o.position.z = e.tz; }
+  else if (dd > 0.02) { const k = Math.min(1, dt * 8); o.position.x += dx * k; o.position.z += dz * k; }
+  let dr = e.try - o.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.rotation.y += dr * Math.min(1, dt * 12);
+  let act = null;
+  if (e.action) { e.action.t += dt; act = { name: e.action.name, k: Math.min(1, e.action.t / e.action.dur) }; if (e.action.t >= e.action.dur) e.action = null; }
+  e.combatT = Math.max(0, e.combatT - dt);
+  animateRig(o, dt, { moving: dd > 0.08 || e.mv, speed: 1.1, action: act, combat: e.combatT > 0, style: JOBS[e.app?.job]?.style || "novice" });
+}
+function pcMenu(e) {
+  dialog(e.name, `${e.name} · ${JOBS[e.app?.job]?.name || "Pengangguran"}`, [
+    ["Ajak party (Invite to party)", () => NET.send({ t: "pinvite", name: e.name })],
+    ["Bisik (Whisper)", () => { chatInput.value = `/w ${e.name} `; chatInput.focus(); }],
+    ["Tutup (Close)", null]]);
+}
+function bubble(label, text) {
+  if (!label) return;
+  label.querySelector(".bubble")?.remove();
+  const b = document.createElement("div");
+  b.className = "bubble"; b.textContent = text;
+  label.prepend(b);
+  setTimeout(() => b.remove(), 6000);
+}
+function netChat(text) {
+  const m = text.match(/^\/(\w+)\s*(.*)$/);
+  if (!m) return NET.send({ t: "chat", text, ch: "map" });
+  const [, cmd, rest] = m;
+  if (cmd === "p") return NET.send({ t: "chat", text: rest, ch: "party" });
+  if (cmd === "a" || cmd === "all") return NET.send({ t: "chat", text: rest, ch: "all" });
+  if (cmd === "w") { const [, to, msg] = rest.match(/^(\S+)\s+(.*)$/) || []; if (to) NET.send({ t: "chat", ch: "whisper", to, text: msg }); return; }
+  if (cmd === "invite") return NET.send({ t: "pinvite", name: rest.trim() });
+  if (cmd === "leave") return NET.send({ t: "pleave" });
+  if (cmd === "who") return NET.send({ t: "who" });
+  log("Perintah: /p party chat · /a all chat · /w nama pesan · /invite nama · /leave · /who", "sys");
+}
+function renderParty() {
+  const box = $("partyBox");
+  if (!partyMembers.length) { box.style.display = "none"; return; }
+  box.style.display = "block";
+  box.innerHTML = `<b>Party</b> <button id="leaveParty" title="Leave party">Keluar</button>` + partyMembers.map(m =>
+    `<div class="pm ${m.online ? "" : "off"}"><span>${m.name}${m.name === NET.name ? " (kamu)" : ""}</span><small>${m.online ? MAPS[m.map]?.name || "" : "offline"}</small>
+     <div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div></div>`).join("");
+  $("leaveParty").onclick = () => NET.send({ t: "pleave" });
+}
+// boss slams arrive from the server: show the red circle, then check if we were inside
+function telegraphSlam(m, x, z, delay) {
+  const S = m.def.slam;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(S.radius - 0.35, S.radius, 40), new THREE.MeshBasicMaterial({ color: "#ff3a2a", transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.06, z);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(S.radius, 40), new THREE.MeshBasicMaterial({ color: "#ff3a2a", transparent: true, opacity: 0.15 }));
+  fill.rotation.x = -Math.PI / 2; fill.position.set(x, 0.05, z);
+  const w = world;
+  w.add(ring, fill);
+  log(`${m.def.name}: ${S.name}! (Get out of the red circle!)`, "dmg");
+  m.action = { name: "overhead", t: 0, dur: Math.max(0.5, delay) };
+  const t0 = performance.now();
+  const grow = () => { const k = Math.min(1, (performance.now() - t0) / (delay * 1000)); fill.scale.setScalar(Math.max(0.01, k)); if (k < 1 && w === world) requestAnimationFrame(grow); };
+  grow();
+  setTimeout(() => {
+    w.remove(ring, fill);
+    if (w !== world) return;
+    shake(0.35); fx.burst(ring.position.clone().setY(0.4), "#ffb03a", 30);
+    if (!player.dead && Math.hypot(player.obj.position.x - x, player.obj.position.z - z) < S.radius) {
+      const D = derived();
+      const dmg = Math.max(1, Math.round(randi(m.def.atk[0], m.def.atk[1]) * S.mult - D.def));
+      P.hp -= dmg; player.flinch = 0.3; hitFlash(player.obj);
+      floatText(headPos(player), String(dmg), "taken");
+      if (P.hp <= 0) die();
+      updateHud();
+    }
+  }, delay * 1000);
+}
+function rewardFrom(msg) {
+  const d = MONSTERS[msg.kind];
+  log(`${d.name} dikalahkan${msg.share ? " (party)" : ""}! +${msg.exp} Base EXP, +${msg.jexp} Job EXP`, "dmg");
+  gainExp(msg.exp, msg.jexp);
+  if (msg.zeny) { P.zeny += msg.zeny; log(`+${msg.zeny} Rupiah`, "loot"); }
+  if (msg.killer) P.kills++;
+  if (P.run) P.run.kills++;
+  Object.entries(P.quests).forEach(([qid, q]) => {
+    if (!q.done && QUESTS[qid].target === msg.kind && q.kills < QUESTS[qid].count) {
+      q.kills++;
+      log(`Misi "${QUESTS[qid].name}": ${q.kills}/${QUESTS[qid].count}`, "sys");
+      if (q.kills >= QUESTS[qid].count) log(`Misi selesai! Lapor ke ${QUESTS[qid].giver}. (Quest complete, report back.)`, "sys");
+    }
+  });
+  updateHud(); renderOpenWindows();
+}
+function netMonster(v) {
+  const m = spawnMonster(v.kind, [0, 0], [0, 0], { x: v.x, z: v.z });
+  m.netId = v.id; m.hp = v.hp; m.maxHp = v.maxHp; m.tx = v.x; m.tz = v.z; m.try = v.ry || 0; m.obj.rotation.y = v.ry || 0;
+  if (m.def.boss) bossEntity = m;
+  return m;
+}
+function netLoot(l) {
+  dropLoot(l.x, l.z, l.item);
+  const e = entities[entities.length - 1];
+  e.netId = l.id; e.obj.position.set(l.x, 0, l.z);
+}
+
+Object.assign(NET.handlers, {
+  map(msg) {
+    if (msg.map !== mapId) return;
+    msg.players.forEach(addRemote);
+    msg.monsters.forEach(netMonster);
+    msg.loot.forEach(netLoot);
+    if (msg.cleared) onFloorClear();
+    renderRunHud();
+  },
+  needinfo(msg) { if (msg.map === mapId) loadMap(mapId, [player.obj.position.x, player.obj.position.z]); },
+  pj(msg) { addRemote(msg.p); },
+  pl(msg) { removeRemote(msg.id); },
+  ps(msg) { for (const [id, x, z, ry, mv] of msg.l) { const e = byNet(id); if (e) { e.tx = x; e.tz = z; e.try = ry; e.mv = mv; } } },
+  papp(msg) { const e = byNet(msg.id); if (e) { const p = { id: e.netId, name: e.name, app: msg.app, x: e.obj.position.x, z: e.obj.position.z, ry: e.obj.rotation.y }; removeEntity(e); addRemote(p); } },
+  pa(msg) { const e = byNet(msg.id); if (e) { e.action = { name: msg.name, t: 0, dur: 0.6 }; e.combatT = 5; } },
+  ms(msg) {
+    for (const [id, x, z, ry, mv, c] of msg.l) {
+      const m = byNet(id);
+      if (m && m.state !== "dead") { m.tx = x; m.tz = z; m.try = ry; m.mv = mv; m.combat = c; }
+    }
+  },
+  mspawn(msg) { netMonster(msg.m); },
+  mhit(msg) {
+    const m = byNet(msg.id);
+    if (!m || m.state === "dead") return;
+    m.hp = msg.hp;
+    if (msg.by !== NET.id && msg.dmg) { m.flinch = 0.22; hitFlash(m.obj); floatText(headPos(m), String(msg.dmg), "other"); }
+  },
+  mdie(msg) {
+    const m = byNet(msg.id);
+    if (!m) return;
+    m.hp = 0; m.state = "dead"; m.deadT = 1.3; m.fallDir = Math.random() < 0.5 ? 1 : -1;
+    if (player.target === m) player.target = null;
+    renderRunHud();
+  },
+  matk(msg) {
+    const m = byNet(msg.id);
+    if (!m || m.state === "dead") return;
+    if (msg.to === NET.id && !player.dead) monsterAttack(m);
+    else { monsterAnim(m); const pc = byNet(msg.to); if (pc) pc.combatT = 5; }
+  },
+  slam(msg) { const m = byNet(msg.id); if (m) telegraphSlam(m, msg.x, msg.z, Math.max(0.3, msg.delay)); },
+  reward: rewardFrom,
+  loot: msg => netLoot(msg.l),
+  unloot(msg) { const e = byNet(msg.id); if (e && e.type === "loot") removeEntity(e); },
+  got(msg) { addItem(msg.item); log(`Mengambil ${ITEMS[msg.item].name}.`, "loot"); renderOpenWindows(); renderHotbar(); save(); },
+  chat(msg) {
+    const tag = msg.ch === "party" ? "[Party] " : msg.ch === "whisper" ? "[Bisik] " : msg.ch === "all" ? "[Semua] " : "";
+    log(`${tag}${msg.from} : ${msg.text}`, msg.ch === "party" ? "party" : msg.ch === "whisper" ? "whisper" : "say");
+    if (msg.ch === "map") bubble(msg.id === NET.id ? player.label : byNet(msg.id)?.label, msg.text);
+  },
+  sys(msg) {
+    log(msg.text, "sys");
+    if (msg.kick) {
+      if (P?.run) { P.run = null; loadMap("kota", [0, 6]); }
+      else if (!P) dialog("Server", msg.text, [["OK", () => location.reload()]]);
+    }
+  },
+  aid(msg) {
+    if (msg.kind === "heal") { P.hp = Math.min(derived().maxHp, P.hp + msg.amt); floatText(headPos(player), "+" + msg.amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); }
+    if (msg.kind === "bless") {
+      if (player.buffs.berkah) player.buffs.berkah.fx.stop();
+      player.buffs.berkah = { lv: msg.lv, t: msg.dur, fx: fx.aura(player.obj) };
+      fx.sparkles(player.obj, "#ffd86b", 22, 1.3);
+    }
+    log(`${msg.from}: ${msg.kind === "heal" ? "Penyembuhan" : "Berkah"} untukmu! (${msg.kind === "heal" ? "healed" : "blessed"} you)`, "party");
+    updateHud(); renderOpenWindows();
+  },
+  pinv(msg) {
+    dialog("Party", `${msg.from} mengajakmu bergabung ke party.\n(${msg.from} invites you to a party.)`, [
+      ["Terima (Accept)", () => NET.send({ t: "paccept" })], ["Tolak (Decline)", null]]);
+  },
+  party(msg) {
+    partyMembers = msg.members || [];
+    entities.forEach(e => { if (e.type === "pc") { e.party = partyMembers.some(m => m.name === e.name); e.label.className = "lbl " + (e.party ? "pc party" : "pc"); } });
+    renderParty();
+  },
+  runGo(msg) {
+    const D = DUNGEONS[msg.kind];
+    if (!P.run || P.run.runId !== msg.run) { P.run = { kind: msg.kind, floor: msg.floor, t: msg.elapsed || 0, kills: 0, runId: msg.run }; log(`Memulai ${D.name}! (Run started.)`, "sys"); }
+    P.run.floor = msg.floor;
+    if (msg.floor > 0) log(`Lantai ${msg.floor + 1}/3`, "sys");
+    loadMap(D.floors[msg.floor], [0, msg.floor === 2 ? 14 : 18]);
+  },
+  clear() { onFloorClear(); renderRunHud(); },
+  _closed() {
+    dialog("Server", "Koneksi ke server terputus.\n(Disconnected from the server.)", [["Muat ulang (Reload)", () => location.reload()]]);
+  },
+});
+
+// ---------- login screen ----------
+function setupLogin() {
+  const box = $("loginBox");
+  const fromServer = servedByServer();
+  $("serverRow").style.display = fromServer ? "none" : "";
+  $("serverInput").value = defaultServer();
+  const status = t => ($("loginStatus").textContent = t);
+  const go = async kind => {
+    const user = $("userInput").value.trim(), pass = $("passInput").value;
+    if (!user || !pass) return status("Isi username dan password. (Enter a username and password.)");
+    status("Menghubungkan... (Connecting...)");
+    try {
+      if (!NET.ws || NET.ws.readyState !== 1) await connect(fromServer ? location.host : $("serverInput").value);
+    } catch (e) { return status(e.message); }
+    NET.handlers.auth = msg => {
+      if (!msg.ok) return status(msg.msg);
+      NET.on = true; NET.id = msg.id; NET.name = msg.name;
+      box.style.display = "none";
+      if (msg.save && msg.save.name) {
+        msg.save.name = msg.name; msg.save.run = null;
+        return begin(msg.save);
+      }
+      // new account: make the character (the name is the username)
+      onlineNew = true;
+      $("offlineBox").style.display = "block";
+      $("nameInput").value = msg.name; $("nameInput").disabled = true;
+      $("newBtn").style.display = "none";
+      $("startBtn").style.display = ""; $("startBtn").textContent = "Mulai petualangan (Start)";
+      creatingNew = true; previewLook = defaultLook("m");
+      $("creator").style.display = "block";
+      renderCreator($("creator"), previewLook, buildPreview); buildPreview();
+    };
+    NET.send({ t: kind, user, pass });
+  };
+  $("loginBtn").onclick = () => go("login");
+  $("registerBtn").onclick = () => go("register");
+  $("passInput").addEventListener("keydown", e => { if (e.key === "Enter") go("login"); });
+  $("offlineLink").onclick = ev => { ev.preventDefault(); box.style.display = "none"; $("offlineBox").style.display = "block"; };
+}
+let onlineNew = false;
+
+// =====================================================================
 // character customisation (title screen and Salon Mbak Ayu)
 // =====================================================================
 function renderCreator(box, look, onChange) {
@@ -1932,6 +2261,7 @@ function rebuildPlayerKeepPos() {
 // start
 // =====================================================================
 const existing = loadSave();
+setupLogin();
 if (existing) {
   $("nameInput").value = existing.name;
   $("startBtn").textContent = `Lanjutkan sebagai ${existing.name} (Continue)`;
@@ -1950,6 +2280,7 @@ function begin(data) {
   loadMap(P.map || "kota", P.pos || [0, 6]);
   updateHud();
   renderHotbar();
+  if (NET.on) log(`Online sebagai ${NET.name}. Ketik di chat untuk bicara · /p party · /w nama · /invite nama · /who`, "sys");
   if (!existing || data !== existing) {
     log(`Selamat datang di Legenda Nusa, ${P.name}!`, "sys");
     log("Kamu punya 48 status points. Buka Status (Alt+A) untuk membaginya.", "sys");
@@ -1958,6 +2289,7 @@ function begin(data) {
   } else log(`Selamat datang kembali, ${P.name}!`, "sys");
 }
 $("startBtn").onclick = () => {
+  if (onlineNew) { const np = newPlayer(NET.name); np.look = { ...previewLook }; begin(np); return save(); }
   if (existing) return begin(existing);
   const name = $("nameInput").value.trim() || "Pengembara";
   const np = newPlayer(name); np.look = { ...previewLook };
@@ -2029,4 +2361,4 @@ function titleFrame(dt) {
 requestAnimationFrame(frame);
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

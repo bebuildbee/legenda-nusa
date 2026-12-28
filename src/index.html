@@ -39,6 +39,7 @@
   </div>
 </div>
 
+<div class="win" id="partyBox"></div>
 <!-- dungeon run tracker and boss health -->
 <div class="win" id="runHud"></div>
 <div id="bossBar"><b></b><div class="bb"><i></i><em></em></div></div>
@@ -88,10 +89,20 @@
   <div class="title-box">
     <h1>LEGENDA NUSA</h1>
     <p class="muted">Petualangan di Nusantara · An Indonesian legends adventure</p>
-    <input id="nameInput" maxlength="16" placeholder="Character name">
-    <div id="creator"></div>
-    <button id="startBtn">Mulai (Start)</button>
-    <button id="newBtn" class="secondary">New character</button>
+    <div id="loginBox">
+      <div id="serverRow"><input id="serverInput" placeholder="Alamat server (server address)" autocomplete="off"></div>
+      <input id="userInput" maxlength="16" placeholder="Username" autocomplete="username">
+      <input id="passInput" type="password" maxlength="64" placeholder="Password" autocomplete="current-password">
+      <div class="login-btns"><button id="loginBtn">Masuk (Login)</button><button id="registerBtn" class="secondary">Daftar (Register)</button></div>
+      <p id="loginStatus" class="muted small"></p>
+      <p class="small"><a href="#" id="offlineLink">Main offline (single player, saved in this browser)</a></p>
+    </div>
+    <div id="offlineBox" style="display:none">
+      <input id="nameInput" maxlength="16" placeholder="Character name">
+      <div id="creator"></div>
+      <button id="startBtn">Mulai (Start)</button>
+      <button id="newBtn" class="secondary">New character</button>
+    </div>
     <p class="muted small">Drag on the right to turn your character · PC (mouse + keyboard) or phone / tablet in landscape</p>
   </div>
 </div>
