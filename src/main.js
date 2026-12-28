@@ -433,8 +433,66 @@ function pick(ev) {
     while (o && !o.userData.entity) o = o.parent;
     if (o) return { entity: o.userData.entity };
   }
+  // missed every mesh: take the nearest character or item on screen within a finger's (or cursor's) reach
+  const near = nearestOnScreen(ev.clientX, ev.clientY, ev.pointerType === "tap" || ev.pointerType === "touch" ? 64 : 30);
+  if (near) return { entity: near };
   const g = ray.intersectObject(ground)[0];
   return g ? { point: g.point } : {};
+}
+
+const _sv = new THREE.Vector3();
+function nearestOnScreen(cx, cy, radius) {
+  let best = null, bd = radius;
+  for (const e of entities) {
+    if (!["monster", "npc", "loot", "pc", "chest", "portal"].includes(e.type) || (e.type === "monster" && e.hp <= 0) || !e.obj.visible) continue;
+    // test the middle and the feet of the thing, so tall and small targets both work
+    for (const f of [0.15, 0.55]) {
+      _sv.copy(e.obj.position); _sv.y += (e.height || 1.6) * f;
+      _sv.project(camera);
+      if (_sv.z > 1) continue;
+      const x = (_sv.x + 1) / 2 * innerWidth, y = (1 - _sv.y) / 2 * innerHeight;
+      const d = Math.hypot(x - cx, y - cy) - (e.type === "portal" ? 0 : 6);
+      if (d < bd) { bd = d; best = e; }
+    }
+  }
+  return best;
+}
+
+// ---------- phone buttons: Pick Up (all loot nearby) and Attack (nearest monster) ----------
+const pickBtn = document.createElement("button");
+pickBtn.id = "pickBtn"; pickBtn.textContent = "Ambil · Pick Up";
+const atkBtn = document.createElement("button");
+atkBtn.id = "atkBtn"; atkBtn.innerHTML = `<svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 20l4-4M6 14l4 4M9 15L20 4V3h-1L8 14" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Serang</span>`;
+document.body.append(pickBtn, atkBtn);
+const touchUI = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const PICK_R = 3.2;
+const lootNear = () => player.obj ? entities.filter(e => e.type === "loot" && distTo(e.obj, player.obj) < PICK_R) : [];
+function pickUpNearby() {
+  if (!P || player.dead) return;
+  const list = lootNear();
+  for (const t of list) {
+    if (t.netId) NET.send({ t: "pick", id: t.netId });
+    else { addItem(t.id, t.qty); log(`Mengambil ${ITEMS[t.id].name}${t.qty > 1 ? " x" + t.qty : ""}.`, "loot"); removeEntity(t); }
+  }
+  if (list.length) { renderOpenWindows(); renderHotbar(); }
+}
+function attackNearest() {
+  if (!P || player.dead || !player.obj) return;
+  if (player.target?.type === "monster" && player.target.hp > 0) return;       // already fighting
+  let best = null, bd = 14;
+  for (const e of entities) if (e.type === "monster" && e.hp > 0) { const d = distTo(e.obj, player.obj); if (d < bd) { bd = d; best = e; } }
+  if (!best) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
+  standUp(); player.support = null; player.cast = null;
+  player.target = best; player.dest = null;
+}
+for (const [b, f] of [[pickBtn, pickUpNearby], [atkBtn, attackNearest]]) {
+  b.addEventListener("pointerdown", ev => { ev.stopPropagation(); ev.preventDefault(); f(); });
+  b.addEventListener("contextmenu", ev => ev.preventDefault());
+}
+function phoneButtonsTick() {
+  const on = touchUI && P && player.obj && !document.body.classList.contains("titling");
+  atkBtn.style.display = on ? "flex" : "none";
+  pickBtn.style.display = on && !player.dead && lootNear().length ? "block" : "none";
 }
 
 canvas.addEventListener("contextmenu", e => e.preventDefault());
@@ -1797,6 +1855,7 @@ function frame(now) {
   renderer.render(scene, camera);
   updateLabels();
   drawMinimap(realDt);
+  phoneButtonsTick();
   coordT -= dt;
   if (coordT <= 0) { coordT = 0.3; $("mapCoord").textContent = `${Math.round(me.position.x + 100)}, ${Math.round(me.position.z + 100)}`; }
 }
@@ -2493,4 +2552,4 @@ function titleFrame(dt) {
 requestAnimationFrame(frame);
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
