@@ -37,9 +37,11 @@ const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.s
 // ---------------------------------------------------------------------
 // customisation options
 // ---------------------------------------------------------------------
-export const HAIR_STYLES = ["Pendek", "Jabrik", "Poni", "Panjang", "Kuncir", "Sanggul", "Kepang", "Ikal", "Belah Tengah"];
-export const HAIR_STYLES_EN = ["Short", "Spiky", "Bangs", "Long", "Ponytail", "Bun", "Twin braids", "Curly", "Middle part"];
-export const HAIR_COLORS = ["#1d1714", "#3b2a1f", "#6b4226", "#a8743f", "#d8b46a", "#c9c9c9", "#9b2f2f", "#2f4f9b", "#2f7a52", "#7a3f9b"];
+export const HAIR_STYLES = ["Pendek", "Jabrik", "Poni", "Panjang", "Kuncir", "Sanggul", "Kepang", "Ikal", "Belah Tengah",
+  "Cepak", "Mohawk", "Belah Samping", "Bob", "Kuncir Dua", "Sanggul Dua", "Gondrong", "Afro", "Kuncir Samping", "Pangeran"];
+export const HAIR_STYLES_EN = ["Short", "Spiky", "Bangs", "Long", "Ponytail", "Bun", "Twin braids", "Curly", "Middle part",
+  "Buzz cut", "Mohawk", "Side part", "Bob", "Twin tails", "Space buns", "Shaggy", "Afro", "Side ponytail", "Prince"];
+export const HAIR_COLORS = ["#1d1714", "#3b2a1f", "#6b4226", "#a8743f", "#d8b46a", "#c9c9c9", "#9b2f2f", "#2f4f9b", "#2f7a52", "#7a3f9b", "#f28ab8"];
 export const FACES = ["Ramah", "Tegas", "Lembut", "Ceria", "Dingin", "Semangat"];
 export const FACES_EN = ["Friendly", "Sharp", "Gentle", "Cheerful", "Cool", "Spirited"];
 export const SKINS = ["#f4d2ae", "#e3b38b", "#c98f62", "#a8714a", "#7a4e32"];
@@ -327,6 +329,52 @@ function hair(head, style, m, r) {
         lock(s * r * 0.85, -0.08, r * 0.15, 0.07, 0.2, 0, s * 0.08);
       });
       { const back = part(cap(r * 0.8, 0.12), m, 0, -0.08, -r * 0.5, 1.05); back.scale.set(1.05, 1, 0.6); g.add(back); }
+      break;
+    case 9: // Cepak (buzz cut): just the cap, close to the head
+      capM.scale.set(0.97, 0.95, 0.97);
+      break;
+    case 10: // Mohawk: a crest of spikes front to back
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5, a = -0.3 + t * 2.4;
+        const c = part(new THREE.ConeGeometry(0.06, 0.26 - Math.abs(t - 0.4) * 0.12, 8), m, 0, Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95 + 0.02, 1.06);
+        c.rotation.x = a; g.add(c);
+      }
+      capM.scale.set(0.96, 0.92, 0.96);
+      break;
+    case 11: { // Belah samping (side part sweep)
+      const sw = blob(r * 0.15, r * 0.62, r * 0.5, 0.12, 2.0, 0.65, 0.8); sw.rotation.z = -0.35;
+      blob(-r * 0.7, r * 0.3, r * 0.45, 0.07, 1, 1.4, 0.8);
+      break;
+    }
+    case 12: // Bob: chin-length all around
+      blob(0, r * 0.55, r * 0.62, 0.12, 2.0, 0.65, 0.65);
+      { const bob = part(new THREE.SphereGeometry(r * 1.13, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.72), m, 0, 0.0, -0.03, 1.04); bob.scale.set(1.04, 1.0, 1.0); bob.rotation.x = -0.25; g.add(bob); }
+      break;
+    case 13: // Kuncir dua (twin tails)
+      blob(0, r * 0.55, r * 0.64, 0.11, 2, 0.65, 0.65);
+      [-1, 1].forEach(s => { blob(s * r * 0.85, r * 0.45, -r * 0.3, 0.07); const t = lock(s * r * 1.05, -0.05, -r * 0.35, 0.065, 0.3, 0, s * 0.25); t.scale.set(1, 1, 0.9); });
+      break;
+    case 14: // Sanggul dua (space buns)
+      blob(0, r * 0.55, r * 0.64, 0.11, 2, 0.65, 0.65);
+      [-1, 1].forEach(s => blob(s * r * 0.55, r * 0.92, -r * 0.2, 0.1));
+      break;
+    case 15: // Gondrong (shaggy, layered)
+      blob(0, r * 0.52, r * 0.62, 0.12, 2.1, 0.7, 0.65);
+      for (let i = 0; i < 7; i++) { const a = -1.2 + i * 0.4; lock(Math.sin(a) * r * 0.95, -0.08 - Math.abs(a) * 0.02, Math.cos(a) * -r * 0.55, 0.06, 0.2, 0.15, Math.sin(a) * 0.3); }
+      break;
+    case 16: // Afro: a big round cloud of curls
+      { const af = part(sph(r * 1.35, 18, 14), m, 0, r * 0.35, -r * 0.18, 1.04); af.scale.set(1, 0.95, 0.95); g.add(af); }
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; blob(Math.cos(a) * r * 1.2, r * 0.35 + Math.sin(a * 2) * 0.05, Math.sin(a) * r * 1.1 - r * 0.2, 0.09); }
+      break;
+    case 17: // Kuncir samping (side ponytail)
+      blob(0, r * 0.55, r * 0.62, 0.11, 2, 0.65, 0.65);
+      blob(r * 0.9, r * 0.2, -r * 0.3, 0.07);
+      { const t = lock(r * 1.08, -0.15, -r * 0.3, 0.07, 0.34, 0.1, 0.2); t.scale.set(1, 1, 0.9); }
+      break;
+    case 18: // Pangeran (long fringe, hair to the shoulders)
+      { const fr = blob(-r * 0.2, r * 0.45, r * 0.68, 0.12, 2.1, 0.75, 0.6); fr.rotation.z = 0.3; }
+      [-1, 1].forEach(s => lock(s * r * 0.85, -0.12, -r * 0.05, 0.065, 0.24, 0, s * 0.05));
+      { const back = part(cap(r * 0.8, 0.22), m, 0, -0.12, -r * 0.5, 1.05); back.scale.set(1.05, 1, 0.6); g.add(back); }
       break;
   }
 }

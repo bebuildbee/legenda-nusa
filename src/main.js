@@ -764,6 +764,15 @@ function syncSitBtn() {
 }
 $("sitBtn").onclick = () => { if (P) toggleSit(); };
 $("logoutBtn").onclick = () => { if (P) logout(); };
+// fold the minimap away (only the menu buttons stay), tap again to bring it back
+function setMapFolded(on) {
+  $("mapInfo").classList.toggle("nomap", on);
+  $("mapToggle").querySelector("i").textContent = on ? "▾" : "▴";
+  try { localStorage.setItem("ln-nomap", on ? "1" : ""); } catch {}
+  if (!on && P) snapMinimap();
+}
+$("mapToggle").onclick = ev => { ev.stopPropagation(); setMapFolded(!$("mapInfo").classList.contains("nomap")); };
+try { if (localStorage.getItem("ln-nomap")) setMapFolded(true); } catch {}
 
 // ---------- full screen (also locks phones to landscape where allowed) ----------
 const fsEl = document.documentElement;
@@ -2164,13 +2173,13 @@ function updateLabels() {
 // =====================================================================
 function townNPCs() {
   addNPC("kades", "Pak Kades", "Village Head", 4, -6, { shirt: "#3a5a3a", pants: "#2a2a2a", hat: "peci", skin: "#b07a52", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 0 } }, talkKades);
-  addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", hat: "kerudung", hatColor: "#3f6f4f", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
+  addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
   addNPC("pandai", "Pak Pandai Besi", "Blacksmith", 10, 7, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 2.6);
-  addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", hat: "kerudung", hatColor: "#e6d7b8", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
+  addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
   addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "pendekar", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
   addNPC("salon", "Mbak Ayu", "Hair Stylist", -18, -7.5, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, talkSalon, 1.2);
   addNPC("kusir", "Pak Kusir", "Cart Driver · Travel", 7, -10, { shirt: "#5a7a9a", pants: "#2a2a2a", hat: "caping", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 0, face: 0 } }, talkKusir, -0.6);
-  addNPC("kue", "Nenek Kue", "Cake Seller", -7, 12.5, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", hat: "kerudung", hatColor: "#e0d0b0", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0.4);
+  addNPC("kue", "Nenek Kue", "Cake Seller", -7, 12.5, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0.4);
   addNPC("penjahit", "Bu Penjahit", "Tailor", 13.5, -14, { shirt: "#3f7f6a", pants: "#2a3a3a", robe: "#2f6a5a", skin: "#d8a47a", look: { gender: "f", hair: 4, hairColor: 2, face: 3 } }, talkTailor, -1.2);
   addNPC("pengepul", "Koh Ahong", "Collector", 14, 11, { outfit: "saudagar", shirt: "#9a5a2a", pants: "#3a2a1f", skin: "#e0b48a", look: { gender: "m", hair: 8, hairColor: 0, face: 3 } }, talkCollector, -2.2);
   addNPC("polisi", "Pak Polisi", "Town Guard", 4, -33, { shirt: "#5a4a2a", pants: "#4a3a22", hat: "peci", skin: "#9a6440", sash: "#1c1c1e", weapon: "stick", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, talkGuard, 0);
@@ -2178,7 +2187,7 @@ function townNPCs() {
   addNPC("pemain", "Mas Gendhing", "Gamelan Player", -22, 17.5, { shirt: "#2a2a2a", pants: "#2a2a2a", hat: "blangkon", hatColor: "#6b4a2a", skin: "#b07a52", sash: "#b8322a", look: { gender: "m", hair: 0, hairColor: 0, face: 3 } }, talkGamelan, 0);
   addNPC("budi", "Budi", "Village Kid", -6, 18, { shirt: "#e8443a", pants: "#2a3a6a", skin: "#c98f62", scale: 0.72, look: { gender: "m", hair: 1, hairColor: 0, face: 3 } }, talkKid, 0, 5);
   addNPC("ani", "Ani", "Village Kid", 18, -4.5, { shirt: "#f2c230", pants: "#e8e0d0", robe: "#f2c230", skin: "#d8a47a", scale: 0.7, look: { gender: "f", hair: 6, hairColor: 1, face: 3 } }, talkKid, 0, 4);
-  addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", hat: "kerudung", hatColor: "#c98aa0", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
+  addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
 }
 const say = (name, text) => dialog(name, text, [["Tutup (Close)", null]]);
 const WARPS = [["sawah1", [-37, 0], 100], ["sawah3", [-37, 0], 300], ["pasar1", [0, -25], 200], ["pasar3", [0, -25], 600], ["hutan1", [0, 25], 400],
