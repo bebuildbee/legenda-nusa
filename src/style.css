@@ -267,3 +267,16 @@ canvas#view { touch-action: none; }
   background: radial-gradient(rgba(255,255,255,.12), rgba(255,255,255,.28)); border: 2px solid rgba(255,255,255,.55); }
 #joystick i { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.8);
   box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+/* dialogs and windows never run off the screen; long ones scroll (touch too) */
+#dialog { top: auto; bottom: 12px; max-height: calc(100vh - 24px); overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+.panel { overflow-y: auto; max-height: calc(100vh - 16px); -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+@media (max-height: 520px) {
+  #dialog { width: min(640px, calc(100vw - 16px)); bottom: 6px; max-height: calc(100vh - 12px); padding: 8px 10px; }
+  #dialog #dlgText { font-size: 12px; }
+  #dialog #dlgBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #dialog #dlgBtns button { font-size: 11px; padding: 5px 6px; margin: 0; text-align: left; }
+}
+@supports (height: 100dvh) {
+  #dialog { max-height: calc(100dvh - 24px); }
+  .panel { max-height: calc(100dvh - 16px); }
+}
