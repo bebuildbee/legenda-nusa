@@ -411,17 +411,13 @@ canvas.addEventListener("contextmenu", e => e.preventDefault());
 // Mouse buttons use mousedown / mouseup: they fire for every button, even while another
 // one is held (pointerdown does not), so left and right can be used together.
 let lastTouchAt = -1e9;
-canvas.addEventListener("pointerdown", ev => { if (ev.pointerType !== "mouse") { lastTouchAt = performance.now(); onPress(ev); } });
+canvas.addEventListener("pointerdown", ev => { if (ev.pointerType !== "mouse") { lastTouchAt = performance.now(); touchDown(ev); } });
 canvas.addEventListener("mousedown", ev => { if (performance.now() - lastTouchAt > 900) onPress(ev); });   // skip the fake mouse event after a tap
 addEventListener("mouseup", ev => { if (ev.button === 0) mouseDown = false; if (ev.button === 2) rightDrag = null; });
 function onPress(ev) {
   document.activeElement?.blur?.();
   if (!P || player.dead) return;
   if (ev.button === 2) { rightDrag = { x: ev.clientX, y: ev.clientY, yaw: cam.yaw, pitch: cam.pitch }; return; }
-  if (ev.pointerType === "touch") {                 // phones: 2 fingers = camera, 1 finger = normal click / hold to walk
-    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (touches.size >= 2) { startPinch(); mouseDown = false; return; }
-  }
   if (ev.button !== 0) return;
   closeDialogIfAny();
   const p = pick(ev);
@@ -444,19 +440,71 @@ function onPress(ev) {
   if (p.point) { player.target = null; player.dest = p.point.clone(); mouseDown = true; holdTimer = 0; }
 }
 const PITCH_MIN = 0.3, PITCH_MAX = 1.45;
+// ---------- phones: left half = analog stick, right half = turn the camera, a quick tap = click ----------
 const touches = new Map();
-let pinch = null;
-function startPinch() {
-  const [a, b] = [...touches.values()];
-  pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+let pinch = null, joy = null;
+const joyEl = document.createElement("div");
+joyEl.id = "joystick"; joyEl.innerHTML = "<i></i>";
+document.body.appendChild(joyEl);
+function touchDown(ev) {
+  if (!P) return;
+  const t = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, t0: performance.now(),
+              side: ev.clientX < innerWidth / 2 ? "L" : "R", mode: null, yaw: cam.yaw, pitch: cam.pitch };
+  touches.set(ev.pointerId, t);
+  const right = [...touches.values()].filter(o => o.side === "R");
+  if (right.length >= 2) {                         // two fingers on the right: pinch to zoom
+    const [a, b] = right;
+    a.mode = b.mode = "pinch";
+    pinch = { a: a.id, b: b.id, d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist };
+  }
 }
-const endTouch = ev => {
-  if (!touches.delete(ev.pointerId)) return;
-  if (touches.size < 2) pinch = null;
-  if (touches.size === 0) mouseDown = false;
-};
-addEventListener("pointerup", ev => { endTouch(ev); if (ev.pointerType !== "mouse" && ev.button === 0) mouseDown = false; });
-addEventListener("pointercancel", ev => { endTouch(ev); mouseDown = false; });
+function touchMove(t, ev) {
+  t.x = ev.clientX; t.y = ev.clientY;
+  const dx = t.x - t.x0, dy = t.y - t.y0;
+  if (!t.mode && Math.hypot(dx, dy) > 12) {
+    t.mode = t.side === "L" ? "joy" : "cam";
+    if (t.mode === "joy") {
+      joy = t; standUp(); player.target = null; player.support = null;
+      joyEl.style.left = t.x0 + "px"; joyEl.style.top = t.y0 + "px"; joyEl.style.display = "block";
+    } else { t.yaw = cam.yaw; t.pitch = cam.pitch; t.x0 = t.x; t.y0 = t.y; }
+  }
+  if (t.mode === "joy") {
+    const len = Math.hypot(dx, dy), k = Math.min(1, 55 / Math.max(1, len));
+    joyEl.firstChild.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+  } else if (t.mode === "cam") {
+    cam.yaw = t.yaw - (t.x - t.x0) * 0.009;
+    cam.pitch = clamp(t.pitch + (t.y - t.y0) * 0.007, PITCH_MIN, PITCH_MAX);
+  } else if (t.mode === "pinch" && pinch) {
+    const a = touches.get(pinch.a), b = touches.get(pinch.b);
+    if (a && b) cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 12, 40);
+  }
+}
+function touchUp(ev) {
+  const t = touches.get(ev.pointerId);
+  if (!t) return;
+  touches.delete(ev.pointerId);
+  if (t.mode === "pinch") pinch = null;
+  if (t === joy) { joy = null; joyEl.style.display = "none"; player.dest = null; }
+  if (!t.mode && performance.now() - t.t0 < 450 && ev.type === "pointerup") {   // a tap works like a mouse click
+    onPress({ clientX: t.x0, clientY: t.y0, button: 0, pointerType: "tap" });
+    mouseDown = false;
+  }
+}
+// called every frame: walk where the stick points, relative to the camera
+function joyTick() {
+  if (!joy || player.dead || !player.obj) return;
+  const dx = joy.x - joy.x0, dy = joy.y - joy.y0, len = Math.hypot(dx, dy);
+  if (len < 10) { player.dest = null; return; }
+  const sx = dx / len, sy = dy / len;
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);           // camera forward on the ground
+  const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);            // camera right
+  const wx = rx * sx - fx * sy, wz = rz * sx - fz * sy;
+  const p = player.obj.position;
+  player.dest = new THREE.Vector3(p.x + wx * 2.5, 0, p.z + wz * 2.5);
+  player.target = null;
+}
+addEventListener("pointerup", ev => { if (ev.pointerType !== "mouse") touchUp(ev); });
+addEventListener("pointercancel", ev => { if (ev.pointerType !== "mouse") touchUp(ev); mouseDown = false; });
 addEventListener("pointermove", ev => {
   if (rightDrag) {
     if (P && mouseDown) lastMouse = ev;            // still walking with the left button while turning
@@ -464,17 +512,8 @@ addEventListener("pointermove", ev => {
     cam.pitch = clamp(rightDrag.pitch + (ev.clientY - rightDrag.y) * 0.006, PITCH_MIN, PITCH_MAX);
     return;
   }
-  if (touches.has(ev.pointerId)) {
-    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-    if (pinch && touches.size >= 2) {
-      const [a, b] = [...touches.values()];
-      const d = Math.hypot(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-      cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 12, 40);
-      cam.yaw = pinch.yaw - (cx - pinch.cx) * 0.01;
-      cam.pitch = clamp(pinch.pitch + (cy - pinch.cy) * 0.008, PITCH_MIN, PITCH_MAX);
-      return;
-    }
-  }
+  const t = touches.get(ev.pointerId);
+  if (t) { touchMove(t, ev); return; }
   if (!P) return;
   if (ev.pointerType !== "touch" || mouseDown) lastMouse = ev;
 });
@@ -1202,8 +1241,22 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 // =====================================================================
 // windows
 // =====================================================================
-const openWin = id => { $(id).classList.add("open"); renderWin(id); };
-function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) renderWin(id); }
+const openWin = id => { $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
+function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
+// put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
+const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin"];
+function placeWin(w) {
+  const r = w.getBoundingClientRect();
+  const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
+  if (!w.style.left || off) {
+    const i = Math.max(0, WIN_ORDER.indexOf(w.id));
+    const small = innerHeight < 520;
+    w.style.right = "auto";
+    w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, (innerWidth - r.width) / 2 + (small ? 0 : (i % 4 - 1.5) * 26))) + "px";
+    w.style.top = (small ? 8 : Math.max(8, Math.min(innerHeight - r.height - 8, 70 + (i % 4) * 18))) + "px";
+  }
+}
+addEventListener("resize", () => document.querySelectorAll(".panel.open").forEach(placeWin));
 function renderOpenWindows() { document.querySelectorAll(".panel.open").forEach(w => renderWin(w.id)); }
 function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => w.classList.remove("open")); }
 document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => toggleWin(b.dataset.win));
@@ -1513,6 +1566,7 @@ function frame(now) {
   const me = player.obj;
 
   // ---------- player ----------
+  joyTick();
   let moving = false;
   if (!player.dead && !player.sitting) {
     if (mouseDown && lastMouse && !player.target) {        // hold to keep walking toward the cursor
