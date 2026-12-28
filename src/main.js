@@ -47,6 +47,18 @@ import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
 import { initI18n, startI18n, setLang, getLang } from "./i18n.js";
+import { sfx, startMusic, getVolume, setVolume } from "./audio.js";
+// which music each map plays
+const moodFor = id => {
+  const m = MAPS[id] || {};
+  if (m.dungeon || m.cave) return "dungeon";
+  if (id === "balai" || id === "gang") return "hall";
+  if (m.town) return "town";
+  return { sawah: "field", pasar: "market", hutan: "forest", pantai: "beach", rawa: "swamp", hujan: "forest", savana: "savanna", merapi: "mountain" }[m.theme] || "field";
+};
+const ACTION_SFX = { slash1: "swing", slash2: "swing", stab: "swing", swing: "swing", knightslash: "swing", doublestab: "swing", clawswipe: "swing", clawflurry: "swing",
+  spearthrust: "swing", punch: "swing", hook: "swing", kick: "swing", punch3: "swing", dash: "swing", shieldbash: "heavy", heavy: "heavy", hammer: "heavy", overhead: "heavy",
+  jumpslash: "heavy", spin: "heavy", cast: "cast", strum: "note", throw: "throw", cardthrow: "throw", thrust: "throw" };
 const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
 const icI = id => `<span class="sq">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
@@ -432,6 +444,7 @@ function blocked(x, z, r) {
   return obstacles.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2);
 }
 
+let lastMusicMap = null, stepT = 0, bossMusicT = 0;
 function loadMap(id, pos) {
   entities.forEach(e => e.label.remove());
   entities = [];
@@ -481,6 +494,8 @@ function loadMap(id, pos) {
   }
   player.dest = null; player.target = null; player.cast = null; player.support = null;
   $("mapName").textContent = `${m.name} · ${m.en}`;
+  if (mapId !== lastMusicMap) { if (lastMusicMap) sfx("portal"); lastMusicMap = mapId; }
+  startMusic(moodFor(id));
   log(`Kamu tiba di ${m.name} (${m.en})${m.lv ? ` · monster Lv ${m.lv}` : ""}.`, "sys");
   if (!m.dungeon) P.map = id;
   save();
@@ -764,6 +779,7 @@ function syncSitBtn() {
 }
 $("sitBtn").onclick = () => { if (P) toggleSit(); };
 $("logoutBtn").onclick = () => { if (P) logout(); };
+document.addEventListener("click", ev => { if (ev.target.closest?.("button")) sfx("click"); }, true);
 // fold the minimap away (only the menu buttons stay), tap again to bring it back
 function setMapFolded(on) {
   $("mapInfo").classList.toggle("nomap", on);
@@ -883,6 +899,7 @@ mini.addEventListener("pointerdown", ev => {
 // =====================================================================
 const dmgBox = labelBox;
 function floatText(pos3, text, cls) {
+  if (cls === "heal" && /^\+\d/.test(text)) sfx("heal", { gap: 0.25 });
   const v = pos3.clone().project(camera);
   if (v.z > 1) return;
   const d = document.createElement("div");
@@ -902,7 +919,7 @@ function playerHit(m, mult = 1, opts = {}) {
   const D = derived();
   const crit = !opts.magic && !opts.noCrit && Math.random() * 100 < D.crit;
   const chance = clamp(80 + D.hit + (opts.hitBonus || 0) - m.def.flee, 5, 95);
-  if (!opts.magic && !crit && !opts.neverMiss && Math.random() * 100 > chance) { floatText(headPos(m), "Miss", "miss"); return false; }
+  if (!opts.magic && !crit && !opts.neverMiss && Math.random() * 100 > chance) { floatText(headPos(m), "Miss", "miss"); sfx("miss"); return false; }
   let dmg;
   if (opts.magic) dmg = D.matk * rand(0.9, 1.15) * mult * (1 + D.magicPct / 100) - (m.def.mdef || 0) * 0.5;   // magic ignores FLEE
   else {
@@ -915,7 +932,8 @@ function playerHit(m, mult = 1, opts = {}) {
   const elMod = ELEMENTS[elem]?.[m.def.element] ?? 1;   // element table from the database
   dmg *= elMod;
   if (m.def.dummy) trialDummyHit(elem, opts);
-  if (elMod === 0) { floatText(headPos(m), "Kebal", "miss"); return false; }
+  if (elMod === 0) { floatText(headPos(m), "Kebal", "miss"); sfx("block"); return false; }
+  sfx(crit ? "crit" : opts.magic ? "magichit" : "hit");
   dmg = Math.max(1, Math.round(dmg));
   m.flinch = 0.22;
   hitFlash(m.obj);
@@ -935,6 +953,9 @@ function slowMo(sec) { timeScale = 0.3; slowT = sec; }
 
 // ---------- actions: an animation with impact moments ----------
 function startAction(pose, dur, impacts = [], extra = {}) {
+  const snd = ACTION_SFX[pose];
+  if (snd) setTimeout(() => sfx(snd), dur * (snd === "cast" ? 0 : 350));
+  if (pose === "draw" || pose === "draw2") setTimeout(() => sfx("arrow"), dur * 700);
   if (NET.on) NET.send({ t: "act", name: pose });
   player.action = { pose, dur, t: 0, impacts: impacts.map(([at, fn]) => ({ at, fn, done: false })), ...extra };
 }
@@ -1033,7 +1054,7 @@ function doSkill(id, lv, m) {
     const cast = 0.9;
     fx.runeCircle(me, cast + 0.2, "#ff8a3d");
     startAction("cast", cast, [], { after: () => {
-      for (let i = 0; i < n; i++) fx.fireball(m, i * 0.22, () => playerHit(m, 1 + 0.2 * lv, { magic: true, element: "Fire" }));
+      for (let i = 0; i < n; i++) fx.fireball(m, i * 0.22, () => { sfx("fire", { gap: 0.1 }); playerHit(m, 1 + 0.2 * lv, { magic: true, element: "Fire" }); });
     } });
   } else if (id === "panah_ganda") {
     const shot = () => fx.projectile(handPos(), m, "arrow", 30, () => playerHit(m, 1 + 0.1 * lv));
@@ -1123,12 +1144,12 @@ function monsterAttack(m) {
   monsterAnim(m);
   const chance = clamp(80 + m.def.hit - D.flee, 5, 95);
   if (Math.random() * 100 > chance) {
-    floatText(headPos(player), "Miss", "miss");
+    floatText(headPos(player), "Miss", "miss"); sfx("miss");
     if (P.job === "maling") { player.dodge = 0.3; player.dodgeDir = Math.random() < 0.5 ? -1 : 1; fx.afterimage(player.obj); }
     return;
   }
   if (m.def.dummy) return;
-  if (D.block && Math.random() * 100 < D.block) { floatText(headPos(player), "Blok!", "miss"); fx.sparkles(player.obj, "#bcd0ff", 8, 0.4); return; }
+  if (D.block && Math.random() * 100 < D.block) { floatText(headPos(player), "Blok!", "miss"); sfx("block"); fx.sparkles(player.obj, "#bcd0ff", 8, 0.4); return; }
   let dmg = randi(m.def.atk[0], m.def.atk[1]) * (m.weak > 0 ? 0.75 : 1) - D.def - D.softDef * 0.5;
   dmg *= ELEMENTS[m.def.element || "Neutral"]?.[D.armorElem || "Neutral"] ?? 1;              // armor element from Jimat cards
   dmg *= 1 - Math.min(80, (D.resist[m.def.element] || 0) + (D.raceRes[m.def.race] || 0)) / 100;
@@ -1147,7 +1168,7 @@ function monsterAttack(m) {
   player.flinch = 0.2;
   hitFlash(player.obj);
   standUp();
-  floatText(headPos(player), String(dmg), "taken");
+  floatText(headPos(player), String(dmg), "taken"); sfx("hurt");
   if (P.hp <= 0) die();
   updateHud();
 }
@@ -1158,6 +1179,7 @@ function killMonster(m) {
   m.deadT = 1.3;
   m.fallDir = Math.random() < 0.5 ? 1 : -1;
   const d = m.def;
+  sfx(d.boss || d.mini ? "bossdie" : "die");
   if (d.sparring) { removeEntity(m); sparWon(m); return; }
   if (d.fieldBoss && !MAPS[mapId].dungeon) { (P.fieldBoss ||= {})[m.kind] = Date.now() + FIELD_BOSS_MS; log(`${d.name} kalah! Muncul lagi dalam 1 jam. (Back in 1 hour.)`, "sys"); }
   trialProgress("kill", m.kind);
@@ -1196,7 +1218,7 @@ function gainExp(b, j) {
     P.statPts += pts;
     const D = derived();
     P.hp = D.maxHp; P.sp = D.maxSp;
-    floatText(headPos(player), "LEVEL UP!", "lvl");
+    floatText(headPos(player), "LEVEL UP!", "lvl"); sfx("levelup");
     log(`Base Level naik ke ${P.baseLv}! +${pts} status points.`, "sys");
   }
   if (P.jobLv < jobMax()) {
@@ -1205,7 +1227,7 @@ function gainExp(b, j) {
       P.jexp -= jobExpNeed(P.jobLv);
       P.jobLv++;
       P.skillPts++;
-      floatText(headPos(player).add(new THREE.Vector3(0, 0.5, 0)), "JOB UP!", "lvl");
+      floatText(headPos(player).add(new THREE.Vector3(0, 0.5, 0)), "JOB UP!", "lvl"); sfx("jobup");
       log(`Job Level naik ke ${P.jobLv}! +1 skill point.`, "sys");
       if (P.job === "novice" && P.jobLv === JOB_MAX) log("Job Level 10! Temui Guru Silat di kota untuk ganti job. (Visit the Silat Master to change job.)", "sys");
     }
@@ -1416,6 +1438,7 @@ function equipItem(id) {
 // =====================================================================
 let dialogOpen = false;
 function dialog(name, text, options) {
+  sfx("talk", { gap: 0.2 });
   $("dlgName").textContent = name;
   $("dlgText").textContent = text;
   const box = $("dlgBtns");
@@ -1523,7 +1546,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 // =====================================================================
 // windows
 // =====================================================================
-const openWin = id => { $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
+const openWin = id => { sfx("open"); $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
 const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin", "setWin"];
@@ -1693,6 +1716,8 @@ function renderHotbar() {
 }
 function log(text, cls = "") {
   const box = $("chatLog");
+  if (/^Mengambil/.test(text)) sfx("pickup"); else if (/^(Membeli|Menjual)/.test(text)) sfx("coin");
+  else if (/^Memakai|^Melepas/.test(text)) sfx("equip"); else if (cls === "party" || cls === "whisper") sfx("whisper");
   flashChat();
   const d = document.createElement("div");
   d.className = cls;
@@ -1989,6 +2014,14 @@ function frame(now) {
     flinch: Math.max(0, player.flinch || 0) / 0.2, dodge,
   });
   me.rotation.x = player.dead ? -Math.PI / 2 * 0.95 : 0;
+  if (moving && !player.action) { stepT -= dt; if (stepT <= 0) { stepT = 0.32; sfx("step", { k: MAPS[mapId]?.cave ? 1.4 : 1 }); } } else stepT = 0;
+  // boss music while a boss is close and fighting
+  bossMusicT -= dt;
+  if (bossMusicT <= 0) {
+    bossMusicT = 1;
+    const near = bossEntity && bossEntity.hp > 0 && entities.includes(bossEntity) && distTo(bossEntity.obj, me) < 22 && (bossEntity.target === "player" || bossEntity.hp < bossEntity.maxHp);
+    startMusic(near ? "boss" : moodFor(mapId));
+  }
   if (player.hurt > 0) player.hurt -= dt;
   // NPCs breathe and look around
   for (const e of entities) if (e.type === "npc") {
@@ -2278,6 +2311,7 @@ function onFloorClear() {
   }
 }
 function openChest(e) {
+  sfx("chest");
   const R = DUNGEONS[e.kind].reward;
   P.zeny += R.zeny;
   R.items.forEach(([id, n]) => addItem(id, n));
@@ -2337,7 +2371,7 @@ function bossSlam(m, dt) {
   if (m.slamT <= 0) {
     const [ring, fill] = m.slamRing; world.remove(ring, fill); m.slamRing = null;
     m.slamT = S.every;
-    shake(0.35);
+    shake(0.35); sfx("slam");
     fx.burst?.(ring.position.clone().setY(0.4), "#ffb03a", 30);
     if (!player.dead && Math.hypot(player.obj.position.x - ring.position.x, player.obj.position.z - ring.position.z) < S.radius) {
       const D = derived();
@@ -2519,7 +2553,7 @@ Object.assign(NET.handlers, {
   mdie(msg) {
     const m = byNet(msg.id);
     if (!m) return;
-    m.hp = 0; m.state = "dead"; m.deadT = 1.3; m.fallDir = Math.random() < 0.5 ? 1 : -1;
+    m.hp = 0; m.state = "dead"; m.deadT = 1.3; m.fallDir = Math.random() < 0.5 ? 1 : -1; sfx(m.def.boss || m.def.mini ? "bossdie" : "die");
     if (player.target === m) player.target = null;
     renderRunHud();
   },
@@ -2819,6 +2853,7 @@ function genericTarget(id, lv, m) {
     const fire = () => {
       for (let i = 0; i < hits; i++) setTimeout(() => {
         if (m.hp <= 0) return;
+        sfx(sk.proj === "lightning" ? "thunder" : sk.proj === "ice" ? "ice" : sk.proj === "spear" || sk.proj === "potion" || sk.proj === "card" ? "throw" : sk.proj === "note" ? "note" : "cast", { gap: 0.1 });
         if (sk.proj === "lightning") { fx.lightning(m, sk.color); playerHit(m, mult, { ...opts, slow: i ? 0 : opts.slow }); }
         else fx.projectile(handPos(), m, sk.proj || "orb", sk.proj === "spear" ? 26 : 18, () => playerHit(m, mult, { ...opts, slow: i ? 0 : opts.slow }), sk.color);
       }, i * 160);
@@ -2876,6 +2911,7 @@ function genericArea(id, lv, m, free = false) {
       const c = sk.at === "self" ? me.position.clone() : c0;
       const jit = hits > 1 && sk.fx !== "falcon" ? new THREE.Vector3(rand(-1, 1) * sk.radius * 0.4, 0, rand(-1, 1) * sk.radius * 0.4) : new THREE.Vector3();
       const p = c.clone().add(jit);
+      sfx(sk.fx === "meteor" || sk.fx === "fireburst" ? "fire" : sk.fx === "ice" || sk.fx === "blizzard" ? "ice" : sk.fx === "holy" ? "heal" : sk.fx === "notes" ? "note" : "boom", { gap: 0.12 });
       if (sk.fx === "meteor") fx.fall(p, sk.color, 0.45, 0, () => blast(c, i), "meteor");
       else if (sk.fx === "falcon") fx.fall(p, "#8a5a2a", 0.25, 0, () => blast(c, i), "falcon");
       else if (sk.fx === "ice" || sk.fx === "blizzard") { fx.fall(p, "#bfefff", 0.3, 0, null, "ice"); fx.groundBlast(c, sk.radius, sk.color, 0.6); blast(c, i); }
@@ -2941,7 +2977,7 @@ function applyBuff(id, lv, announce, dur, bonus) {
   const sk = SKILLS[id] || {};
   endBuff(id, true);
   const b = { lv, t: dur || fnv(sk.dur, lv) || 60, bonus: bonus || (sk.buff ? sk.buff(lv) : {}), name: sk.name || id };
-  b.fx = fx.aura(player.obj, sk.color || "#ffd86b");
+  b.fx = fx.aura(player.obj, sk.color || "#ffd86b"); sfx("buff");
   player.buffs[id] = b;
   fx.sparkles(player.obj, sk.color || "#ffd86b", 18, 1.1);
   if (announce) log(`${b.name} aktif (${Math.round(b.t)}s).`, "sys");
@@ -3343,10 +3379,10 @@ function tryRefine(key) {
     if (Math.random() < R.rate) {
       const nk = makeKey(id, r + 1, cards);
       swapKey(key, nk);
-      log(`Tempa berhasil! ${ITEMS[nk].name}`, "loot"); fx.sparkles(player.obj, "#ffd86b", 26, 1.2); floatText(headPos(player), "BERHASIL!", "lvl");
+      log(`Tempa berhasil! ${ITEMS[nk].name}`, "loot"); sfx("success"); fx.sparkles(player.obj, "#ffd86b", 26, 1.2); floatText(headPos(player), "BERHASIL!", "lvl");
     } else {
       swapKey(key, null);
-      log(`Tempa gagal... ${it.name} hancur. (The item broke.)`, "dmg"); floatText(headPos(player), "HANCUR...", "taken"); shake(0.2);
+      log(`Tempa gagal... ${it.name} hancur. (The item broke.)`, "dmg"); sfx("break"); floatText(headPos(player), "HANCUR...", "taken"); shake(0.2);
     }
     rebuildPlayerKeepPos(); updateHud(); renderOpenWindows(); renderHotbar(); renderSmithy(); save();
   };
@@ -3374,9 +3410,14 @@ function renderSettings() {
     opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English · as it is now") +
     opt("id", "Bahasa Indonesia", "Semua nama dan teks dalam Bahasa Indonesia") +
     opt("en", "English", "Every name and text in English") +
+    `<div class="sep"></div><p class="nolang"><b>Suara · Sound</b></p>` +
+    `<label class="list-row nolang"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
+    `<label class="list-row nolang"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
     `<div class="sep"></div><button id="logoutBtn2" class="nolang">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
   $("logoutBtn2").onclick = logout;
+  $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
+  $("volSfx").oninput = e => { setVolume("sfx", e.target.value / 100); sfx("pickup"); };
   bindClose(w);
 }
 function logout() {
@@ -3470,7 +3511,7 @@ function feedPet() {
   const wasHungry = p.hunger < 75;
   p.hunger = Math.min(100, p.hunger + 25);
   p.int = Math.max(0, Math.min(1000, p.int + (wasHungry ? 40 : -15)));
-  fx.sparkles(petEnt.obj, wasHungry ? "#ff9ad8" : "#9aa3ad", 14, 0.8);
+  fx.sparkles(petEnt.obj, wasHungry ? "#ff9ad8" : "#9aa3ad", 14, 0.8); sfx("pet");
   floatText(headPos(petEnt), wasHungry ? "♥" : "Kenyang!", wasHungry ? "heal" : "miss");
   log(wasHungry ? `${p.name} senang! Keakraban naik. (Happy! Intimacy up.)` : `${p.name} sudah kenyang... keakraban turun sedikit. (Too full, intimacy down.)`, "sys");
   updateHud(); renderOpenWindows(); renderHotbar(); save();
@@ -3540,7 +3581,7 @@ function fieldBossTick(dt) {
 }
 function announceBoss(kind, map) {
   const msg = `⚠ ${MONSTERS[kind].name} muncul di ${MAPS[map]?.name || map}! (${MONSTERS[kind].en} appeared!)`;
-  log(msg, "crit"); floatText(headPos(player).add(new THREE.Vector3(0, 0.8, 0)), "FIELD BOSS!", "crit");
+  log(msg, "crit"); floatText(headPos(player).add(new THREE.Vector3(0, 0.8, 0)), "FIELD BOSS!", "crit"); sfx("boss");
 }
 function fieldBossInfo() {
   const rows = Object.keys(MAPS).map(id => [id, fieldBossOf(id)]).filter(([, k]) => k);
