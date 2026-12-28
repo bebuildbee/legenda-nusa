@@ -302,3 +302,23 @@ canvas#view { touch-action: none; }
 #atkBtn span { margin-top: -2px; }
 
 .lbl.pet { color: #ffb8e0; font-size: 11px; }
+
+/* chat folded: only the text field shows; it opens while typing, and peeks briefly when a message arrives */
+#chat, #chat.win { height: auto !important; background: transparent; border-color: transparent; box-shadow: none; padding: 3px 4px; }
+#chat #chatLog { display: none; max-height: 0; }
+#chat.peek #chatLog { display: block; max-height: 2.9em; overflow: hidden; background: rgba(20, 30, 42, .55); border-radius: 5px; padding: 2px 6px; }
+#chat.peek #chatLog > div:not(:nth-last-child(-n+2)) { display: none; }
+#chat.open { background: rgba(20, 30, 42, .78); border-color: #445; }
+#chat.open #chatLog { display: block; max-height: none; height: 150px; overflow-y: auto; }
+@media (max-height: 520px) { #chat.open #chatLog { height: 110px; } }
+#chatInput { margin-top: 2px; }
+/* language */
+body.lang-id .lbl .en { display: none; }
+body.lang-en .lbl.tr .en { display: none; }
+
+@media (max-height: 520px), (max-width: 700px) {
+  #mapInfo .menu-btns button svg + span { display: none; }
+  #mapInfo .menu-btns button svg { width: 15px; height: 15px; }
+  #mapInfo .menu-btns { grid-template-columns: repeat(5, 1fr); }
+  #mapInfo .menu-btns button { font-size: 9.5px; }
+}

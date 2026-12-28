@@ -40,6 +40,8 @@
     <button data-win="questWin" title="Quests (Alt+U)">Quest</button>
     <button data-win="helpWin" title="Help (Alt+H)">Help</button>
     <button id="sitBtn" title="Duduk / Berdiri (Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span>Duduk</span></button>
+    <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Atur</span></button>
+    <button id="logoutBtn" title="Keluar (Log out)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg><span data-en="Log out">Keluar</span></button>
     <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full</span></button>
   </div>
 </div>
@@ -63,6 +65,7 @@
 <div class="win panel" id="questWin" data-title="Quests (Alt+U)"></div>
 <div class="win panel" id="shopWin" data-title="Warung"></div>
 <div class="win panel" id="smithWin" data-title="Tempa"></div>
+<div class="win panel" id="setWin" data-title="Pengaturan · Settings"></div>
 <div class="win panel" id="salonWin" data-title="Salon Mbak Ayu"></div>
 <div class="win panel" id="helpWin" data-title="How to play (Alt+H)">
   <div class="help">
@@ -71,10 +74,15 @@
     <p><b>Skills / items:</b> press <b>F1 - F9</b>. A skill that needs a target: press the key, then click the monster.</p>
     <p><b>Pick up loot:</b> click the item on the ground.</p>
     <p><b>Talk:</b> click an NPC.</p>
-    <p><b>Sit (faster recovery):</b> the Duduk button (top right) or Insert.</p>
+    <p><b>Sit (faster recovery):</b> the Duduk button (top right) or Insert. <b>Phone:</b> the Serang button attacks the nearest monster, Ambil picks up loot nearby.</p>
     <p><b>Map:</b> top right. Click or tap it to walk there. Red = aggressive monster, orange = passive, blue = NPC, purple = portal.</p>
-    <p><b>World:</b> Kota Nusa connects east to Sawah Pinggiran (Lv 1-9), north to Hutan Bambu (Lv 8-15, Gua Hantu dungeon, Lv 15+), west to Pantai Selatan (Lv 14-22). North of the forest: Kaki Merapi (Lv 22-32, Candi Kuno dungeon, Lv 28+). Pak Kusir in town can take you there for a fee.</p>
-    <p><b>Dungeon runs:</b> talk to the keeper at the entrance. Clear each floor to open the portal down; the boss waits on floor 3. Stay out of the red circle when a boss winds up!</p>
+    <p><b>World:</b> fields get stronger the further you go from Kota Nusa. East: Sawah Pinggir (Lv 1-5), Pematang Sawah, Desa Ujung. South: Gang Pasar (Lv 10-16), Pasar Raya, Terminal Bus. North: Tepi Hutan Jawa (Lv 20+), Hutan Jati, Hutan Dalam, then Gunung Merapi. West: the beach, the swamp, the jungle and the savanna. Pak Kusir in town drives you there for a fee.</p>
+    <p><b>Dungeons:</b> Rumah Kosong (Hutan Jati), Candi Agung (Hutan Dalam), Gua Segara (Karang Selatan), Rimba Kalimantan and Lembah Sumatra (Rimba Raya), Pura Leak (Lembah Komodo), Kawah Gunung (Puncak Merapi). The keeper at the door also starts timed party runs.</p>
+    <p><b>Jobs:</b> Job Lv 10: Guru Silat gives the first job trial. Job Lv 40: the masters in the Balai Kota (south-east of town) give the second job trials.</p>
+    <p><b>Field bosses:</b> one in the last map of each area, back 1 hour after it falls. Ask Pak Polisi for the timers.</p>
+    <p><b>Pets, refine, cards:</b> Mbak Rina sells taming items and pet food. Pak Pandai Besi and Mbah Pande refine gear. Double-click a Jimat card to put it in a free slot.</p>
+    <p><b>Chat commands:</b> /unstuck moves you to open ground · /town goes back to Kota Nusa · online: /p party · /a all · /w name · /invite name · /leave · /who</p>
+    <p><b>Settings:</b> the Atur button: language (Mixed, Bahasa Indonesia, English) and log out.</p>
     <p><b>Items:</b> double-click to use or wear, double-click in Equip to take off.</p>
     <p><b>Camera:</b> hold the right button and drag (you can keep the left button down to walk at the same time): left/right to turn, up/down to tilt, mouse wheel to zoom (PageUp / PageDown also tilt).</p>
     <p><b>Phone / tablet (landscape):</b> left half of the screen is an analog stick: drag to walk. Right half: drag to turn and tilt the camera, two fingers to zoom. Tap to attack, talk, pick up or walk to a spot. Tap a hotbar slot to use it, hold it to clear it. "Full" button for full screen.</p>

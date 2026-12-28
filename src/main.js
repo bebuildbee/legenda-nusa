@@ -46,6 +46,7 @@ import { monsterBody, animateExtras } from "./monsters.js";
 import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
+import { initI18n, startI18n, setLang, getLang } from "./i18n.js";
 const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
 const icI = id => `<span class="sq">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
@@ -341,6 +342,17 @@ const MA = {
   torchLights: (list, col = "#ffa34a") => list.forEach(([x, z]) => { const l = new THREE.PointLight(col, 9, 16, 1.6); l.position.set(x, 2.4, z); world.add(l); }),
 };
 const MAPS = createMaps(MA);
+// language: every name with its English twin
+initI18n([
+  Object.values(BASE_ITEMS).filter(it => it.type === "card").map(it => [it.name, `${MONSTERS[it.monster]?.en || it.name.slice(6)} Charm`]),
+  Object.values(BASE_ITEMS).filter(it => it.en && !/\d|·|card|\(|\)/i.test(it.en) && it.en.length < 34 && it.type !== "card" && !/^(Belati|Pedang|Tombak|Busur|Kapak|Gada|Tongkat|Cakar|Kecapi|Palu|Knuckle|Kantong Kartu|Golok Besar)$/.test(it.en)).map(it => [it.name, it.en.replace(/ \((taming|pet food|light|heavy|mage)\)$/, "")]),
+  Object.values(MONSTERS).map(m => [m.name, m.en]),
+  Object.values(JOBS).map(j => [j.name, j.en]),
+  Object.values(SKILLS).map(k => [k.name, k.en]),
+  Object.values(MAPS).filter(m => m.en).map(m => [m.name.replace(/ \(Run\)$/, ""), m.en.replace(/ ·.*$/, "")]),
+  Object.values(DUNGEONS).map(d => [d.name, d.en]),
+]);
+startI18n();
 // ---------- labels ----------
 const labelBox = $("labels");
 function makeLabel(cls, html) {
@@ -751,6 +763,7 @@ function syncSitBtn() {
   b.querySelector("span").textContent = player.sitting ? "Berdiri" : "Duduk";
 }
 $("sitBtn").onclick = () => { if (P) toggleSit(); };
+$("logoutBtn").onclick = () => { if (P) logout(); };
 
 // ---------- full screen (also locks phones to landscape where allowed) ----------
 const fsEl = document.documentElement;
@@ -1504,7 +1517,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 const openWin = id => { $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
-const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin"];
+const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin", "setWin"];
 function placeWin(w) {
   const r = w.getBoundingClientRect();
   const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
@@ -1527,6 +1540,7 @@ function renderWin(id) {
   if (id === "shopWin") return renderShop();
   if (id === "salonWin") return renderSalon();
   if (id === "smithWin") return renderSmithy();
+  if (id === "setWin") return renderSettings();
   if (id === "helpWin") { if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button>`); bindClose(w); } return; }
   let html = `<button class="x" data-close>✕</button>`;
   const D = derived();
@@ -1670,6 +1684,7 @@ function renderHotbar() {
 }
 function log(text, cls = "") {
   const box = $("chatLog");
+  flashChat();
   const d = document.createElement("div");
   d.className = cls;
   d.textContent = text;
@@ -1682,6 +1697,16 @@ function log(text, cls = "") {
 // chat box (Enter to type). Also hidden test commands.
 // =====================================================================
 const chatInput = $("chatInput");
+// the chat log stays folded away: it opens while you type (or tap the field) and folds again after
+const chatBox = $("chat");
+let chatFoldT = null, flashT = null;
+chatInput.addEventListener("focus", () => { clearTimeout(chatFoldT); chatBox.classList.add("open"); $("chatLog").scrollTop = 1e9; });
+chatInput.addEventListener("blur", () => { chatFoldT = setTimeout(() => chatBox.classList.remove("open"), 2500); });
+$("chatLog").addEventListener("pointerdown", () => { clearTimeout(chatFoldT); chatFoldT = setTimeout(() => { if (document.activeElement !== chatInput) chatBox.classList.remove("open"); }, 6000); });
+function flashChat() {                       // a new line shows for a moment above the field
+  if (chatBox.classList.contains("open")) return;
+  chatBox.classList.add("peek"); clearTimeout(flashT); flashT = setTimeout(() => chatBox.classList.remove("peek"), 3500);
+}
 addEventListener("keydown", ev => {
   if (ev.key === "Enter" && P && document.activeElement !== chatInput && document.activeElement?.tagName !== "INPUT") {
     ev.preventDefault(); chatInput.focus();
@@ -2545,6 +2570,7 @@ Object.assign(NET.handlers, {
   },
   clear() { onFloorClear(); renderRunHud(); },
   _closed() {
+    if (NET.leaving) return;
     dialog("Server", "Koneksi ke server terputus.\n(Disconnected from the server.)", [["Muat ulang (Reload)", () => location.reload()]]);
   },
 });
@@ -3332,6 +3358,25 @@ function insertCard(card, key) {
     }], ["Batal (Cancel)", null]]);
 }
 const closeWin = id => $(id).classList.remove("open");
+function renderSettings() {
+  const w = $("setWin"), L = getLang();
+  const opt = (v, t, sub) => `<label class="list-row nolang" style="cursor:pointer"><input type="radio" name="lang" value="${v}" ${L === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`;
+  w.innerHTML = `<button class="x" data-close>✕</button><p class="nolang"><b>Bahasa · Language</b></p>` +
+    opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English · as it is now") +
+    opt("id", "Bahasa Indonesia", "Semua nama dan teks dalam Bahasa Indonesia") +
+    opt("en", "English", "Every name and text in English") +
+    `<div class="sep"></div><button id="logoutBtn2" class="nolang">⏻ Keluar akun · Log out</button>`;
+  w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
+  $("logoutBtn2").onclick = logout;
+  bindClose(w);
+}
+function logout() {
+  dialog("Keluar", "Simpan dan keluar dari permainan?\n(Save and log out?)", [["Ya, keluar (Log out)", () => {
+    save();
+    NET.leaving = true;
+    setTimeout(() => location.reload(), 400);
+  }], ["Batal (Cancel)", null]]);
+}
 
 // =====================================================================
 // pets
