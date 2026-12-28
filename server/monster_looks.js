@@ -142,4 +142,15 @@ export const LOOKS = {
   garuda: ["Garuda, King of Birds", { k: "garuda", s: 2.4 }],
   naga_antaboga: ["Naga Antaboga, Serpent King", { k: "snake", c: "#2f7f6a", c2: "#d9b25a", n: 20, r: 0.55, crest: "#e8443a", whisker: true, eye: "#ff3a2a", crown: true }],
   // ---------------- Kota bosses / mini-bosses (listed above) ----------------
+  // ---------------- field bosses (back one hour after they fall) ----------------
+  kerbau_bule_raksasa: ["Giant White Buffalo", { k: "quad", c: "#e8e2d6", c2: "#f2ece2", s: 2.6, snout: 0.14, horns: "wide", eye: "#ff4a2a" }],
+  raja_lutung: ["Langur King", { k: "quad", c: "#1e1e22", c2: "#9a9a9a", s: 1.9, snout: 0.05, tail: "long", monkey: true, eye: "#ffd23a" }],
+  penyu_raksasa: ["Giant Sea Turtle", { k: "quad", c: "#4a7a5a", c2: "#d9c880", s: 2.8, turtle: true }],
+  buaya_buntung: ["Stub-tail Crocodile", { k: "quad", c: "#2e3a22", c2: "#7a7a4a", s: 2.8, lizard: true, croc: true, eye: "#ff3a2a" }],
+  gajah_raja: ["King Elephant", { k: "quad", c: "#8a8a92", c2: "#9a9aa2", s: 3.2, trunk: true, ears: "big", tusks: true, eye: "#ffd23a" }],
+  komodo_raja: ["Komodo King", { k: "quad", c: "#5a5a3a", c2: "#9a8a5a", s: 3.0, lizard: true, eye: "#ff5a2a" }],
+  badak_lava: ["Lava Rhino", { k: "quad", c: "#4a2a22", c2: "#ff6a2a", s: 2.6, snout: 0.14, horn: true, eye: "#ffb03a", stripes: "#ff5a1a" }],
+  // ---------------- Balai Kota trial monsters ----------------
+  boneka_latihan: ["Training Dummy", { k: "human", shirt: "#c9a35a", pants: "#8a6a3a", skin: "#d8b88a", angry: false, pole: true }],
+  pak_harimau_tanding: ["Pak Harimau (sparring)", { k: "human", shirt: "#b8322a", pants: "#1d1d1d", skin: "#9a6440", hat: "bandana", hatColor: "#f2c230", hair: 0, s: 1.1 }],
 };

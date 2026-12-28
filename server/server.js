@@ -108,8 +108,13 @@ function spawn(inst, kind, xr, zr, quiet = false) {
               target: null, dest: null, wait: rand(1, 4), atkT: 0, mv: false, dmgBy: new Map(), cursed: 0, slamT: def.slam?.every, dirty: true };
   inst.monsters.set(m.id, m);
   if (!quiet) toInst(inst, { t: "mspawn", m: monsterView(m) });
+  if (def.fieldBoss && !inst.runId) {
+    fieldBoss.set(kind, { map: inst.map, at: 0 });
+    if (!quiet) for (const c of clients.values()) send(c, { t: "sys", text: `⚠ ${def.name} muncul di peta ${inst.map}! (A field boss appeared!)` });
+  }
   return m;
 }
+const fieldBoss = new Map();          // kind -> { map, at: time it comes back (0 = it is up) }
 const monsterView = m => ({ id: m.id, kind: m.kind, x: +m.x.toFixed(2), z: +m.z.toFixed(2), ry: +m.ry.toFixed(2), hp: m.hp, maxHp: m.maxHp });
 
 // ------------------------------------------------------------------ monster AI (10 ticks per second)
@@ -135,6 +140,7 @@ setInterval(() => {
 
 function tickMonster(inst, m, alive) {
   const d = m.def;
+  if (m.stun > 0) { m.stun -= TICK; if (m.mv) { m.mv = false; m.dirty = true; } return; }
   const speedK = m.cursed > 0 ? 0.45 : 1;
   if (m.cursed > 0) m.cursed -= TICK;
   m.atkT -= TICK * (m.cursed > 0 ? 0.6 : 1);
@@ -206,7 +212,14 @@ function killMonster(inst, m) {
       toInst(inst, { t: "clear", floor: inst.info.floor, last });
       if (run && last) run.done = true;
     }
-  } else inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: rand(m.def.respawn?.[0] || 12, m.def.respawn?.[1] || 22) });
+  } else {
+    const t = rand(m.def.respawn?.[0] || 12, m.def.respawn?.[1] || 22);
+    if (m.def.fieldBoss) {
+      fieldBoss.set(m.kind, { map: inst.map, at: Date.now() + t * 1000 });
+      for (const c of clients.values()) send(c, { t: "sys", text: `${m.def.name} dikalahkan${killer ? " oleh " + killer.name : ""}! Muncul lagi dalam ${Math.round(t / 60)} menit. (Field boss down.)` });
+    }
+    inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t });
+  }
 }
 
 // ------------------------------------------------------------------ players
@@ -324,6 +337,23 @@ function handle(c, msg) {
       return;
     }
     case "mheal": { const m = c.inst?.monsters.get(msg.id); if (m) { m.hp = Math.min(m.maxHp, m.hp + clamp(+msg.amt || 0, 0, 99999)); toInst(c.inst, { t: "mhit", id: m.id, hp: m.hp, dmg: 0, by: c.id }); } return; }
+    case "stun": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { m.stun = clamp(+msg.sec || 0, 0, 8); if (!m.target) m.target = c.id; } return; }
+    case "tame": {
+      const inst = c.inst, m = inst?.monsters.get(msg.id);
+      if (!m || m.def.boss || m.def.mini) return;
+      inst.monsters.delete(m.id);
+      toInst(inst, { t: "mdie", id: m.id, by: null });
+      inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: rand(m.def.respawn?.[0] || 12, m.def.respawn?.[1] || 22) });
+      return;
+    }
+    case "bossinfo": {
+      const list = [];
+      for (const [kind, def] of Object.entries(MONSTERS)) if (def.fieldBoss) {
+        const f = fieldBoss.get(kind);
+        list.push({ kind, map: f?.map || null, mins: f && f.at > Date.now() ? Math.ceil((f.at - Date.now()) / 60000) : 0, seen: !!f });
+      }
+      return send(c, { t: "bossinfo", list });
+    }
     case "curse": { const m = c.inst?.monsters.get(msg.id); if (m) { m.cursed = clamp(+msg.sec || 0, 0, 30); m.target = c.id; } return; }
     case "pick": {
       const inst = c.inst, l = inst?.loot.get(msg.id);
@@ -379,7 +409,7 @@ function handle(c, msg) {
     case "pleave": return leaveParty(c);
     case "aid": {
       const o = clients.get(msg.to);
-      if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: msg.kind === "bless" ? "bless" : "heal", amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
+      if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
       return;
     }
     case "run": {

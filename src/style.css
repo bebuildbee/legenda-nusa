@@ -300,3 +300,5 @@ canvas#view { touch-action: none; }
   -webkit-user-select: none; user-select: none; touch-action: none; padding: 0; }
 #atkBtn:active { background: rgba(230, 60, 40, 0.75); transform: scale(0.94); }
 #atkBtn span { margin-top: -2px; }
+
+.lbl.pet { color: #ffb8e0; font-size: 11px; }

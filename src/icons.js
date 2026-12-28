@@ -15,6 +15,54 @@ const BG = {
   shield: ["#efe6dc", "#b79c80"], garment: ["#efe6dc", "#b79c80"], shoes: ["#efe6dc", "#b79c80"], mid: ["#f7e4dc", "#d79a85"], low: ["#f7e4dc", "#d79a85"], acc: ["#fbf3d8", "#e0c47a"],
   novice: ["#eef2f8", "#b8c4d8"], pendekar: ["#fbe3d8", "#e08a6a"], dukun: ["#ece0fb", "#a487d6"],
   pemburu: ["#e6f4dc", "#93c27a"], maling: ["#e3e6ee", "#8890a6"], tabib: ["#fdf6dc", "#e8cf7a"], saudagar: ["#f7ead8", "#cfa36e"],
+  card: ["#fdf3d0", "#e8c25a"], egg: ["#fbeee0", "#e2b98e"],
+  jagal: ["#ead8f2", "#9a6ab8"], penyamun: ["#ece2d6", "#a8865e"], jawara: ["#f6e0c8", "#d0905a"], ksatria: ["#e4ecfa", "#8aa6d8"],
+  pemburu2: ["#e2efd2", "#86b064"], pengelana: ["#f8e0ee", "#d68ab4"], juragan: ["#f0e2d2", "#b8875a"], apoteker: ["#dcf2ea", "#6ab89a"],
+  penyihir: ["#dfe2fb", "#7a84d6"], peramal: ["#f4dcec", "#b86aa0"], tabib2: ["#fffbe6", "#efd98a"], pesilat: ["#fbe4d8", "#d8805a"],
+};
+// ---------- second-job skill glyphs: one picture per effect ----------
+const SG = {
+  slash: c => `<path d="M12 50 Q30 40 52 12" fill="none" stroke="${c}" stroke-width="6"/><path d="M16 54 Q34 44 54 18" fill="none" stroke="#ffffff" stroke-width="2"/>`,
+  multi: c => [0, 9, 18].map(o => `<path d="M${10 + o} 50 L${30 + o} 14" stroke="${c}" stroke-width="4"/>`).join(""),
+  bolt: c => `<path d="M36 6 L18 34 H30 L24 58 L46 26 H34 Z" fill="${c}"/>`,
+  ice: c => `<path d="M32 8 V56 M12 20 L52 44 M12 44 L52 20" stroke="${c}" stroke-width="5"/><circle cx="32" cy="32" r="6" fill="#ffffff"/>`,
+  fire: c => `<path d="M32 56 Q14 50 18 34 Q22 24 28 18 Q28 30 34 30 Q32 18 40 8 Q50 26 48 40 Q46 54 32 56 Z" fill="${c}"/><path d="M32 52 Q24 48 27 40 Q30 44 34 42 Q34 36 38 32 Q42 44 32 52 Z" fill="#ffe066"/>`,
+  meteor: c => `<circle cx="40" cy="40" r="11" fill="${c}"/><path d="M10 10 L32 32 M16 6 L36 26 M6 18 L28 36" stroke="#ffb347" stroke-width="4"/>`,
+  arrows: c => [14, 28, 42].map(x => `<path d="M${x} 10 V44" stroke="#8a6a45" stroke-width="3"/><path d="M${x - 5} 42 L${x} 54 L${x + 5} 42 Z" fill="${c}"/>`).join(""),
+  shield: c => `<path d="M32 8 L52 16 Q52 42 32 56 Q12 42 12 16 Z" fill="${c}"/><path d="M32 18 V46 M22 28 H42" stroke="#ffffff" stroke-width="4"/>`,
+  cross: c => `<path d="M26 8 H38 V24 H54 V36 H38 V56 H26 V36 H10 V24 H26 Z" fill="${c}"/>`,
+  note: c => `<path d="M24 46 V14 L48 8 V40" fill="none" stroke="#1e2330" stroke-width="4"/><circle cx="19" cy="46" r="7" fill="${c}"/><circle cx="43" cy="40" r="7" fill="${c}"/>`,
+  hammer: c => `<path d="M30 30 L12 52" stroke="#6a4a2a" stroke-width="6"/><rect x="24" y="8" width="30" height="18" rx="3" fill="${c}" transform="rotate(40 39 17)"/>`,
+  potion: c => `<path d="M26 8 h12 v10 l8 10 v22 a5 5 0 0 1 -5 5 h-18 a5 5 0 0 1 -5 -5 v-22 l8 -10 z" fill="#eef3f5"/><path d="M20 34 h24 v16 a4 4 0 0 1 -4 4 h-16 a4 4 0 0 1 -4 -4 z" fill="${c}" stroke="none"/>`,
+  card: c => `<rect x="14" y="12" width="24" height="34" rx="3" fill="#ffffff" transform="rotate(-14 26 29)"/><rect x="26" y="16" width="24" height="34" rx="3" fill="${c}" transform="rotate(10 38 33)"/><circle cx="38" cy="33" r="5" fill="#ffffff"/>`,
+  fist: c => `<path d="M16 26 Q16 16 26 16 H42 Q50 16 50 26 V40 Q50 52 38 52 H28 Q16 52 16 40 Z" fill="${c}"/><path d="M26 16 V30 M34 16 V30 M42 18 V30" stroke="#1e2330" stroke-width="2"/>`,
+  hawk: c => `<path d="M6 30 Q20 18 32 30 Q44 18 58 30 Q46 30 40 38 L32 50 L24 38 Q18 30 6 30 Z" fill="${c}"/><circle cx="32" cy="30" r="4" fill="#ffe066"/>`,
+  heal: c => `<circle cx="32" cy="32" r="20" fill="none" stroke="${c}" stroke-width="5"/><path d="M28 20 H36 V28 H44 V36 H36 V44 H28 V36 H20 V28 H28 Z" fill="${c}"/>`,
+  up: c => `<path d="M32 8 L52 30 H40 V54 H24 V30 H12 Z" fill="${c}"/>`,
+  skull: c => `<path d="M14 30 Q14 10 32 10 Q50 10 50 30 Q50 40 44 42 V52 H20 V42 Q14 40 14 30 Z" fill="${c}"/><circle cx="25" cy="30" r="5" fill="#1e2330"/><circle cx="39" cy="30" r="5" fill="#1e2330"/>`,
+  coin: c => `<circle cx="32" cy="32" r="20" fill="${c}"/><circle cx="32" cy="32" r="13" fill="none" stroke="#ffffff" stroke-width="2"/><path d="M32 22 V42" stroke="#1e2330" stroke-width="3"/>`,
+  spear: c => `<path d="M10 54 L46 18" stroke="#8a6a3a" stroke-width="4"/><path d="M44 12 L56 8 L52 20 L46 22 Z" fill="${c}"/>`,
+  orb: c => `<circle cx="32" cy="32" r="16" fill="${c}"/><circle cx="26" cy="26" r="5" fill="#ffffff" fill-opacity=".7"/>`,
+  spikes: c => `<path d="M6 54 L14 26 L22 54 L30 14 L38 54 L46 22 L54 54 Z" fill="${c}"/>`,
+  mine: c => `<circle cx="32" cy="38" r="14" fill="${c}"/><path d="M32 24 V12 M20 28 L12 20 M44 28 L52 20" stroke="#1e2330" stroke-width="3"/><circle cx="32" cy="10" r="3" fill="#ff5a1f"/>`,
+  roots: c => `<path d="M32 8 V40 M32 40 Q20 44 12 56 M32 40 Q44 44 52 56 M32 40 V56 M32 22 Q22 20 16 12 M32 28 Q42 26 50 18" fill="none" stroke="${c}" stroke-width="5"/>`,
+  whirl: c => `<path d="M32 32 m-4 0 a4 4 0 1 1 8 0 a10 10 0 1 1 -20 0 a16 16 0 1 1 32 0 a22 22 0 1 1 -44 0" fill="none" stroke="${c}" stroke-width="4"/>`,
+  eye: c => `<path d="M6 32 Q32 8 58 32 Q32 56 6 32 Z" fill="#ffffff"/><circle cx="32" cy="32" r="10" fill="${c}"/><circle cx="32" cy="32" r="4" fill="#1e2330"/>`,
+};
+const SKILL_G = {
+  panah_es: ["ice", "#7fd6ff"], panah_petir: ["bolt", "#ffe14d"], hujan_panah: ["arrows", "#cfd6dd"], pisau_racun: ["skull", "#8aff6a"],
+  ledakan_tenaga: ["fire", "#ff6a2a"], akar_penjerat: ["roots", "#4a9a3a"], tebasan_senyap: ["multi", "#b06bff"], racun_pekat: ["skull", "#6adf4a"],
+  naluri_pembunuh: ["eye", "#b8322a"], tusuk_punggung: ["slash", "#9aa3ad"], jambret_koin: ["coin", "#f2c230"], lucuti_senjata: ["slash", "#e8443a"],
+  tusukan_tombak: ["spear", "#cfd6dd"], tebasan_badai: ["whirl", "#6aa8ff"], lemparan_tombak: ["spear", "#e0b04a"], amukan_golok: ["up", "#ff6a3d"],
+  hantaman_tameng: ["shield", "#6a8ab8"], tombak_cahaya: ["cross", "#f2d24a"], iman_teguh: ["heal", "#f2d24a"], tameng_baja: ["shield", "#9aa3ad"],
+  serangan_elang: ["hawk", "#8a5a2a"], ranjau_darat: ["mine", "#6a5a3a"], jebakan_beku: ["ice", "#9fe6ff"], petikan_senar: ["note", "#ff7ac4"],
+  lagu_semangat: ["note", "#ffd23a"], lagu_mujur: ["note", "#5ad85a"], lagu_tabah: ["note", "#ff5a7a"], senandung_sumbang: ["note", "#b06bff"],
+  pukulan_gempa: ["hammer", "#9aa3ad"], tenaga_penuh: ["up", "#ff8a3d"], penguasaan_palu: ["hammer", "#c9a35a"], lempar_botol_asam: ["potion", "#9aff4a"],
+  botol_api: ["potion", "#ff6a2a"], lempar_ramuan: ["potion", "#ff5a5a"], penguasaan_kapak: ["up", "#a8865e"], hujan_meteor: ["meteor", "#ff6a2a"],
+  badai_salju: ["ice", "#bfefff"], petir_berantai: ["bolt", "#fff27a"], duri_bumi: ["spikes", "#b8925a"], berkah_api: ["fire", "#ff8a3d"],
+  berkah_air: ["ice", "#6ac8ff"], berkah_angin: ["bolt", "#c8ff7a"], berkah_tanah: ["spikes", "#b8925a"], penguasaan_kartu: ["card", "#d83a6a"],
+  lingkar_penyembuh: ["heal", "#4ad86a"], selubung_cahaya: ["shield", "#fff6a8"], usir_arwah: ["cross", "#fff6a8"], penguasaan_gada: ["up", "#c9a35a"],
+  jurus_berantai: ["fist", "#e0a070"], sentilan_tenaga: ["orb", "#ffe066"], pukulan_tiga_rangkai: ["fist", "#d8805a"], langkah_silat: ["up", "#5ab8d8"],
 };
 
 // knife-like blade pointing up-right
@@ -181,7 +229,13 @@ const JUNK = { botol_plastik: "#9ad0f2", kaleng_bekas: "#b4bcc6", sandal_jepit_p
   bulu_elang: "#8a5a2a", ekor_tuyul: "#a9b8a0" };
 function derivedGlyph(id, it) {
   if (POTION[id]) return potion(POTION[id]);
+  if (SKILL_G[id]) { const [g, c] = SKILL_G[id]; return SG[g](c); }
   if (!it) return null;
+  if (it.type === "card") return `<rect x="16" y="8" width="32" height="48" rx="4" fill="#fff6dc"/><path d="M22 16 h20 M22 22 h20 M22 46 h20" stroke="#b8322a" stroke-width="2"/><circle cx="32" cy="34" r="8" fill="#d8322a" stroke="none"/><path d="M28 34 h8 M32 30 v8" stroke="#ffffff" stroke-width="2"/>`;
+  if (it.type === "egg") return `<ellipse cx="32" cy="34" rx="16" ry="21" fill="#fbf3e4"/><path d="M18 32 Q25 26 32 32 Q39 38 46 32" fill="none" stroke="${it.eggColor || "#c98f62"}" stroke-width="4"/><circle cx="26" cy="22" r="3" fill="${it.eggColor || "#c98f62"}" stroke="none"/>`;
+  if (it.use === "tame") return `<path d="M10 30 Q32 40 54 30 L48 54 H16 Z" fill="#c9a35a"/><path d="M12 30 Q32 20 52 30" fill="none" stroke="#8a5a2a" stroke-width="3"/><circle cx="26" cy="26" r="6" fill="#f2c230"/><circle cx="38" cy="24" r="6" fill="#e8443a"/><path d="M46 10 l2 6 l6 2 l-6 2 l-2 6 l-2 -6 l-6 -2 l6 -2 z" fill="#ffe066"/>`;
+  if (it.petfood) return `<ellipse cx="32" cy="44" rx="22" ry="9" fill="#8a5a2a"/><ellipse cx="32" cy="40" rx="18" ry="7" fill="#e0b04a"/><circle cx="26" cy="38" r="3" fill="#a8651e"/><circle cx="36" cy="39" r="3" fill="#a8651e"/>`;
+  if (it.refineMat) return `<path d="M10 40 L22 22 H44 L54 40 L32 52 Z" fill="${it.refineMat === 9 ? "#9aa8b8" : it.refineMat === 3 ? "#5a6a7a" : "#c9c2b0"}"/><path d="M22 22 L32 40 L44 22 M10 40 H54" fill="none" stroke="#ffffff" stroke-opacity=".6"/>`;
   const tierC = it.reqLv >= 80 ? "#e0b04a" : it.reqLv >= 55 ? "#7a5ab8" : it.reqLv >= 40 ? "#4a8ab8" : it.reqLv >= 20 ? "#9aa3ad" : "#c9a878";
   if (it.type === "heal") return potion(it.sp && !it.hp ? "#3a7fe8" : "#e8443a");
   if (it.type === "use") return it.use === "escape" ? glyphs2.rope("#c9a35a") : glyphs2.scroll(it.use === "home" ? "#3a7fe8" : "#b06bff");
@@ -191,6 +245,11 @@ function derivedGlyph(id, it) {
     if (base) return GLYPH[base];
     if (it.wtype === "Tombak") return glyphs2.spear(tierC === "#c9a878" ? "#cfd8e0" : tierC);
     if (it.wtype === "Gada") return glyphs2.club(tierC === "#c9a878" ? "#7a5a3a" : tierC);
+    if (it.wtype === "Cakar") return `<path d="M18 50 Q22 30 20 12 M30 52 Q34 30 32 10 M42 50 Q46 30 44 12" fill="none" stroke="${tierC}" stroke-width="5"/><rect x="14" y="46" width="34" height="10" rx="3" fill="#4a3a2a"/>`;
+    if (it.wtype === "Knuckle") return SG.fist(tierC === "#c9a878" ? "#c9a878" : tierC);
+    if (it.wtype === "Kecapi") return `<ellipse cx="26" cy="40" rx="14" ry="12" fill="#a8651e"/><circle cx="26" cy="40" r="4" fill="#3a2414"/><path d="M34 32 L54 10" stroke="#6a4a2a" stroke-width="5"/><path d="M20 44 L52 12 M24 46 L54 14" stroke="#f2e2c2" stroke-width="1"/>`;
+    if (it.wtype === "Palu") return SG.hammer(tierC === "#c9a878" ? "#9aa3ad" : tierC);
+    if (it.wtype === "Kantong Kartu") return `<path d="M14 26 Q32 18 50 26 L46 54 H18 Z" fill="#7a2a5a"/><rect x="22" y="8" width="12" height="18" rx="2" fill="#ffffff" transform="rotate(-12 28 17)"/><rect x="32" y="8" width="12" height="18" rx="2" fill="${tierC}" transform="rotate(10 38 17)"/>`;
   }
   if (it.type === "armor") return it.jobs ? glyphs2.robe(tierC === "#c9a878" ? "#6a8ab8" : tierC) : glyphs2.tunic(tierC);
   if (it.type === "shield") return glyphs2.shield(tierC);

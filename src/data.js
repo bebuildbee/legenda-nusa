@@ -74,6 +74,7 @@ export const ITEMS = {
 import { MONSTER_DB, ITEM_DB, ELEMENTS } from "./db.js";
 import { LOOKS } from "./monster_looks.js";
 export { ELEMENTS };
+import { JOBS2, SKILLS2, JOB1_BONUS, STYLE_BY_1, PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ } from "./jobs2.js";
 const FLOAT = { ghost: 0.35, mermaid: 0.35, jelly: 0.4, head: 0.2, fire: 0.3, bade: 0.5, jelangkung: 0.3, fish: 0.35, garuda: 0.6 };
 export const MONSTERS = {};
 for (const [id, m] of Object.entries(MONSTER_DB)) {
@@ -120,22 +121,28 @@ export const JOBS = {
   pendekar: { name: "Pendekar", en: "Swordsman", hpMul: 1.5, spMul: 0.8, range: 1.6, style: "melee", weapon: "pedang", skill: "tebasan_kilat",
               look: { shirt: "#1d1d1d", pants: "#1d1d1d", sash: "#b8322a" },
               desc: "Silat sword fighter. High HP, 3-hit sword combo." },
-  dukun:    { name: "Dukun", en: "Mage", hpMul: 0.8, spMul: 2, range: 6, style: "magic", weapon: "tongkat_sihir", skill: "bola_api",
+  dukun:    { name: "Pawang", en: "Mage", hpMul: 0.8, spMul: 2, range: 6, style: "magic", weapon: "tongkat_sihir", skill: "bola_api",
               look: { shirt: "#4b2a6b", pants: "#3a2052", sash: "#d8b04a", robe: "#3a2052" },
               desc: "Spirit caster. Fires orbs from range, big magic damage." },
-  pemburu:  { name: "Pemburu", en: "Archer", hpMul: 1.1, spMul: 1, range: 9, style: "bow", weapon: "busur", skill: "panah_ganda",
+  pemburu:  { name: "Pemanah", en: "Archer", hpMul: 1.1, spMul: 1, range: 9, style: "bow", weapon: "busur", skill: "panah_ganda",
               look: { shirt: "#3f6b35", pants: "#5a4632" },
               desc: "Bamboo-bow hunter. Shoots from far away." },
   maling:   { name: "Maling", en: "Thief", hpMul: 1.15, spMul: 0.9, range: 1.5, style: "twin", weapon: "pisau_kembar", skill: "rampas",
               look: { shirt: "#263247", pants: "#1b2333" },
               desc: "Fast twin-blade thief. Hits twice, dodges a lot." },
-  tabib:    { name: "Tabib", en: "Acolyte", hpMul: 1.1, spMul: 1.6, range: 1.7, style: "staff", weapon: "tongkat_kayu", skill: "penyembuhan",
+  tabib:    { name: "Pertapa", en: "Acolyte", hpMul: 1.1, spMul: 1.6, range: 1.7, style: "staff", weapon: "tongkat_kayu", skill: "penyembuhan",
               look: { shirt: "#f2efe6", pants: "#d9d3c2", hat: null, sash: "#2f8f5a", robe: "#e9e3d2" },
               desc: "Healer with a staff. Heals and blesses." },
-  saudagar: { name: "Saudagar", en: "Merchant", hpMul: 1.3, spMul: 1, range: 1.7, style: "heavy", weapon: "kapak", skill: "lemparan_gerobak",
+  saudagar: { name: "Makelar", en: "Merchant", hpMul: 1.3, spMul: 1, range: 1.7, style: "heavy", weapon: "kapak", skill: "lemparan_gerobak",
               look: { shirt: "#9a5a2a", pants: "#3a2a1f", cart: true },
               desc: "Trader with an axe and a cart. Heavy hits, area spin." },
 };
+
+// second jobs join the table (tier 2), with their skills
+for (const [id, J] of Object.entries(JOBS2)) JOBS[id] = { ...J, tier: 2 };
+for (const [id, J] of Object.entries(JOBS)) { if (!J.tier) J.tier = id === "novice" ? 0 : 1; if (JOB1_BONUS[id]) J.bonus = JOB1_BONUS[id]; if (STYLE_BY_1[id]) J.styleBy = STYLE_BY_1[id]; }
+Object.assign(SKILLS, SKILLS2);
+export { PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ };
 
 // Pak Kades's quest chain, area by area. [id, monster, count, needs]
 const QUEST_CHAIN = [

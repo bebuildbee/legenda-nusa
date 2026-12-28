@@ -145,6 +145,78 @@ const SHIRT = {
   },
 };
 
+// second jobs
+Object.assign(SHIRT, {
+  jagal: (g, w, h) => {
+    g.fillStyle = "#2a1f33"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.07);
+    g.strokeStyle = "rgba(176,107,255,.25)"; g.lineWidth = 2;
+    for (let x = -h; x < w; x += 14) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + h, 0); g.stroke(); }
+    trim(g, 0, 12, w, "#1a1420", "#7a1f2a", "diamond");
+    atFront(g, w, x => { g.fillStyle = "#1a1420"; g.beginPath(); g.moveTo(x - 20, 0); g.lineTo(x, h * 0.7); g.lineTo(x + 20, 0); g.fill(); });
+  },
+  penyamun: (g, w, h) => {
+    g.fillStyle = "#5a4026"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.1);
+    g.fillStyle = "#3a2a1a"; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 3, h);
+    trim(g, h - 10, 10, w, "#2a1d12", "#b8322a", "stitch");
+    atFront(g, w, x => { g.fillStyle = "#e9e4d8"; g.beginPath(); g.moveTo(x - 14, 0); g.lineTo(x, h * 0.45); g.lineTo(x + 14, 0); g.fill(); });
+  },
+  jawara: (g, w, h) => {
+    g.fillStyle = "#1d1d1d"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05);
+    trim(g, 0, 14, w, "#1d1d1d", "#e0b04a", "diamond"); trim(g, h - 14, 14, w, "#1d1d1d", "#e0b04a", "diamond");
+    atFront(g, w, x => { g.strokeStyle = "#e0b04a"; g.lineWidth = 2; for (let y = 18; y < h - 16; y += 12) { g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.stroke(); } });
+  },
+  ksatria: (g, w, h) => {
+    g.fillStyle = "#d8dee4"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 1.5;
+    for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 5; x < w; x += 10) { g.beginPath(); g.arc(x, y, 4, 0, Math.PI); g.stroke(); }   // chain mail
+    trim(g, 0, 12, w, "#2f5aa0", "#e0b04a", "diamond");
+    atFront(g, w, x => { g.fillStyle = "#2f5aa0"; g.fillRect(x - 16, 14, 32, h - 20); g.fillStyle = "#e0b04a"; g.fillRect(x - 3, 24, 6, 40); g.fillRect(x - 12, 34, 24, 6); });
+  },
+  pemburu2: (g, w, h) => {
+    g.fillStyle = "#4a5a2a"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.08);
+    g.fillStyle = "rgba(40,50,20,.35)"; for (let i = 0; i < 40; i++) { g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 10, 5, Math.random() * 3, 0, 7); g.fill(); }   // camo blots
+    trim(g, 0, 9, w, "#3a2a1a", "#c9a35a", "stitch");
+  },
+  pengelana: (g, w, h) => {
+    g.fillStyle = "#7a2a5a"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05);
+    g.fillStyle = "rgba(224,176,74,.4)";
+    for (let y = 16; y < h; y += 20) for (let x = 10; x < w; x += 20) { g.beginPath(); g.arc(x + (y / 20 % 2) * 10, y, 3, 0, 7); g.fill(); }
+    trim(g, 0, 14, w, "#4a1a3a", "#e0b04a", "vine");
+  },
+  juragan: (g, w, h) => {
+    g.fillStyle = "#5a3a22"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.1);
+    atFront(g, w, x => { g.fillStyle = "#3a2414"; g.fillRect(x - 30, 10, 60, h - 10);                   // leather apron
+      g.fillStyle = "#c9a35a"; g.fillRect(x - 30, 10, 60, 3); for (let y = 30; y < h; y += 18) { g.beginPath(); g.arc(x - 22, y, 2, 0, 7); g.arc(x + 22, y, 2, 0, 7); g.fill(); } });
+  },
+  apoteker: (g, w, h) => {
+    g.fillStyle = "#e8efe8"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.04);
+    trim(g, 0, 10, w, "#2a5a4a", "#9aff4a", "stitch");
+    atFront(g, w, x => { g.fillStyle = "#2a5a4a"; g.fillRect(x - 4, 10, 8, h); for (let y = 20; y < h; y += 16) { g.fillStyle = "#e0b04a"; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); } });
+  },
+  penyihir: (g, w, h) => {
+    g.fillStyle = "#2a2a6b"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05);
+    g.fillStyle = "rgba(255,242,122,.5)";
+    for (let y = 18; y < h - 12; y += 20) for (let x = 8; x < w; x += 26) { g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5, r = k % 2 ? 2 : 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+    trim(g, 0, 16, w, "#1e1e52", "#d8b04a", "rune");
+  },
+  peramal: (g, w, h) => {
+    g.fillStyle = "#5a2a4a"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05);
+    g.strokeStyle = "rgba(224,176,74,.5)"; g.lineWidth = 1.5;
+    for (let y = 18; y < h; y += 22) for (let x = 12; x < w; x += 24) { g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 5, y); g.lineTo(x, y + 6); g.lineTo(x - 5, y); g.closePath(); g.stroke(); }
+    trim(g, 0, 14, w, "#3a1a30", "#e0b04a", "diamond");
+  },
+  tabib2: (g, w, h) => {
+    g.fillStyle = "#fbf8f0"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.03);
+    trim(g, 0, 14, w, "#d9b25a", "#ffffff", "vine");
+    atFront(g, w, x => { g.fillStyle = "#d9b25a"; g.fillRect(x - 3, 22, 6, 34); g.fillRect(x - 13, 30, 26, 6); });
+  },
+  pesilat: (g, w, h) => {
+    g.fillStyle = "#e8e0cc"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05);
+    atFront(g, w, x => { g.fillStyle = "#b8322a"; g.beginPath(); g.moveTo(x - 24, 0); g.lineTo(x + 6, h * 0.8); g.lineTo(x + 14, h * 0.8); g.lineTo(x - 14, 0); g.fill(); });
+    trim(g, h - 10, 10, w, "#1d1d1d", "#b8322a", "diamond");
+  },
+});
+
 // skirts / robes / sarongs (canvas top = hem)
 const LOWER = {
   pendekar: (g, w, h) => { parang(g, 0, 0, w, h, "#7a2a20", "#1c1c1e", "#d9b25a"); trim(g, 0, 12, w, "#1c1c1e", "#d9b25a", "diamond"); },
@@ -162,6 +234,15 @@ const LOWER = {
   },
   saudagar: (g, w, h) => { kawung(g, 0, 0, w, h, "#5a3418", "#2a160a", "#b8864a"); trim(g, 0, 10, w, "#2a160a", "#e0b04a", "diamond"); },
 };
+
+Object.assign(LOWER, {
+  jawara: (g, w, h) => { parang(g, 0, 0, w, h, "#3a2a1a", "#e0b04a", "#1d1d1d"); trim(g, 0, 12, w, "#1d1d1d", "#e0b04a", "diamond"); },
+  penyihir: (g, w, h) => { g.fillStyle = "#1e1e52"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.05); trim(g, 0, 26, w, "#14143a", "#d8b04a", "rune"); trim(g, 30, 10, w, "#1e1e52", "#7a84ff", "diamond"); },
+  peramal: (g, w, h) => { kawung(g, 0, 0, w, h, "#3a1a30", "#1a0a14", "#b86aa0"); trim(g, 0, 14, w, "#1a0a14", "#e0b04a", "diamond"); },
+  tabib2: (g, w, h) => { g.fillStyle = "#f4f0e4"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.03); trim(g, 0, 22, w, "#d9b25a", "#ffffff", "vine"); },
+  juragan: (g, w, h) => { kawung(g, 0, 0, w, h, "#3a2414", "#1a0e06", "#8a5a2a"); },
+  ksatria: (g, w, h) => { g.fillStyle = "#2f5aa0"; g.fillRect(0, 0, w, h); trim(g, 0, 14, w, "#1f3a70", "#e0b04a", "diamond"); },
+});
 
 // small strip textures (stoles, bracers, wraps, vests)
 const STRIP = {
@@ -270,7 +351,140 @@ export function dressUp(job, J, h, c) {
     v.scale.z = 0.8; J.spine.add(v); return v;
   };
 
+  const pauldron = (mat, rim) => [J.lSh, J.rSh].forEach(sh => {
+    const p = part(new THREE.SphereGeometry(0.1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat, 0, 0.02, 0, 1.05); p.scale.set(1.1, 0.8, 1.05); sh.add(p);
+    if (rim) { const r = part(new THREE.TorusGeometry(0.1, 0.012, 5, 16), rim, 0, 0.02, 0, 0); r.rotation.x = Math.PI / 2; sh.add(r); }
+  });
+  const cape = (color, len = 0.75, trimC) => {
+    const cp = part(new THREE.CylinderGeometry(0.19, 0.32, len, 18, 1, true, Math.PI * 0.6, Math.PI * 0.8), toon(color, { side: THREE.DoubleSide }), 0, c.top - len / 2 - 0.02, -0.03, 0);
+    J.spine.add(cp);
+    if (trimC) { const t = part(new THREE.TorusGeometry(0.32, 0.012, 4, 20, Math.PI * 0.8), toon(trimC), 0, c.top - len - 0.02, -0.03, 0); t.rotation.set(Math.PI / 2, 0, Math.PI * 0.6 + Math.PI); J.spine.add(t); }
+  };
+  const sarong = (job2, pts = [[0.18, 0.03], [0.2, -0.06], [0.24, -0.22], [0.27, -0.36]]) => {
+    const m = outfitRobeMat(job2, toon); if (!m) return;
+    const sg = lathe(pts, m, 0, Math.PI * 2, 0); sg.scale.z = 0.86; J.hips.add(sg);
+  };
+  const scarf = (col, tails = 2) => {
+    add(J.neck, part(new THREE.TorusGeometry(0.085, 0.04, 8, 18), toon(col), 0, 0.0, 0, 0), Math.PI / 2 - 0.15);
+    for (let i = 0; i < tails; i++) { const t = add(J.neck, part(cap(0.03, 0.28), toon(col), 0.04 - i * 0.05, -0.16, -0.12, 0), 0.6, 0, 0.2 - i * 0.3); t.scale.set(1.5, 1, 0.45); }
+  };
   switch (job) {
+    case "jagal": {
+      scarf("#7a1f2a", 2);
+      [1, -1].forEach(sx => add(J.spine, part(new THREE.BoxGeometry(0.03, 0.52, 0.012), leatherDark, 0, 0.26, 0.15, 0), 0.12, 0, sx * 0.55).position.z = 0.15);
+      belt("#1a1420", 0.02, toon("#b06bff"));
+      forearmWrap("darkwrap");
+      pauldron(toon("#1a1420"), toon("#7a1f2a"));
+      J.hips.add(part(new THREE.BoxGeometry(0.06, 0.18, 0.03), toon("#7a1f2a"), 0, -0.12, 0.17, 0));      // loincloth flap
+      break;
+    }
+    case "penyamun": {
+      add(J.spine, part(new THREE.TorusGeometry(0.21, 0.02, 5, 28), leather, 0, 0.27, 0, 0), 0.05, 0, -0.85).scale.set(1, 1, 0.75);
+      cape("#4a3a26", 0.5, "#b8322a");
+      belt("#2a1d12", 0.02, brass);
+      pouch(0.17, leather, leatherDark); pouch(-0.17, leather, leatherDark); pouch(0.0, leatherDark, toon("#b8322a"));
+      forearmWrap("wrap");
+      break;
+    }
+    case "jawara": {
+      sarong("jawara");
+      const sash = add(J.spine, part(new THREE.TorusGeometry(0.178, 0.045, 8, 28), toon("#e0b04a"), 0, 0.03, 0, 0), Math.PI / 2); sash.scale.set(1, 0.8, 1.2);
+      pauldron(toon("#3a2a1a"), gold);
+      cuff(gold); forearmWrap("wrap");
+      [[-0.08, 0.1], [-0.15, -0.12]].forEach(([x, r]) => { const t = add(J.hips, part(cap(0.03, 0.26), toon("#e0b04a"), x + 0.2, -0.1, 0.06, 0), 0, 0, r); t.scale.set(1.4, 1, 0.5); });
+      break;
+    }
+    case "ksatria": {
+      sarong("ksatria", [[0.18, 0.03], [0.21, -0.08], [0.25, -0.22], [0.27, -0.3]]);
+      pauldron(toon("#d8dee4"), gold);
+      cape("#2f5aa0", 0.85, "#e0b04a");
+      belt("#3a2a1a", 0.02, gold, 0.182);
+      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.14, 12), toon("#c0c8d0"), 0, -0.12, 0, 1.04)));   // vambraces
+      [J.lKn, J.rKn].forEach(k => { const p = part(sph(0.07, 10, 8), toon("#c0c8d0"), 0, -0.02, 0.03, 1.06); p.scale.set(1, 0.9, 0.7); k.add(p); });
+      break;
+    }
+    case "pemburu2": {
+      vest(texMat(toon, tex("strip-vestLeather", 256, 96, STRIP.vestLeather), { side: THREE.DoubleSide }));
+      pauldron(toon("#5a3a1e"));
+      cape("#3a4a22", 0.55);
+      belt("#4e2e16", 0.02);
+      J.lEl.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.15, 12, 1, true), texMat(toon, stripTex("bracer", 64, 32), { side: THREE.DoubleSide }), 0, -0.12, 0, 0));
+      const q = new THREE.Group();
+      q.add(part(new THREE.CylinderGeometry(0.06, 0.05, 0.44, 12), leather, 0, 0, 0, 1.06));
+      for (let i = 0; i < 6; i++) q.add(part(new THREE.BoxGeometry(0.004, 0.07, 0.035), toon(i % 2 ? "#3a5a2a" : "#f2efe6"), Math.cos(i) * 0.03, 0.3, Math.sin(i) * 0.03, 0));
+      q.position.set(0.07, 0.3, -0.22); q.rotation.set(0.15, 0, -0.5); J.spine.add(q);
+      // a little hawk on the left shoulder
+      const hawk = new THREE.Group();
+      const hb = part(sph(0.07, 10, 8), toon("#8a5a2a"), 0, 0.06, 0, 1.06); hb.scale.set(0.8, 1, 1.1); hawk.add(hb);
+      hawk.add(part(sph(0.045, 8, 6), toon("#f2efe6"), 0, 0.13, 0.03, 1.06));
+      hawk.add(part(new THREE.ConeGeometry(0.015, 0.04, 4), toon("#f2c230"), 0, 0.13, 0.08, 0).rotateX(Math.PI / 2));
+      [-1, 1].forEach(s => { const w = part(sph(0.05, 8, 6), toon("#6a4224"), s * 0.05, 0.06, -0.02, 0); w.scale.set(0.4, 0.9, 1.3); hawk.add(w); });
+      hawk.position.set(0, 0.05, -0.02); J.lSh.add(hawk);
+      break;
+    }
+    case "pengelana": {
+      scarf("#e0b04a", 1);
+      cape("#4a1a3a", 0.7, "#e0b04a");
+      belt("#3a1a2e", 0.02, gold);
+      pouch(-0.17, toon("#4a1a3a"), gold);
+      cuff(gold);
+      break;
+    }
+    case "juragan": {
+      sarong("juragan");
+      belt("#2a1608", 0.02, brass, 0.184);
+      pauldron(toon("#5a5a5e"));
+      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.065, 0.058, 0.16, 12), toon("#3a2414"), 0, -0.12, 0, 1.04)));   // heavy gloves
+      const tongs = part(new THREE.BoxGeometry(0.02, 0.22, 0.02), toon("#5a5a5e"), -0.18, -0.12, 0.04, 0); J.hips.add(tongs);
+      break;
+    }
+    case "apoteker": {
+      belt("#2a3a30", 0.02, brass);
+      [-0.17, -0.09, 0.09, 0.17].forEach((x, i) => {
+        const vial = part(new THREE.CylinderGeometry(0.018, 0.022, 0.08, 8), toon(["#9aff4a", "#ff6a6a", "#6ac8ff", "#ffd23a"][i], { transparent: true, opacity: 0.85 }), x, -0.04, 0.16 - Math.abs(x) * 0.3, 0);
+        J.hips.add(vial);
+      });
+      add(J.spine, part(new THREE.TorusGeometry(0.21, 0.016, 5, 28), leatherDark, 0, 0.27, 0, 0), 0.05, 0, 0.85).scale.set(1, 1, 0.75);
+      pouch(0.18, toon("#2a5a4a"), brass);
+      cuff(toon("#2a5a4a"));
+      break;
+    }
+    case "penyihir": {
+      const m = lathe([[0.08, c.top + 0.01], [0.17, c.top - 0.04], [0.27, c.top - 0.14], [0.31, c.top - 0.24]],
+        texMat(toon, tex("strip-mantle", 256, 64, STRIP.mantle), { side: THREE.DoubleSide }), 0, Math.PI * 2, 0);
+      m.scale.z = 0.82; J.spine.add(m);
+      cape("#14143a", 0.95, "#d8b04a");
+      necklace(toon("#d8b04a"), part(new THREE.OctahedronGeometry(0.04), toon("#7a84ff", { emissive: "#3a44ff", emissiveIntensity: 1.2 }), 0, -0.05, 0.13, 0));
+      belt("#14143a", 0.03, gold);
+      cuff(gold, -0.19);
+      break;
+    }
+    case "peramal": {
+      scarf("#3a1a30", 0);
+      necklace(toon("#e0b04a"), part(sph(0.03, 10, 8), toon("#d83a6a", { emissive: "#a0204a", emissiveIntensity: 1 }), 0, -0.05, 0.13, 0));
+      cape("#2a0a20", 0.8, "#e0b04a");
+      belt("#2a0a20", 0.03, gold);
+      pouch(-0.17, toon("#7a2a5a"), gold); pouch(0.17, toon("#7a2a5a"), gold);
+      break;
+    }
+    case "tabib2": {
+      [-1, 1].forEach(sx => {
+        const st = part(new THREE.BoxGeometry(0.06, 0.62, 0.012), toon("#d9b25a"), sx * 0.065, 0.17, 0.165, 1.04);
+        st.rotation.set(-0.12, 0, sx * -0.06); J.spine.add(st);
+      });
+      const m = lathe([[0.08, c.top + 0.01], [0.17, c.top - 0.04], [0.24, c.top - 0.12]], toon("#f4f0e4", { side: THREE.DoubleSide }), 0, Math.PI * 2, 0);
+      m.scale.z = 0.82; J.spine.add(m);
+      necklace(toon("#d9b25a"), part(new THREE.BoxGeometry(0.014, 0.06, 0.008), toon("#ffffff"), 0, -0.06, 0.13, 0));
+      cuff(gold);
+      break;
+    }
+    case "pesilat": {
+      const sash = add(J.spine, part(new THREE.TorusGeometry(0.178, 0.045, 8, 28), toon("#b8322a"), 0, 0.03, 0, 0), Math.PI / 2); sash.scale.set(1, 0.8, 1.2);
+      [[-0.07, 0.1], [-0.13, -0.15]].forEach(([x, r]) => { const t = add(J.hips, part(cap(0.03, 0.3), toon("#b8322a"), x + 0.2, -0.1, 0.06, 0), 0, 0, r); t.scale.set(1.4, 1, 0.5); });
+      forearmWrap("wrap");
+      [J.lKn, J.rKn].forEach(k => k.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.1, 12, 1, true), texMat(toon, stripTex("wrap", 64, 32), { side: THREE.DoubleSide }), 0, -0.16, 0, 0)));
+      break;
+    }
     case "novice": {
       belt("#5a3a22", 0.02);
       add(J.spine, part(new THREE.TorusGeometry(0.2, 0.012, 5, 24, Math.PI * 1.1), leatherDark, 0, 0.28, 0, 0), 0.2, 0, 0.9);  // bag strap

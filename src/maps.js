@@ -74,169 +74,236 @@ export function createMaps(A) {
     A.fence(-27, -11, 8, 0); A.fence(27, -11.5, 6, 0); A.fence(-27, 12, 9, 0); A.fence(40, 15, 9, R / 2);
     for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.6, 1.1)), ...A.freeSpot({ x: 40, z: 40 }, townFree, 1.2), 0.7);
     A.townNPCs();
-    A.portal(42, 0, "sawah", [-52, 0], "Ke Sawah & Desa", "To Paddies & Village");
-    A.portal(-42, 0, "pantai", [47, 0], "Ke Pantai & Pesisir", "To the Coast");
-    A.portal(0, -42, "hutan", [0, 32], "Ke Hutan Jawa", "To Java Forest");
-    A.portal(0, 42, "pasar", [0, -28], "Ke Kota & Pasar", "To the City Market");
+    A.portal(42, 0, "sawah1", [-BX + 9, 0], "Ke Sawah Pinggir", "To Outskirt Paddies · Lv 1-5");
+    A.portal(-42, 0, "pantai1", [BX - 9, 0], "Ke Pantai Pasir Putih", "To White Sand Beach · Lv 25-32");
+    A.portal(0, -42, "hutan1", [0, BZ - 9], "Ke Tepi Hutan Jawa", "To Java Forest Edge · Lv 20-26");
+    A.portal(0, 42, "pasar1", [0, -BZ + 9], "Ke Gang Pasar", "To Market Alleys · Lv 10-16");
+    // the Balai Kota (Town Hall): masters of the second jobs
+    A.solid(B.pendopo(5), 22, 33, 5.5, 5.5, 0);
+    A.portal(22, 28.5, "balai", [0, 10], "Balai Kota", "Town Hall · job masters", "#ffcf6a");
+    A.petNpc(-11, -12);
     A.decorate({ x: 42, z: 42 }, townFree, { bush: 22, stump: 3, moss: 12, grass: 3000 });
   }
 
-  // ---------------------------------------------------------------- Sawah & Desa
-  const fieldFree = (x, z) => Math.abs(z) > 3 && !(x > 38 && Math.abs(z) < 30);
-  function buildField() {
-    E.reseed(13);
-    A.setBounds(60, 36);
-    A.ground(140, 90, "grass", 7);
-    for (let ix = -4; ix <= 4; ix++) for (let iz = -2; iz <= 2; iz++) {
-      if ((ix + iz) % 3 === 0) continue;
-      A.patch(E.texturedPatch(8.5, 8.5, "paddy", 4.25, 0.022), ix * 11 - 6, iz * 13);
+  // ================================================================ field maps
+  // Each database area is split into 2-3 maps by monster level, Ragnarok style: the weakest, passive monsters
+  // sit next to town, stronger and aggressive ones further out. Maps connect edge to edge.
+  const BX = 46, BZ = 34;
+  const SIDE = { E: [BX - 3, 0], W: [-BX + 3, 0], N: [0, -BZ + 3], S: [0, BZ - 3] };
+  const ARRIVE = { E: [BX - 9, 0], W: [-BX + 9, 0], N: [0, -BZ + 9], S: [0, BZ - 9] };
+  const TOWN_ARRIVE = { E: [37, 0], W: [-37, 0], N: [0, -37], S: [0, 37] };
+  const OPP = { E: "W", W: "E", N: "S", S: "N" };
+  // the parts of each area, in level order (sizes add up to the area's monster count)
+  const AREAS = [
+    ["sawah", "Sawah & Desa", "sawah", [4, 4, 4], [["Sawah Pinggir", "Outskirt Paddies"], ["Pematang Sawah", "Paddy Dikes"], ["Desa Ujung", "Far Village"]]],
+    ["pasar", "Kota & Pasar", "pasar", [5, 5, 5], [["Gang Pasar", "Market Alleys"], ["Pasar Raya", "Grand Market"], ["Terminal Bus", "Bus Terminal"]]],
+    ["hutan", "Hutan Jawa", "hutan", [4, 4, 3], [["Tepi Hutan Jawa", "Java Forest Edge"], ["Hutan Jati", "Teak Forest"], ["Hutan Dalam", "Deep Forest"]]],
+    ["pantai", "Pantai & Pesisir", "pantai", [4, 5], [["Pantai Pasir Putih", "White Sand Beach"], ["Karang Selatan", "Southern Reef"]]],
+    ["rawa", "Rawa & Sungai", "rawa", [4, 4], [["Tepi Sungai", "Riverside"], ["Rawa Bakau", "Mangrove Swamp"]]],
+    ["hujan", "Hutan Hujan Kalimantan & Sumatra", "hujan", [4, 4], [["Rimba Tepian", "Jungle Edge"], ["Rimba Raya", "Great Jungle"]]],
+    ["savana", "Savana & Pulau Timur", "savana", [4, 4], [["Padang Sumba", "Sumba Grassland"], ["Lembah Komodo", "Komodo Valley"]]],
+    ["merapi", "Gunung & Kawah", "merapi", [4, 3], [["Lereng Merapi", "Merapi Slopes"], ["Puncak Merapi", "Merapi Summit"]]],
+  ];
+  const LINKS = [["kota", "E", "sawah1"], ["sawah1", "E", "sawah2"], ["sawah2", "E", "sawah3"],
+    ["kota", "S", "pasar1"], ["pasar1", "S", "pasar2"], ["pasar2", "S", "pasar3"],
+    ["kota", "N", "hutan1"], ["hutan1", "N", "hutan2"], ["hutan2", "N", "hutan3"], ["hutan3", "N", "merapi1"], ["merapi1", "N", "merapi2"],
+    ["kota", "W", "pantai1"], ["pantai1", "W", "pantai2"], ["pantai2", "W", "rawa1"], ["rawa1", "W", "rawa2"], ["rawa2", "W", "hujan1"],
+    ["hujan1", "W", "hujan2"], ["hujan2", "W", "savana1"], ["savana1", "W", "savana2"]];
+  // dungeon entrances: map, position, look
+  const ENTR = { kubur: ["hutan2", 32, -20, "house"], candi: ["hutan3", -32, -20, "temple"], segara: ["pantai2", -30, -20, "seacave"],
+                 pura: ["savana2", -32, -20, "pura"], rimba: ["hujan2", 32, -20, "jungle"], lembah: ["hujan2", -32, 20, "valley"], kawah: ["merapi2", 0, -27, "crater"] };
+  for (const [kind, [map, x, z]] of Object.entries(ENTR)) {
+    const l = Math.hypot(x, z), dx = -x / l, dz = -z / l;
+    DUNGEONS[kind].exit = [map, [Math.round(x + dx * 6), Math.round(z + dz * 6)]];
+  }
+  const exitsOf = id => {
+    const ex = {};
+    for (const [a, side, b] of LINKS) {
+      if (a === id) ex[side] = { to: b, pos: ARRIVE[OPP[side]] };
+      if (b === id) ex[OPP[side]] = { to: a, pos: a === "kota" ? TOWN_ARRIVE[side] : ARRIVE[side] };
     }
-    A.patch(E.texturedPatch(130, 4.5, "dirt", 5, 0.03), 0, 0);
-    // the village (desa) on the east side
-    A.solid(B.joglo(6, 5, "#efe2c4", "#9c4a2a"), 46, -14, 6, 5, R / 2);
-    A.solid(B.limasan(6, 4.6, "#e8d8b8", "#7a3c22"), 46, 13, 6, 6.5, R / 2);
-    A.solid(B.lumbung(), 52, -24, 2.6, 2.2, 0.3);
-    A.solid(B.sumur(), 40, 6, 1.6, 1.6, 0);
-    A.solid(B.posRonda(), 52, 24, 2.2, 1.8, 0);
-    for (let i = 0; i < 34; i++) {
-      const x = rand(-58, 58), z = (A.rand(0, 1) < 0.5 ? -1 : 1) * rand(6, 35);
-      A.obstacle(A.rand(0, 1) < 0.65 ? E.palm(rand(4.5, 6.5)) : E.tree(rand(1, 1.4)), x, z, 0.8);
+    return ex;
+  };
+
+  // themes: ground, decoration, border, light
+  const THEME = {
+    sawah:  { ground: "grass", path: "dirt", sky: "#a7dcf2", border: "trees", light: { fog: [34, 82] },
+              decor(free, k) {
+                for (let i = 0; i < 26; i++) { const [x, z] = A.freeSpot({ x: BX - 6, z: BZ - 6 }, free, 5); A.patch(E.texturedPatch(8, 8, "paddy", 4, 0.022), x, z); }
+                scatter(16, free, 1.5, () => (A.rand(0, 1) < 0.6 ? E.palm(rand(4.5, 6.5)) : E.tree(rand(1, 1.4))), 0.8);
+                scatter(8, free, 1.2, () => E.rock(rand(0.7, 1.3)), 0.7);
+                scatter(2, free, 2.5, () => M.gubuk(), 1.8);
+                if (k === 2) {                                   // the far village
+                  A.solid(B.joglo(6, 5, "#efe2c4", "#9c4a2a"), 16, -16, 6, 5, 0); A.solid(B.limasan(6, 4.6, "#e8d8b8", "#7a3c22"), -16, 16, 6, 6.5, R);
+                  A.solid(B.lumbung(), 24, 14, 2.6, 2.2, 0.3); A.solid(B.sumur(), -10, -12, 1.6, 1.6, 0); A.solid(B.posRonda(), 28, -6, 2.2, 1.8, 0);
+                }
+                A.fence(-20, 10, 14, 0); A.fence(14, -24, 12, 0.2);
+              }, cover: { bush: 18, stump: 5, moss: 10, grass: 3000 } },
+    pasar:  { ground: "asphalt", path: "cobble", sky: "#b8c8d8", border: "buildings", light: { fog: [32, 78] },
+              decor(free, k) {
+                const colors = ["#2f7fbf", "#d6453a", "#3b9a4f", "#f2a23a", "#7a3fa0"];
+                for (let i = 0; i < 9; i++) { const [x, z] = A.freeSpot({ x: BX - 8, z: BZ - 8 }, free, 2.5); A.obstacle(M.warung(colors[i % 5]), x, z, 1.7, rand(0, 6)); }
+                for (let i = 0; i < 4; i++) { const [x, z] = A.freeSpot({ x: BX - 8, z: BZ - 8 }, free, 2); A.solid(B.gerobak(), x, z, 1.7, 1.1, rand(-0.3, 0.3)); }
+                for (let i = 0; i < 10; i++) { const [x, z] = A.freeSpot({ x: BX - 5, z: BZ - 5 }, free, 1); A.obstacle(B.lamp(), x, z, 0.2); }
+                if (k === 0) { A.solid(B.toko("#6a4a2a", "#e8dcc8"), 12, -10, 5, 4, 0); A.refiner(12, -6.5); }
+                if (k === 2) { for (let i = 0; i < 4; i++) A.solid(B.gerobak(), -20 + i * 12, 18, 1.7, 1.1, 0); A.solid(B.pendopo(6), 22, 20, 6.5, 6.5, 0); }
+                else for (let i = 0; i < 3; i++) { const [x, z] = A.freeSpot({ x: BX - 12, z: BZ - 10 }, free, 4); A.solid(B.toko(colors[(i + k) % 5]), x, z, 5, 4, 0); }
+              }, cover: { bush: 10, stump: 0, moss: 0, grass: 400 } },
+    hutan:  { ground: "forest", path: "dirt", sky: "#b8dcc8", border: "forest", light: { hemi: 1.0, sun: 1.6, fog: [28, 70] },
+              decor(free, k) {
+                scatter(k === 2 ? 24 : 34, free, 1.6, () => B.bambooClump(5 + Math.floor(rand(0, 5)), rand(6, 9)), 1.0);
+                scatter(k === 2 ? 22 : 12, free, 1.8, () => E.tree(rand(1.1, 1.6), k === 2 ? { greens: ["#2a5a2e", "#2f6a34", "#245028"] } : {}));
+                scatter(10, free, 1.2, () => E.rock(rand(0.7, 1.4)), 0.8);
+              }, cover: { bush: 28, stump: 10, moss: 26, grass: 2400 } },
+    pantai: { ground: "sand", path: "dirt", sky: "#9fd8f4", border: "coast", light: { fog: [38, 90] },
+              decor(free, k) {
+                A.patch(E.texturedPatch(BX * 2 + 40, 26, "grass", 7, 0.018), 0, -BZ - 4);
+                scatter(22, free, 1.5, () => E.palm(rand(5, 7)), 0.8);
+                scatter(k ? 18 : 8, free, 1.4, () => E.rock(rand(0.8, 1.8), false), 0.9);
+                if (!k) { A.solid(B.boat(), 10, 26, 4.6, 1.2, 0.3); A.solid(B.boat(), 24, 24, 4.6, 1.2, -0.2); A.obstacle(M.gubuk(), -12, 10, 1.8, 0.2); }
+              }, cover: { bush: 10, stump: 2, moss: 4, grass: 900 } },
+    rawa:   { ground: "mud", path: "dirt", sky: "#a8c0a8", border: "mangrove", light: { hemi: 0.95, sun: 1.5, fog: [28, 72] },
+              decor(free, k) {
+                const river = []; for (let x = -BX - 20; x <= BX + 20; x += 2) river.push([x, 12 + Math.sin(x * 0.08) * 5]);
+                A.add(E.pathRibbon(river, 8, "water", 6, 0.03));
+                scatter(22, free, 1.8, () => E.tree(rand(1.0, 1.4), { stilts: true, greens: ["#2f6a34", "#3a7a3a", "#4a8a40"], bark: "#5a4a3a" }), 1.0);
+                scatter(28, free, 0.8, () => B.reeds(), 0.4);
+                scatter(6, free, 1.2, () => E.rock(rand(0.6, 1.2)), 0.7);
+              }, free: (x, z) => Math.abs(z - (12 + Math.sin(x * 0.08) * 5)) > 5.5, cover: { bush: 20, stump: 6, moss: 26, grass: 2000 } },
+    hujan:  { ground: "forest", path: "dirt", sky: "#98b8a0", border: "jungle", light: { hemi: 0.9, sun: 1.3, fog: [24, 64] },
+              decor(free, k) {
+                scatter(18, free, 2.4, () => E.tree(rand(1.4, 1.8), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#2f7a34", "#1a4a24"] }), 1.5);
+                scatter(14, free, 1.6, () => E.tree(rand(1.0, 1.3), { greens: ["#2a6a30", "#3a7a3a"] }), 0.9);
+                scatter(28, free, 1.0, () => B.fern(), 0.5);
+              }, cover: { bush: 36, stump: 8, moss: 36, grass: 2200 } },
+    savana: { ground: "savanna", path: "dirt", sky: "#c8dcf0", border: "cliff", light: { hemi: 1.2, sun: 2.3, fog: [40, 95] },
+              decor(free, k) {
+                scatter(16, free, 2.0, () => E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }), 0.9);
+                scatter(14, free, 1.4, () => E.rock(rand(0.8, 1.8), false), 0.9);
+                if (!k) for (const [x, z] of [[20, -20], [28, -14]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));
+              }, cover: { bush: 10, stump: 4, moss: 0, grass: 1400 } },
+    merapi: { ground: "ash", path: "dirt", sky: "#c9b8a8", border: "lava", light: { hemi: 0.95, sun: 1.7, fog: [32, 80] },
+              decor(free, k) {
+                if (k) { const v = B.volcano(); v.position.set(10, -2, -110); A.add(v); A.smoke(10, 32, -110); }
+                scatter(22, free, 1.6, () => B.lavaRock(rand(0.8, 1.8)), 1.0);
+                scatter(12, free, 1.6, () => E.tree(rand(0.9, 1.2), A.rand(0, 1) < 0.5 ? { dead: true, bark: "#3a3028" } : {}), 0.8);
+              }, cover: { bush: 6, stump: 4, moss: 4, grass: 700 } },
+  };
+
+  // what is around the edge of a field, so it never looks like a square cut out of the world
+  function border(style, gaps) {
+    const gapAt = (x, z) => gaps.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < 6.5);
+    const ring = (off, step, make) => {
+      const pts = [];
+      for (let x = -BX - off; x <= BX + off; x += step) pts.push([x, -BZ - off], [x, BZ + off]);
+      for (let z = -BZ - off + step; z < BZ + off; z += step) pts.push([-BX - off, z], [BX + off, z]);
+      pts.forEach(([x, z]) => {
+        const jx = x + rand(-1, 1), jz = z + rand(-1, 1);
+        const ex = Math.sign(jx) * Math.min(Math.abs(jx), BX + off), ez = Math.sign(jz) * Math.min(Math.abs(jz), BZ + off);
+        if (gapAt(Math.max(-BX, Math.min(BX, ex)), Math.max(-BZ, Math.min(BZ, ez)))) return;
+        A.obstacle(make(), jx, jz, 0, rand(0, 6));
+      });
+    };
+    const cliff = c => () => { const r = E.rock(rand(2.6, 4.2), false); r.scale.y *= rand(1.4, 2.2); return r; };
+    if (style === "trees" || style === "forest" || style === "jungle" || style === "mangrove") {
+      const big = style === "jungle" ? 1.7 : style === "forest" ? 1.4 : 1.25;
+      const opt = style === "jungle" ? { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] } : style === "mangrove" ? { stilts: true, greens: ["#2f6a34", "#3a7a3a"], bark: "#5a4a3a" } : {};
+      ring(2.5, 3.2, () => (style === "trees" && A.rand(0, 1) < 0.35 ? E.palm(rand(5, 7)) : E.tree(rand(big, big + 0.4), opt)));
+      ring(6.5, 4.2, () => (style === "forest" && A.rand(0, 1) < 0.5 ? B.bambooClump(8, rand(8, 11)) : E.tree(rand(big + 0.2, big + 0.6), opt)));
+      ring(11, 5, () => E.tree(rand(big + 0.3, big + 0.8), opt));
+      if (style === "mangrove") for (const [x, z, w, d] of [[0, -BZ - 14, BX * 2 + 60, 24], [0, BZ + 14, BX * 2 + 60, 24], [-BX - 14, 0, 24, BZ * 2 + 4], [BX + 14, 0, 24, BZ * 2 + 4]])
+        A.patch(E.texturedPatch(w, d, "water", 6, 0.03), x, z);
+    } else if (style === "buildings") {
+      const colors = ["#2f7fbf", "#d6453a", "#3b9a4f", "#f2a23a", "#7a3fa0", "#8a8a8a"];
+      for (let x = -BX - 2; x <= BX + 2; x += 6.5) for (const sz of [-1, 1]) if (!gapAt(x, sz * BZ)) A.solid(B.toko(colors[Math.abs(Math.round(x)) % 6]), x, sz * (BZ + 3.5), 5, 4, sz > 0 ? R : 0);
+      for (let z = -BZ + 4; z <= BZ - 4; z += 6.5) for (const sx of [-1, 1]) if (!gapAt(sx * BX, z)) A.solid(B.toko(colors[Math.abs(Math.round(z)) % 6]), sx * (BX + 3.5), z, 5, 4, sx > 0 ? -R / 2 : R / 2);
+      ring(9, 6, () => E.tree(rand(1.2, 1.5)));
+    } else if (style === "coast") {
+      A.sea(0, BZ + 30, BX * 2 + 120, 64);                              // the open sea to the south
+      ring(3, 3.4, () => (A.rand(0, 1) < 0.5 ? E.palm(rand(5.5, 7.5)) : cliff()()));
+      ring(8, 4.5, cliff());
+    } else {                                                            // rock cliffs (savanna, volcano)
+      ring(3, 3.2, style === "lava" ? () => { const r = B.lavaRock(rand(2.2, 3.4)); r.scale.y *= rand(1.5, 2.4); return r; } : cliff());
+      ring(7.5, 4, style === "lava" ? () => { const r = B.lavaRock(rand(2.8, 4)); r.scale.y *= rand(2, 3); return r; } : cliff());
+      ring(12, 5, cliff());
     }
-    for (let i = 0; i < 16; i++) A.obstacle(E.rock(rand(0.8, 1.6)), rand(-56, 56), (A.rand(0, 1) < .5 ? -1 : 1) * rand(5, 34), 0.8);
-    A.obstacle(M.gubuk(), -30, -10, 1.8, 0.4);
-    A.obstacle(M.gubuk(), 8, 18, 1.8, -0.2);
-    A.obstacle(M.gubuk(), 36, -16, 1.8, 0.9);
-    A.solid(B.lumbung(), -44, -22, 2.6, 2.2, 0.4);
-    A.fence(-36, 14, 20, 0); A.fence(-20, -24, 14, 0.15);
-    A.portal(-56, 0, "kota", [38, 0], "Ke Kota Nusa", "To Nusa Town");
-    A.decorate({ x: 58, z: 34 }, fieldFree, { bush: 26, stump: 6, moss: 18, grass: 4200 });
   }
 
-
-  // ---------------------------------------------------------------- Hutan Jawa (bamboo and teak forest)
-  const path = z => Math.sin(z * 0.08) * 8;
-  const forestFree = (x, z) => Math.abs(x - path(z)) > 4 && !(x > 30 && z < 0 && z > -22) && !(x < -30 && z > -4 && z < 18);
-  function buildForest() {
-    E.reseed(21);
-    A.setBounds(50, 40);
-    A.ground(120, 100, "forest", 7);
-    const pts = []; for (let z = 46; z >= -46; z -= 1.5) pts.push([path(z), z]);
-    A.add(E.pathRibbon(pts, 5, "dirt", 5));
-    scatter(50, forestFree, 1.6, () => B.bambooClump(5 + Math.floor(rand(0, 5)), rand(6, 9)), 1.0);
-    scatter(14, forestFree, 1.8, () => E.tree(rand(1.1, 1.5)));
-    scatter(14, forestFree, 1.2, () => E.rock(rand(0.7, 1.4)), 0.8);
-    A.entrance("kubur", 40, -11, "house", -R / 2);
-    A.entrance("candi", -40, 7, "temple", R / 2);
-    A.portal(path(38), 38, "kota", [0, -36], "Ke Kota Nusa", "To Nusa Town");
-    A.portal(path(-38), -38, "merapi", [0, 34], "Ke Gunung & Kawah", "To the Mountain");
-    A.decorate({ x: 50, z: 40 }, forestFree, { bush: 30, stump: 10, moss: 30, grass: 2600 });
+  function fieldBuilder(theme, k, seed, exits, entrances) {
+    const T = THEME[theme];
+    return () => {
+      E.reseed(seed);
+      A.setBounds(BX, BZ);
+      A.ground(BX * 2 + 60, BZ * 2 + 60, T.ground, 7);
+      // roads from every exit to the middle
+      const segs = Object.keys(exits).map(sd => SIDE[sd]);
+      segs.forEach(([x, z]) => {
+        const pts = []; for (let t = 0; t <= 1.001; t += 0.05) pts.push([x * (1 - t) + Math.sin(t * 6 + seed) * 3 * (1 - Math.abs(t - 0.5) * 2) * (z ? 1 : 0), z * (1 - t) + Math.sin(t * 6 + seed) * 3 * (1 - Math.abs(t - 0.5) * 2) * (x ? 1 : 0)]);
+        A.add(E.pathRibbon(pts, 4.5, T.path, 5));
+      });
+      const onRoad = (x, z) => segs.some(([sx, sz]) => {
+        const l2 = sx * sx + sz * sz, t = Math.max(0, Math.min(1, (x * sx + z * sz) / l2));
+        return Math.hypot(x - sx * t, z - sz * t) < 5;
+      });
+      const nearGate = (x, z) => entrances.some(([, ex, ez]) => Math.hypot(x - ex, z - ez) < 9);
+      const free = (x, z) => !onRoad(x, z) && !nearGate(x, z) && (!T.free || T.free(x, z)) && Math.hypot(x, z) > 4 && !(theme === "pasar" && k === 0 && Math.hypot(x - 12, z - 8) < 6);
+      T.decor(free, k);
+      border(T.border, segs);
+      for (const [sd, ex] of Object.entries(exits)) {
+        const MM = ex.to === "kota" ? { name: "Kota Nusa", en: "Nusa Town" } : META[ex.to];
+        A.portal(SIDE[sd][0], SIDE[sd][1], ex.to, ex.pos, `Ke ${MM.name}`, `To ${MM.en}`);
+      }
+      entrances.forEach(([kind, x, z, style]) => A.entrance(kind, x, z, style));
+      A.decorate({ x: BX - 1, z: BZ - 1 }, free, T.cover);
+    };
   }
 
-  // ---------------------------------------------------------------- Kota & Pasar (the city market district)
-  const pasarFree = (x, z) => Math.abs(x) > 4 && Math.abs(z) > 4;
-  function buildPasar() {
-    E.reseed(51);
-    A.setBounds(48, 36);
-    A.ground(120, 100, "asphalt", 6);
-    A.patch(E.texturedPatch(100, 6, "cobble", 3.2, 0.022), 0, 0);
-    A.patch(E.texturedPatch(6, 80, "cobble", 3.2, 0.023), 0, 0);
-    const colors = ["#2f7fbf", "#d6453a", "#3b9a4f", "#f2a23a", "#7a3fa0"];
-    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) A.solid(B.toko(colors[(i + (s > 0 ? 2 : 0)) % 5], i % 2 ? "#f0e6d2" : "#e8dcc8"), -42 + i * 9 + 4, s * 10, 5, 4, s > 0 ? R : 0);
-    for (let i = 0; i < 10; i++) A.obstacle(M.warung(colors[i % 5]), rand(-40, 40), (i % 2 ? 1 : -1) * rand(17, 30), 1.7, rand(0, 6));
-    for (let i = 0; i < 6; i++) A.solid(B.gerobak(), rand(-40, 40), (i % 2 ? 1 : -1) * rand(5, 7), 1.7, 1.1, rand(-0.3, 0.3));
-    for (const d of [-36, -24, -12, 12, 24, 36]) { A.obstacle(B.lamp(), d, 4.6, 0.2); A.obstacle(B.lamp(), d, -4.6, 0.2); }
-    A.solid(B.pendopo(6), -30, 28, 6.5, 6.5, 0);
-    A.solid(B.posRonda(), 34, 28, 2.2, 1.8, 0);
-    A.portal(0, -33, "kota", [0, 38], "Ke Kota Nusa", "To Nusa Town");
-    A.decorate({ x: 46, z: 34 }, (x, z) => pasarFree(x, z) && Math.abs(z) > 14, { bush: 12, stump: 0, moss: 0, grass: 500 });
+  // the field maps, with their monsters sorted by level
+  const META = {}, FIELDS = {};
+  for (const [base, area, theme, sizes, names] of AREAS) {
+    const mons = Object.entries(MONSTERS).filter(([, m]) => m.area === area && !m.fieldBoss).sort((a, b) => a[1].lv - b[1].lv);
+    const fboss = Object.entries(MONSTERS).filter(([, m]) => m.area === area && m.fieldBoss && !(base === "pasar" && false));
+    let at = 0;
+    sizes.forEach((n, k) => {
+      const id = base + (k + 1);
+      const list = mons.slice(at, at + n); at += n;
+      if (k === sizes.length - 1) fboss.forEach(f => { if (!list.some(([i]) => i === f[0])) list.push(f); });
+      const normals = list.filter(([, m]) => !m.mini && !m.boss);
+      const each = Math.max(6, Math.round(46 / Math.max(1, normals.length)));
+      const lvs = list.map(([, m]) => m.lv);
+      META[id] = { name: names[k][0], en: names[k][1] };
+      FIELDS[id] = { name: names[k][0], en: names[k][1], area, lv: `${Math.min(...lvs)}-${Math.max(...lvs)}`, theme, k,
+        spawns: list.map(([mid, m]) => [mid, m.mini || m.boss ? 1 : each, [-BX + 5, BX - 5], [-BZ + 5, BZ - 5]]) };
+    });
+  }
+  for (const [id, F] of Object.entries(FIELDS)) {
+    const T = THEME[F.theme];
+    const entr = Object.entries(ENTR).filter(([, e]) => e[0] === id).map(([kind, e]) => [kind, e[1], e[2], e[3]]);
+    F.build = fieldBuilder(F.theme, F.k, 11 + id.length * 7 + F.k * 13 + F.theme.length, exitsOf(id), entr);
+    F.sky = T.sky; F.light = T.light;
   }
 
-  // ---------------------------------------------------------------- Pantai & Pesisir
-  const beachFree = (x, z) => Math.abs(z) > 3.2 && z < 24 && !(x < -34 && z > 8);
-  function buildBeach() {
-    E.reseed(31);
-    A.setBounds(56, 30);
-    A.ground(140, 100, "grass", 7);
-    A.patch(E.texturedPatch(140, 40, "sand", 6, 0.02), 0, 18);
-    A.patch(E.texturedPatch(120, 4.5, "dirt", 5, 0.025), 0, 0);
-    A.sea(0, 46, 170, 50);
-    for (let i = 0; i < 30; i++) { const x = rand(-52, 52), z = rand(-28, 20); if (Math.abs(z) < 4 || (x < -34 && z > 8)) continue; A.obstacle(E.palm(rand(5, 7)), x, z, 0.8); }
-    for (let i = 0; i < 14; i++) A.obstacle(E.rock(rand(0.8, 1.8), false), rand(-30, 52), rand(16, 28), 0.9);
-    A.solid(B.boat(), 4, 24, 4.6, 1.2, 0.3); A.solid(B.boat(), 14, 27, 4.6, 1.2, -0.2); A.solid(B.boat(), 30, 26, 4.6, 1.2, 0.1);
-    A.obstacle(M.gubuk(), -18, 12, 1.8, 0.2); A.obstacle(M.gubuk(), 8, 14, 1.8, -0.3);
-    A.solid(B.limasan(5, 4, "#e8d8b8", "#8a5a2a"), 30, -16, 5, 5.5, 0);
-    A.fence(30, -9, 8, 0);
-    A.entrance("segara", -44, 18, "seacave", R);
-    A.portal(52, 0, "kota", [-38, 0], "Ke Kota Nusa", "To Nusa Town");
-    A.portal(-52, 0, "rawa", [40, 0], "Ke Rawa & Sungai", "To the Swamp");
-    A.decorate({ x: 54, z: 28 }, (x, z) => beachFree(x, z) && z < 6, { bush: 20, stump: 4, moss: 6, grass: 2000 });
+  // ---------------------------------------------------------------- Balai Kota (job masters) and the trial alley
+  function buildBalai() {
+    E.reseed(91);
+    A.setBounds(20, 14);
+    A.ground(60, 50, "wood", 4);
+    for (const s of [-1, 1]) { const w = A.templeWall(46, "#8a6a4a"); w.position.set(0, 0, s * 16); A.add(w); const w2 = A.templeWall(34, "#8a6a4a"); w2.position.set(s * 22, 0, 0); w2.rotation.y = R / 2; A.add(w2); }
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) A.obstacle(B.templePillar(4.5), -15 + i * 6, s * 12, 0.6);
+    A.patch(E.texturedPatch(30, 4, "cobble", 3, 0.02), 0, 0);
+    A.torchLights([[-12, 0], [12, 0], [0, -10]], "#ffcf8a");
+    A.masters();
+    A.portal(0, 13, "kota", [22, 25], "Keluar ke Kota Nusa", "Exit to town", "#8fe0ff");
   }
-
-  // ---------------------------------------------------------------- Rawa & Sungai (swamp and river)
-  const rawaFree = (x, z) => Math.abs(z - Math.sin(x * 0.07) * 6) > 6 && Math.abs(z) < 34;
-  function buildRawa() {
-    E.reseed(61);
-    A.setBounds(50, 36);
-    A.ground(120, 100, "mud", 6);
-    const river = []; for (let x = -60; x <= 60; x += 2) river.push([x, Math.sin(x * 0.07) * 6]);
-    A.add(E.pathRibbon(river, 9, "water", 6, 0.03));
-    scatter(26, rawaFree, 1.8, () => E.tree(rand(1.0, 1.4), { stilts: true, greens: ["#2f6a34", "#3a7a3a", "#4a8a40"], bark: "#5a4a3a" }), 1.0);
-    scatter(30, rawaFree, 0.8, () => B.reeds(), 0.4);
-    scatter(8, rawaFree, 1.2, () => E.rock(rand(0.6, 1.2)), 0.7);
-    A.obstacle(M.gubuk(), 30, -24, 1.8, 0.4);
-    A.portal(46, 0, "pantai", [-48, 0], "Ke Pantai & Pesisir", "To the Coast");
-    A.portal(-46, 0, "hujan", [40, 0], "Ke Hutan Hujan", "To the Rainforest");
-    A.decorate({ x: 48, z: 34 }, rawaFree, { bush: 24, stump: 6, moss: 30, grass: 2400 });
-  }
-
-  // ---------------------------------------------------------------- Hutan Hujan Kalimantan & Sumatra
-  const hujanFree = (x, z) => Math.abs(z) > 4 && !(Math.abs(x) < 7 && Math.abs(z) > 26);
-  function buildHujan() {
-    E.reseed(71);
-    A.setBounds(50, 38);
-    A.ground(120, 100, "forest", 6);
-    const pts = []; for (let x = 60; x >= -60; x -= 2) pts.push([x, Math.sin(x * 0.05) * 2]);
-    A.add(E.pathRibbon(pts, 5, "dirt", 5));
-    scatter(20, hujanFree, 2.4, () => E.tree(rand(1.4, 1.8), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#2f7a34", "#1a4a24"] }), 1.6);
-    scatter(16, hujanFree, 1.6, () => E.tree(rand(1.0, 1.4), { greens: ["#2a6a30", "#3a7a3a"] }), 0.9);
-    scatter(30, hujanFree, 1.0, () => B.fern(), 0.5);
-    A.entrance("rimba", 0, -32, "jungle", 0);
-    A.entrance("lembah", 0, 32, "valley", R);
-    A.portal(46, 0, "rawa", [-42, 0], "Ke Rawa & Sungai", "To the Swamp");
-    A.portal(-46, 0, "savana", [44, 0], "Ke Savana & Pulau Timur", "To the Eastern Isles");
-    A.decorate({ x: 48, z: 36 }, hujanFree, { bush: 40, stump: 8, moss: 40, grass: 2600 });
-  }
-
-  // ---------------------------------------------------------------- Savana & Pulau Timur
-  const savanaFree = (x, z) => Math.abs(z) > 3.5 && !(x < -32 && Math.abs(z) < 12);
-  function buildSavana() {
-    E.reseed(81);
-    A.setBounds(52, 38);
-    A.ground(130, 100, "savanna", 7);
-    A.patch(E.texturedPatch(120, 4.5, "dirt", 5, 0.025), 0, 0);
-    scatter(18, savanaFree, 2.0, () => E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }), 0.9);
-    scatter(16, savanaFree, 1.4, () => E.rock(rand(0.8, 1.8), false), 0.9);
-    for (const [x, z] of [[20, -20], [28, -26], [14, 22]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));
-    A.entrance("pura", -44, 0, "pura", R / 2);
-    A.portal(48, 0, "hujan", [-42, 0], "Ke Hutan Hujan", "To the Rainforest");
-    A.decorate({ x: 50, z: 36 }, savanaFree, { bush: 12, stump: 4, moss: 0, grass: 1500 });
-  }
-
-  // ---------------------------------------------------------------- Gunung & Kawah
-  const merapiFree = (x, z) => Math.abs(x) > 3.6 && !(Math.abs(x) < 9 && z < -26);
-  function buildMerapi() {
-    E.reseed(41);
-    A.setBounds(50, 40);
-    A.ground(140, 110, "ash", 7);
-    A.patch(E.texturedPatch(5, 86, "dirt", 5, 0.02), 0, 0, 0);
-    const v = B.volcano(); v.position.set(10, -2, -120); A.add(v);
-    A.smoke(10, 32, -120);
-    scatter(26, merapiFree, 1.6, () => B.lavaRock(rand(0.8, 1.8)), 1.0);
-    scatter(16, merapiFree, 1.6, () => E.tree(rand(0.9, 1.2), A.rand(0, 1) < 0.4 ? { dead: true, bark: "#3a3028" } : {}), 0.8);
-    scatter(10, merapiFree, 1, () => E.stump(rand(0.9, 1.3)), 0.5);
-    A.entrance("kawah", 0, -34, "crater", 0);
-    A.portal(0, 38, "hutan", [path(-34), -34], "Ke Hutan Jawa", "To Java Forest");
-    A.decorate({ x: 50, z: 40 }, merapiFree, { bush: 8, stump: 0, moss: 4, grass: 900 });
+  function buildGang() {
+    E.reseed(93);
+    A.setBounds(7, 32);
+    A.ground(40, 90, "asphalt", 5);
+    const colors = ["#6a6a72", "#5a4a42", "#4a5a62"];
+    for (let z = -32; z <= 32; z += 6) for (const s of [-1, 1]) A.solid(B.toko(colors[Math.abs(z) % 3], "#a8a090"), s * 10.5, z, 5, 4, s > 0 ? -R / 2 : R / 2);
+    for (let i = 0; i < 8; i++) A.obstacle(B.lamp(), (i % 2 ? 6 : -6), -28 + i * 8, 0.2);
+    A.portal(0, -31, "balai", [0, 8], "Ujung gang", "End of the alley", "#7dff7a");
+    A.portal(0, 31.5, "balai", [0, 8], "Menyerah (Give up)", "Back to the Town Hall", "#8fe0ff");
   }
 
   // ---------------------------------------------------------------- dungeon floors (open, Payon style)
@@ -295,14 +362,10 @@ export function createMaps(A) {
 
   const MAPS = {
     kota: { name: "Kota Nusa", en: "Nusa Town", build: buildTown, sky: "#9fd3f0", spawns: [], town: true },
-    sawah: { name: "Sawah & Desa", en: "Paddies & Village", lv: "1-15", build: buildField, sky: "#a7dcf2", spawns: areaSpawns("Sawah & Desa", [-54, 34], [-32, 32]) },
-    pasar: { name: "Kota & Pasar", en: "City Market", lv: "10-35", build: buildPasar, sky: "#b8c8d8", spawns: areaSpawns("Kota & Pasar", [-44, 44], [-32, 32]) },
-    hutan: { name: "Hutan Jawa", en: "Java Forest", lv: "20-43", build: buildForest, sky: "#b8dcc8", light: { hemi: 1.0, sun: 1.6, fog: [40, 100] }, spawns: areaSpawns("Hutan Jawa", [-46, 46], [-36, 36]) },
-    pantai: { name: "Pantai & Pesisir", en: "The Coast", lv: "25-48", build: buildBeach, sky: "#9fd8f4", spawns: areaSpawns("Pantai & Pesisir", [-50, 50], [-26, 26]) },
-    rawa: { name: "Rawa & Sungai", en: "Swamp & River", lv: "30-50", build: buildRawa, sky: "#a8c0a8", light: { hemi: 0.95, sun: 1.5, fog: [35, 95] }, spawns: areaSpawns("Rawa & Sungai", [-46, 46], [-32, 32]) },
-    hujan: { name: "Hutan Hujan", en: "Kalimantan & Sumatra Rainforest", lv: "40-63", build: buildHujan, sky: "#98b8a0", light: { hemi: 0.9, sun: 1.3, fog: [30, 85] }, spawns: areaSpawns("Hutan Hujan Kalimantan & Sumatra", [-46, 46], [-34, 34]) },
-    savana: { name: "Savana & Pulau Timur", en: "Savanna & Eastern Isles", lv: "50-73", build: buildSavana, sky: "#c8dcf0", light: { hemi: 1.2, sun: 2.3, fog: [60, 130] }, spawns: areaSpawns("Savana & Pulau Timur", [-48, 48], [-34, 34]) },
-    merapi: { name: "Gunung & Kawah", en: "Mountain & Crater", lv: "60-83", build: buildMerapi, sky: "#c9b8a8", light: { hemi: 0.95, sun: 1.7, fog: [45, 120] }, spawns: areaSpawns("Gunung & Kawah", [-46, 46], [-36, 36]) },
+    ...FIELDS,
+    balai: { name: "Balai Kota", en: "Town Hall", build: buildBalai, sky: "#2a2420", light: { hemi: 1.0, sun: 0.9, fog: [30, 70] }, spawns: [], town: true,
+             localSpawns: [["boneka_latihan", -14, -8], ["boneka_latihan", -14, -2], ["boneka_latihan", -14, 4]] },
+    gang: { name: "Gang Gelap", en: "Guarded Alley (trial)", build: buildGang, sky: "#141018", light: { hemi: 0.55, sun: 0.4, fog: [14, 40] }, spawns: [], local: true },
   };
 
   // dungeons: open floors that everyone shares, plus a timed party run of the same floors (DUNGEONS below)

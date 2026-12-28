@@ -184,6 +184,38 @@ export function weaponMesh(kind) {
     w.add(mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.3, 6), mat("#5a4a2a"), 0, 0, 0.4).rotateX(Math.PI / 2));
   } else if (kind === "stick") {
     w.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 8), mat("#6b4a2b"), 0, 0, 0.35).rotateX(Math.PI / 2));
+  } else if (kind === "pedang_besar") {      // long sword with a gold guard and engraved fuller
+    w.add(mesh(new THREE.BoxGeometry(0.06, 0.06, 0.24), mat("#2a1a10"), 0, 0, 0));
+    w.add(mesh(new THREE.SphereGeometry(0.045, 8, 6), mat("#e0b04a", { metalness: .6 }), 0, 0, -0.13));
+    w.add(mesh(new THREE.BoxGeometry(0.3, 0.05, 0.06), mat("#e0b04a", { metalness: .6 }), 0, 0, 0.13));
+    w.add(mesh(new THREE.BoxGeometry(0.04, 0.1, 1.05), mat("#e8eef2", { metalness: .75, roughness: .2 }), 0, 0, 0.68));
+    w.add(mesh(new THREE.BoxGeometry(0.045, 0.02, 0.8), mat("#9aa8b8", { metalness: .7 }), 0, 0, 0.62));
+    w.add(mesh(new THREE.ConeGeometry(0.05, 0.14, 4), mat("#e8eef2", { metalness: .75 }), 0, 0, 1.25).rotateX(Math.PI / 2));
+  } else if (kind === "cakar") {             // katar-like claws over the knuckles
+    w.add(mesh(new THREE.BoxGeometry(0.11, 0.07, 0.08), mat("#3a2a20"), 0, 0, 0.02));
+    for (const x of [-0.035, 0, 0.035]) {
+      const c = mesh(new THREE.ConeGeometry(0.018, 0.36, 4), mat("#d8dee4", { metalness: .7, roughness: .25 }), x, -0.02, 0.24);
+      c.rotation.x = Math.PI / 2 + 0.12; w.add(c);
+    }
+  } else if (kind === "knuckle") {           // wrapped knuckle dusters
+    w.add(mesh(new THREE.TorusGeometry(0.06, 0.022, 6, 14), mat("#b8b0a0", { metalness: .5 }), 0, 0, 0.05));
+    w.add(mesh(new THREE.BoxGeometry(0.12, 0.05, 0.05), mat("#8a6a45"), 0, 0.02, 0.07));
+  } else if (kind === "kecapi") {            // lute: round body, long neck, strings
+    const body = mesh(new THREE.SphereGeometry(0.18, 12, 10), mat("#a8651e"), 0, 0, 0.0); body.scale.set(1, 0.42, 1.2); w.add(body);
+    w.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12), mat("#2a1a10"), 0, 0.075, 0.0));
+    w.add(mesh(new THREE.BoxGeometry(0.06, 0.03, 0.55), mat("#5a3a1a"), 0, 0, 0.42));
+    w.add(mesh(new THREE.BoxGeometry(0.09, 0.05, 0.1), mat("#3a2414"), 0, 0, 0.72));
+    for (const x of [-0.015, 0.015]) w.add(mesh(new THREE.BoxGeometry(0.003, 0.003, 0.82), mat("#f2efe6"), x, 0.03, 0.32));
+  } else if (kind === "palu") {              // big two-handed smith hammer
+    w.add(mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.2, 8), mat("#6b4a2b"), 0, 0, 0.42).rotateX(Math.PI / 2));
+    w.add(mesh(new THREE.BoxGeometry(0.22, 0.2, 0.34), mat("#7a828a", { metalness: .6, roughness: .35 }), 0, 0, 1.02));
+    w.add(mesh(new THREE.BoxGeometry(0.24, 0.22, 0.04), mat("#c9a35a", { metalness: .5 }), 0, 0, 0.86));
+  } else if (kind === "kantong") {           // card pouch with a fan of cards in the hand
+    w.add(mesh(new THREE.SphereGeometry(0.07, 10, 8), mat("#7a2a5a"), 0, -0.08, 0));
+    for (let i = 0; i < 5; i++) {
+      const c = mesh(new THREE.BoxGeometry(0.1, 0.005, 0.15), mat(i % 2 ? "#ffffff" : "#d83a6a"), 0, 0.02 + i * 0.004, 0.1);
+      c.rotation.y = (i - 2) * 0.25; w.add(c);
+    }
   } else if (kind === "chain") {
     for (let i = 0; i < 5; i++) {
       const t = mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 10), mat("#8c939b", { metalness: .7, roughness: .4 }), 0, 0, 0.1 + i * 0.1);

@@ -135,9 +135,30 @@ export function createCombatFx(scene) {
   function obj3(mesh) { scene.add(mesh); return () => { scene.remove(mesh); mesh.geometry?.dispose(); }; }
 
   // something that flies to an entity's chest, then calls onHit
-  function projectile(from, target, kind, speed, onHit) {
+  function projectile(from, target, kind, speed, onHit, color) {
     let mesh;
-    if (kind === "arrow") {
+    const col = color || { ice: "#9fe6ff", lightning: "#fff27a", note: "#ff9ad8", card: "#d83a6a", potion: "#9aff4a", spear: "#cfd6dd" }[kind] || "#c08bff";
+    if (kind === "ice") {
+      mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), basic(col, 0.95)); mesh.scale.set(0.6, 0.6, 1.8);
+    } else if (kind === "lightning") {
+      mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2), basic(col, 1));
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), basic("#ffffff", 0.35)));
+    } else if (kind === "note") {
+      mesh = new THREE.Group();
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), basic(col, 1)));
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.3, 0.03), basic(col, 1)); st.position.set(0.09, 0.15, 0); mesh.add(st);
+    } else if (kind === "card") {
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.01, 0.28), basic(col, 1));
+      mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.012, 0.08), basic("#ffffff", 1)));
+    } else if (kind === "potion") {
+      mesh = new THREE.Group();
+      mesh.add(new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), basic(col, 0.9)));
+      const n = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 6), basic("#eef3f5", 1)); n.position.y = 0.14; mesh.add(n);
+    } else if (kind === "spear") {
+      mesh = new THREE.Group();
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 5), new THREE.MeshBasicMaterial({ color: "#8a6a3a" })); sh.rotation.x = Math.PI / 2; mesh.add(sh);
+      const tp = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 4), new THREE.MeshBasicMaterial({ color: col })); tp.rotation.x = Math.PI / 2; tp.position.z = 0.9; mesh.add(tp);
+    } else if (kind === "arrow") {
       mesh = new THREE.Group();
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 5), new THREE.MeshBasicMaterial({ color: "#8a6a45" }));
       shaft.rotation.x = Math.PI / 2;
@@ -145,8 +166,8 @@ export function createCombatFx(scene) {
       tip.rotation.x = Math.PI / 2; tip.position.z = 0.5;
       mesh.add(shaft, tip);
     } else {   // spirit orb
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), basic("#c08bff", 0.95));
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), basic("#8a3cff", 0.35));
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), basic(col, 0.95));
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 10), basic(col, 0.35));
       mesh.add(halo);
     }
     mesh.position.copy(from);
@@ -158,10 +179,11 @@ export function createCombatFx(scene) {
         const dest = target.obj.position.clone(); dest.y += (target.height || 2) * 0.55;
         const d = dest.clone().sub(mesh.position);
         const len = d.length();
-        if (len < 0.35 || t > 3) { onHit(); if (kind !== "arrow") burst(mesh.position, "#c08bff", 8, 2.5); return false; }
+        if (len < 0.35 || t > 3) { onHit(); if (kind !== "arrow" && kind !== "spear") burst(mesh.position, col, 8, 2.5); return false; }
         mesh.position.add(d.multiplyScalar(Math.min(1, (speed * dt) / len)));
         mesh.lookAt(dest);
-        if (kind !== "arrow") mesh.scale.setScalar(1 + Math.sin(t * 30) * 0.12);
+        if (kind === "card") mesh.rotation.y += t * 25;
+        else if (kind === "orb" || kind === "lightning" || kind === undefined) mesh.scale.setScalar(1 + Math.sin(t * 30) * 0.12);
         return true;
       },
       dispose() { scene.remove(mesh); },
@@ -343,7 +365,63 @@ export function createCombatFx(scene) {
     });
   }
 
-  return { update, clear, projectile, burst, dust, sparkles, runeCircle, fireball, slashArc, whirl, aura, afterimage };
+  // expanding ring and flash on the ground (area skills)
+  function groundBlast(pos, radius, color = "#ffffff", dur = 0.5) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), basic(color, 0.85, { side: THREE.DoubleSide }));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), basic(color, 0.3, { side: THREE.DoubleSide }));
+    [ring, disc].forEach(m => { m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.08, pos.z); scene.add(m); });
+    let t = 0;
+    return add({
+      update(dt) { t += dt; const k = Math.min(1, t / (dur * 0.6)); ring.scale.setScalar(radius * (0.3 + 0.7 * k)); disc.scale.setScalar(radius * k);
+        ring.material.opacity = 0.85 * (1 - t / dur); disc.material.opacity = 0.3 * (1 - t / dur); return t < dur; },
+      dispose() { scene.remove(ring); scene.remove(disc); },
+    });
+  }
+  // a bolt of lightning from the sky
+  function lightning(target, color = "#fff27a") {
+    const tp = target.obj ? target.obj.position : target;
+    const pts = []; for (let i = 0; i <= 8; i++) pts.push(new THREE.Vector3(tp.x + (i && i < 8 ? (Math.random() - 0.5) * 0.8 : 0), 10 - i * 1.2, tp.z + (i && i < 8 ? (Math.random() - 0.5) * 0.8 : 0)));
+    const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.07, 5), basic(color, 1));
+    scene.add(m);
+    burst(new THREE.Vector3(tp.x, 0.6, tp.z), color, 10, 4, 0.08);
+    let t = 0;
+    return add({ update(dt) { t += dt; m.material.opacity = 1 - t / 0.3; return t < 0.3; }, dispose() { scene.remove(m); } });
+  }
+  // something falling from the sky onto a spot (meteor, falcon, ice chunk)
+  function fall(pos, color, size, delay, onHit, kind = "rock") {
+    const g = new THREE.Group();
+    const core = new THREE.Mesh(kind === "ice" ? new THREE.OctahedronGeometry(size) : new THREE.IcosahedronGeometry(size, 0), basic(color, 1));
+    g.add(core);
+    if (kind === "meteor") g.add(new THREE.Mesh(new THREE.SphereGeometry(size * 1.6, 10, 8), basic("#ff5a1f", 0.4)));
+    if (kind === "falcon") { core.scale.set(1.6, 0.4, 1); g.add(new THREE.Mesh(new THREE.ConeGeometry(size * 0.5, size * 1.5, 4), basic("#f2efe6", 1))); }
+    let t = -delay, started = false;
+    const from = new THREE.Vector3(pos.x + 3, 10, pos.z - 2);
+    return add({
+      update(dt) {
+        t += dt; if (t < 0) return true;
+        if (!started) { started = true; g.position.copy(from); scene.add(g); }
+        const dest = new THREE.Vector3(pos.x, 0.5, pos.z), d = dest.clone().sub(g.position), len = d.length();
+        if (len < 0.4) { onHit && onHit(); burst(dest, color, 14, 4.5, 0.1); groundBlast(dest, size * 4, color, 0.4); return false; }
+        g.position.add(d.multiplyScalar(Math.min(1, (24 * dt) / len))); g.lookAt(dest); core.rotation.z += dt * 10;
+        return true;
+      },
+      dispose() { scene.remove(g); },
+    });
+  }
+  // spikes poking out of the ground
+  function spikes(pos, radius, color = "#b8925a") {
+    const g = new THREE.Group();
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * radius;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.2, 5), basic(color, 1));
+      c.position.set(pos.x + Math.cos(a) * r, -0.6, pos.z + Math.sin(a) * r); c.rotation.z = (Math.random() - 0.5) * 0.4; g.add(c);
+    }
+    scene.add(g);
+    let t = 0;
+    return add({ update(dt) { t += dt; g.children.forEach(c => (c.position.y = -0.6 + Math.min(1, t * 6) * 1.1 - Math.max(0, t - 0.5) * 2)); return t < 0.9; },
+                 dispose() { scene.remove(g); } });
+  }
+  return { update, clear, projectile, burst, dust, sparkles, runeCircle, fireball, slashArc, whirl, aura, afterimage, groundBlast, lightning, fall, spikes };
 }
 
 // ---------------------------------------------------------------------

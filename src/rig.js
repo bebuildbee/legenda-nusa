@@ -1,6 +1,7 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
+import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
 
@@ -29,7 +30,7 @@ function part(geo, material, x = 0, y = 0, z = 0, outline = 1.07) {
   }
   return m;
 }
-const sph = (r, w = 20, h = 14) => new THREE.SphereGeometry(r, w, h);
+const sph = (r, w = 20, h = 14, ...a) => new THREE.SphereGeometry(r, w, h, ...a);
 const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
 const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
@@ -139,7 +140,7 @@ export function character(o = {}) {
 
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
-  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", pemburu: "#6b4a2a", maling: "#2a3346" }[outfit || "novice"];
+  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", pemburu: "#6b4a2a", maling: "#2a3346", jagal: "#2a1f33", penyamun: "#4a3420", pemburu2: "#4a3a26", pengelana: "#7a2a5a", pesilat: "#1d1d1d" }[outfit || "novice"];
   const legMat = tuyul ? skin : female && (outfit || "novice") === "novice" && !o.robe ? skin : pants;
   if (skirtJob) {
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
@@ -153,7 +154,7 @@ export function character(o = {}) {
     const sk = part(g, toon(skirtJob, { side: THREE.DoubleSide }), 0, 0, 0, 0);
     sk.scale.z = 0.88;
     J.hips.add(sk);
-    const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon(outfit === "maling" ? "#6e2626" : "#f2efe6"), 0, -0.26, 0, 0);
+    const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon({ maling: "#6e2626", jagal: "#7a1f2a", penyamun: "#b8322a", pengelana: "#e0b04a", pesilat: "#b8322a" }[outfit] || "#f2efe6"), 0, -0.26, 0, 0);
     hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1);
     J.hips.add(hem);
   }
@@ -177,6 +178,26 @@ export function character(o = {}) {
 
   if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female });
 
+  // shield on the left forearm, a cape for garments, wings for Sayap Garuda
+  if (o.shield) {
+    const sh = new THREE.Group();
+    const shF = part(new THREE.CylinderGeometry(0.2, 0.2, 0.04, o.shield === "round" ? 20 : 6), toon(o.shieldColor || "#7a828a"), 0, 0, 0);
+    shF.rotation.x = Math.PI / 2; shF.scale.set(1, 1, o.shield === "round" ? 1 : 1.25); sh.add(shF);
+    const boss = part(sph(0.05, 10, 8), toon("#e0b04a"), 0, 0, 0.03, 0); sh.add(boss);
+    const rim = part(new THREE.TorusGeometry(0.2, 0.018, 6, o.shield === "round" ? 24 : 6), toon("#e0b04a"), 0, 0, 0, 0); rim.scale.set(1, o.shield === "round" ? 1 : 1.25, 1); sh.add(rim);
+    sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
+    J.lEl.add(sh);
+  }
+  if (o.cape) {
+    const cp = part(new THREE.CylinderGeometry(0.2, 0.32, 0.75, 16, 1, true, Math.PI * 0.62, Math.PI * 0.76), toon(o.cape, { side: THREE.DoubleSide }), 0, top - 0.4, -0.02, 0);
+    J.spine.add(cp);
+  }
+  if (o.wings) [-1, 1].forEach(s => {
+    const w = part(new THREE.ConeGeometry(0.16, 0.8, 4), toon("#e0b04a"), s * 0.28, top - 0.05, -0.2, 0);
+    w.rotation.set(0.3, 0, -s * 1.1); w.scale.set(1, 1, 0.2); J.spine.add(w);
+    const w2 = part(new THREE.ConeGeometry(0.12, 0.6, 4), toon("#b8322a"), s * 0.22, top - 0.2, -0.22, 0);
+    w2.rotation.set(0.3, 0, -s * 1.4); w2.scale.set(1, 1, 0.2); J.spine.add(w2);
+  });
   // weapon in hand
   if (o.weapon) {
     const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); h.add(w); };
@@ -327,7 +348,12 @@ function hat(head, o, r) {
   } else if (o.hat === "blangkon") {
     head.add(part(new THREE.CylinderGeometry(r * 1.02, r * 1.05, 0.15, 24), c, 0, r * 0.72, -0.02));
     const k = part(sph(0.09, 12, 10), c, 0, r * 0.45, -r * 1.0); k.scale.set(1, 0.8, 0.7); head.add(k);
-  } else if (o.hat === "kerudung") {
+  } else if (o.hat && o.hat !== "kerudung") {
+    headgear(head, o.hat, r, { part, toon, sph, cap }, null);
+  }
+  if (o.mid) headgear(head, o.mid, r, { part, toon, sph, cap });
+  if (o.low) headgear(head, o.low, r, { part, toon, sph, cap });
+  if (o.hat === "kerudung") {
     const k = part(sph(r * 1.12, 24, 16), c, 0, 0.0, -0.03);
     k.scale.set(1.02, 1.08, 1.05);
     head.add(k);
@@ -403,6 +429,34 @@ function combatIdle(style, t) {
       hips: [0, 0.2, 0], spine: [-0.05, 0.15, 0], head: [0, -0.15, 0], neck: [0, 0, 0],
       rSh: [-2.55, 0, 0.25], rEl: [-1.9, 0, 0], lSh: [-0.35, 0, -0.25], lEl: [-0.7, 0, 0],
       lHip: [-0.2, 0, -0.22], rHip: [0.15, 0, 0.22], lKn: [0.25, 0, 0], rKn: [0.25, 0, 0], y: -0.04 + 0.01 * slow };
+    case "claw": return {    // Jagal: deep crouch, claws spread wide, hunting
+      hips: [0, -0.2, 0], spine: [0.45, 0, 0], head: [-0.4, 0.15 * slow, 0], neck: [0, 0, 0],
+      lSh: [-0.6, 0, -0.75], lEl: [-1.0, 0, 0], rSh: [-0.6, 0, 0.75], rEl: [-1.0, 0, 0],
+      lHip: [-0.8, 0, -0.35], lKn: [1.25, 0, 0], rHip: [-0.2, 0, 0.35], rKn: [1.05, 0, 0], y: -0.26 + 0.03 * Math.abs(b) };
+    case "spear": return {   // Jawara: spear levelled at the enemy, side stance
+      hips: [0, -0.6, 0], spine: [0.08, -0.3, 0], head: [0, 0.8, 0], neck: [0, 0, 0],
+      rSh: [-0.9, 0, 0.5], rEl: [-0.9, 0, 0], lSh: [-1.2, 0, -0.2], lEl: [-0.6, 0, 0],
+      lHip: [-0.5, 0, -0.3], lKn: [0.7, 0, 0], rHip: [0.35, 0, 0.3], rKn: [0.55, 0, 0], y: -0.12 + 0.012 * slow };
+    case "knight": return {  // Ksatria: shield up in front, sword ready behind it
+      hips: [0, -0.25, 0], spine: [0.06, -0.15, 0], head: [0, 0.3, 0], neck: [0, 0, 0],
+      lSh: [-1.25, 0.2, -0.1], lEl: [-1.35, 0, 0], rSh: [-0.25, 0, 0.35], rEl: [-1.25, 0, 0],
+      lHip: [-0.35, 0, -0.25], lKn: [0.45, 0, 0], rHip: [0.25, 0, 0.25], rKn: [0.4, 0, 0], y: -0.08 + 0.01 * slow };
+    case "lute": return {    // Pengelana: lute across the body, strumming
+      hips: [0, 0.1 * slow, 0], spine: [0.04, 0.1, 0.05 * slow], head: [0.1, -0.2, 0.08 * slow], neck: [0, 0, 0],
+      lSh: [-0.9, 0.5, -0.2], lEl: [-1.3, 0, 0], rSh: [-0.6, -0.2, 0.15], rEl: [-1.6 + 0.2 * Math.sin(t * 9), 0, 0],
+      lHip: [-0.15, 0, -0.1], rHip: [0.12, 0, 0.1], lKn: [0.18 + 0.1 * Math.max(0, slow), 0, 0], rKn: [0.15, 0, 0], y: 0.01 * slow };
+    case "hammer": return {  // Juragan: hammer resting on the shoulder, wide stance
+      hips: [0, 0.15, 0], spine: [-0.05, 0.1, 0], head: [0, -0.1, 0], neck: [0, 0, 0],
+      rSh: [-2.7, 0, 0.35], rEl: [-1.6, 0, 0], lSh: [-2.2, 0, -0.1], lEl: [-1.4, 0, 0],
+      lHip: [-0.25, 0, -0.28], rHip: [0.2, 0, 0.28], lKn: [0.3, 0, 0], rKn: [0.3, 0, 0], y: -0.06 + 0.01 * slow };
+    case "cards": return {   // Peramal: fan of cards at the face, other palm open
+      hips: [0, -0.3, 0], spine: [0.02, -0.15, 0], head: [0.05, 0.3, 0], neck: [0, 0, 0],
+      rSh: [-1.6, 0.3, 0.2], rEl: [-1.5, 0, 0], lSh: [-0.9, 0, -0.45], lEl: [-0.4, 0, 0],
+      lHip: [-0.2, 0, -0.12], rHip: [0.15, 0, 0.12], lKn: [0.25, 0, 0], rKn: [0.2, 0, 0], y: 0.015 * slow };
+    case "fist": return {    // Pesilat: silat guard, one palm forward, bouncing low
+      hips: [0, -0.4, 0], spine: [0.2, -0.2, 0], head: [-0.15, 0.4, 0], neck: [0, 0, 0],
+      lSh: [-1.5, 0, -0.1], lEl: [-0.7, 0, 0], rSh: [-0.8, 0, 0.4], rEl: [-2.0, 0, 0],
+      lHip: [-0.55, 0, -0.35], lKn: [0.85, 0, 0], rHip: [0.3, 0, 0.35], rKn: [0.8, 0, 0], y: -0.18 + 0.03 * Math.abs(b) };
     case "brawler": return { // Preman: fists up, bouncing
       hips: [0, -0.3, 0], spine: [0.15, -0.1, 0], head: [-0.1, 0.25, 0], neck: [0, 0, 0],
       lSh: [-1.2, 0, -0.3], lEl: [-1.9, 0, 0], rSh: [-0.9, 0, 0.35], rEl: [-2.0, 0, 0],
@@ -482,6 +536,50 @@ export const ACTIONS = {
                  lHip: [strike(k, 0.5, 0, -0.6), 0, -0.2], lKn: [0.5, 0, 0], rHip: [0.3, 0, 0.2], rKn: [0.35, 0, 0], y: strike(k, 0.5, 0.02, -0.15) }),
   spin: k => ({ rSh: [-0.4, 0, 1.4 * bell(k)], lSh: [-0.4, 0, -1.4 * bell(k)], rEl: [-0.2, 0, 0], lEl: [-0.2, 0, 0], spine: [0.1, 0, 0],
                 lHip: [-0.2, 0, -0.2], rHip: [0.2, 0, 0.2], lKn: [0.4, 0, 0], rKn: [0.4, 0, 0], y: -0.08 }),
+  // ---------- second jobs ----------
+  clawflurry: k => {         // Jagal: claws slash left, right, left, right very fast
+    const ph = (k * 4) % 1, side = Math.floor(k * 4) % 2 ? 1 : -1;
+    const a = strike(ph, 0.3, -1.2, 0.3);
+    return { lSh: [side < 0 ? a : -0.6, 0, side < 0 ? strike(ph, 0.3, -0.9, 0.4) : -0.7], rSh: [side > 0 ? a : -0.6, 0, side > 0 ? strike(ph, 0.3, 0.9, -0.4) : 0.7],
+             lEl: [-0.6, 0, 0], rEl: [-0.6, 0, 0], spine: [0.45, side * 0.35 * bell(ph), 0], head: [-0.35, 0, 0],
+             lHip: [-0.8, 0, -0.3], lKn: [1.2, 0, 0], rHip: [-0.2, 0, 0.3], rKn: [1.0, 0, 0], y: -0.24, z: 0.2 * bell(k) };
+  },
+  clawswipe: k => ({ lSh: [strike(k, 0.3, -1.6, 0.2), 0, strike(k, 0.3, -1.0, 0.3)], rSh: [strike(k, 0.3, -1.6, 0.2), 0, strike(k, 0.3, 1.0, -0.3)],
+                     lEl: [-0.5, 0, 0], rEl: [-0.5, 0, 0], spine: [strike(k, 0.3, 0.1, 0.6), 0, 0], head: [-0.3, 0, 0],
+                     lHip: [-0.75, 0, -0.3], lKn: [1.1, 0, 0], rHip: [-0.2, 0, 0.3], rKn: [1.0, 0, 0], y: -0.22, z: strike(k, 0.3, -0.1, 0.35) }),
+  spearthrust: k => ({ rSh: [strike(k, 0.35, -0.5, -1.45), 0, strike(k, 0.35, 0.6, 0.1)], rEl: [strike(k, 0.35, -1.5, -0.05), 0, 0],
+                       lSh: [strike(k, 0.35, -1.0, -1.5), 0, -0.15], lEl: [strike(k, 0.35, -1.0, -0.2), 0, 0],
+                       spine: [strike(k, 0.35, -0.1, 0.25), strike(k, 0.35, -0.4, 0.1), 0], head: [0, 0.5, 0], hips: [0, -0.5, 0],
+                       lHip: [strike(k, 0.35, -0.3, -1.0), 0, -0.3], lKn: [strike(k, 0.35, 0.5, 0.9), 0, 0], rHip: [0.45, 0, 0.3], rKn: [0.3, 0, 0],
+                       y: strike(k, 0.35, -0.08, -0.2), z: strike(k, 0.35, -0.2, 0.5) }),
+  shieldbash: k => ({ lSh: [strike(k, 0.35, -0.9, -1.5), 0, strike(k, 0.35, -0.5, 0.1)], lEl: [strike(k, 0.35, -1.6, -0.4), 0, 0],
+                      rSh: [-0.3, 0, 0.4], rEl: [-1.2, 0, 0], spine: [strike(k, 0.35, -0.1, 0.4), strike(k, 0.35, 0.5, -0.3), 0],
+                      lHip: [strike(k, 0.35, -0.2, -0.9), 0, -0.2], lKn: [0.7, 0, 0], rHip: [0.4, 0, 0.2], rKn: [0.3, 0, 0], y: -0.12, z: strike(k, 0.35, -0.2, 0.55) }),
+  knightslash: k => ({ ...KUDA, rSh: [strike(k, 0.32, -2.8, 0.1), 0, strike(k, 0.32, 0.5, -0.6)], rEl: [strike(k, 0.32, -1.1, -0.1), 0, 0],
+                       lSh: [-1.2, 0.2, -0.1], lEl: [-1.3, 0, 0], spine: [0.15, strike(k, 0.32, 0.4, -0.5), 0], head: [0, 0.2, 0] }),
+  strum: k => ({ lSh: [-0.9, 0.5, -0.2], lEl: [-1.3, 0, 0], rSh: [-0.6, -0.2, 0.15], rEl: [-1.6 + 0.45 * Math.sin(k * 30), 0, 0],
+                 spine: [-0.1 * bell(k), 0.15 * Math.sin(k * 12), 0], head: [-0.25 * bell(k), 0, 0.1 * Math.sin(k * 10)],
+                 lHip: [-0.2, 0, -0.1], rHip: [0.15, 0, 0.1], lKn: [0.3 * bell(k), 0, 0], rKn: [0.2, 0, 0], y: 0.05 * bell(k) }),
+  hammer: k => ({ rSh: [strike(k, 0.55, -3.2, -0.4), 0, 0.1], lSh: [strike(k, 0.55, -3.0, -0.5), 0, -0.1], rEl: [strike(k, 0.55, -0.8, 0), 0, 0],
+                  lEl: [strike(k, 0.55, -0.8, -0.1), 0, 0], spine: [strike(k, 0.55, -0.45, 0.75), 0, 0], head: [strike(k, 0.55, -0.3, 0.3), 0, 0],
+                  lHip: [strike(k, 0.55, 0, -0.7), 0, -0.25], lKn: [strike(k, 0.55, 0.2, 0.8), 0, 0], rHip: [0.4, 0, 0.25], rKn: [0.5, 0, 0], y: strike(k, 0.55, 0.05, -0.25) }),
+  throw: k => ({ rSh: [strike(k, 0.4, -2.8, -1.0), 0, 0.2], rEl: [strike(k, 0.4, -1.6, -0.1), 0, 0], lSh: [strike(k, 0.4, -0.9, 0.2), 0, -0.3], lEl: [-0.6, 0, 0],
+                 spine: [strike(k, 0.4, -0.25, 0.35), strike(k, 0.4, 0.5, -0.4), 0], lHip: [strike(k, 0.4, 0, -0.7), 0, -0.15], lKn: [0.4, 0, 0],
+                 rHip: [0.3, 0, 0.15], rKn: [0.3, 0, 0], y: -0.05 }),
+  cardthrow: k => ({ rSh: [strike(k, 0.3, -1.9, -1.4), strike(k, 0.3, 0.9, -0.3), strike(k, 0.3, 0.9, 0.1)], rEl: [strike(k, 0.3, -1.9, -0.1), 0, 0],
+                     lSh: [-0.9, 0, -0.45], lEl: [-0.4, 0, 0], spine: [0.05, strike(k, 0.3, 0.6, -0.4), 0], head: [0, 0.2, 0],
+                     lHip: [-0.25, 0, -0.12], rHip: [0.2, 0, 0.12], lKn: [0.3, 0, 0], rKn: [0.25, 0, 0], y: -0.03 }),
+  punch3: k => {             // Pesilat: jab, hook, then a front kick
+    const n = Math.min(2, Math.floor(k * 3)), ph = (k * 3) % 1;
+    if (n === 0) return ACTIONS.punch(ph);
+    if (n === 1) return { lSh: [strike(ph, 0.3, -0.8, -1.5), 0, strike(ph, 0.3, -1.2, 0.4)], lEl: [strike(ph, 0.3, -2.0, -0.6), 0, 0],
+                          rSh: [-0.9, 0, 0.4], rEl: [-2.0, 0, 0], spine: [0.15, strike(ph, 0.3, 0.5, -0.6), 0],
+                          lHip: [-0.4, 0, -0.2], lKn: [0.6, 0, 0], rHip: [0.3, 0, 0.2], rKn: [0.5, 0, 0], y: -0.1 };
+    return { rHip: [strike(ph, 0.3, -0.6, -1.9), 0, 0.1], rKn: [strike(ph, 0.3, 1.6, 0.1), 0, 0], lHip: [0.1, 0, -0.15], lKn: [0.3, 0, 0],
+             spine: [strike(ph, 0.3, 0.1, -0.35), 0, 0], lSh: [-1.2, 0, -0.5], rSh: [-0.5, 0, 0.6], lEl: [-1.2, 0, 0], rEl: [-1.4, 0, 0], y: -0.05 };
+  },
+  hook: k => ACTIONS.punch3(0.334 + k * 0.33),
+  kick: k => ACTIONS.punch3(0.667 + k * 0.33),
   // being hit
   hit: k => ({ spine: [-0.35 * bell(k), 0, 0], head: [-0.3 * bell(k), 0, 0], lSh: [0.3 * bell(k), 0, -0.4], rSh: [0.3 * bell(k), 0, 0.4], z: -0.12 * bell(k) }),
 };

@@ -14,7 +14,9 @@ SAME_ID = {"Bulu Ayam": "bulu_ayam", "Kaos Oblong": "kaos_oblong", "Rompi Kulit"
 def item_id(name): return SAME_ID.get(name, slug(name))
 
 JOBMAP = {"Pengangguran": "novice", "Maling": "maling", "Pendekar": "pendekar", "Pemanah": "pemburu", "Makelar": "saudagar",
-          "Pawang": "dukun", "Pertapa": "tabib"}
+          "Pawang": "dukun", "Pertapa": "tabib",
+          "Jagal": "jagal", "Penyamun": "penyamun", "Jawara": "jawara", "Ksatria": "ksatria", "Pemburu": "pemburu2", "Pengelana": "pengelana",
+          "Juragan": "juragan", "Apoteker": "apoteker", "Penyihir": "penyihir", "Peramal": "peramal", "Tabib": "tabib2", "Pesilat": "pesilat"}
 def jobs_of(text):
     if not text or text.startswith("All"): return None
     js = []
@@ -23,6 +25,9 @@ def jobs_of(text):
         if j and j not in js: js.append(j)
     return js
 
+BUFFS = {"Kerupuk": {"bonus": {"str": 1}, "t": 300}, "Wedang Jahe": {"bonus": {"hpPct": 10}, "t": 600},
+         "Daun Sirih Ajaib": {"bonus": {"flee": 5}, "t": 600}, "Bunga Melati": {"bonus": {"raceRes": {"Undead": 10}}, "t": 600},
+         "Jamu Tenaga Kuda": {"bonus": {"aspd": 25}, "t": 300}}
 items = {}
 # ---------- consumables ----------
 for r in d["Consumables"][1:]:
@@ -42,15 +47,21 @@ for r in d["Consumables"][1:]:
         it["type"] = "use"; it["use"] = {"Kertas Pindah": "teleport", "Tiket Pulang": "home", "Tali Rafia": "escape"}[name]
     elif typ == "Junk / material":
         it["type"] = "etc"; it["price"] = 0; it["sell"] = int(price or 1)
+    elif typ == "Cure":
+        it["type"] = "use"; it["use"] = "cure"
+    elif typ == "Buff" and name in BUFFS:
+        it["type"] = "use"; it["use"] = "buff"; it["buff"] = BUFFS[name]
+    elif typ == "Pet food":
+        it["type"] = "etc"; it["petfood"] = True
     else:
-        continue                                   # cures and buffs need status effects the web game doesn't have yet
+        continue
     it["desc"] = eff
     it["shop"] = "Shop" in (source or "") and it["type"] != "etc"
     items[iid] = it
 
 # ---------- weapons (first jobs only) ----------
 MESH = {"Belati": "pisau_dapur", "Pedang": "pedang", "Golok Besar": "golok", "Tombak": "tombak", "Busur": "busur", "Kapak": "kapak",
-        "Gada": "gada", "Tongkat": "tongkat_kayu"}
+        "Gada": "gada", "Tongkat": "tongkat_kayu", "Cakar": "cakar", "Kecapi": "kecapi", "Palu": "palu", "Kantong Kartu": "kantong", "Knuckle": "knuckle"}
 for r in d["Weapons"][1:]:
     name, typ, req, atk, wlv, slots, matk, special, price, weight, jobs, tier = r[:12]
     if typ not in MESH: continue
@@ -65,6 +76,11 @@ for r in d["Weapons"][1:]:
           "desc": f"{typ} · ATK {int(atk)}" + (f", MATK {int(matk)}" if matk else "") + f" · Lv {int(req)}+" + (f" · {special}" if special else "")}
     if matk: it["matk"] = int(matk)
     if typ == "Busur": it["hand"] = "left"
+    if typ in ("Cakar", "Knuckle"): it["hand"] = "both"
+    if typ == "Kecapi": it["hand"] = "left"
+    if typ == "Pedang" and req >= 40: it["mesh"] = "pedang_besar" if req >= 70 else "pedang"
+    it["wlv"] = int(wlv); it["slots"] = int(slots or 0)
+    if "Legendary" in (tier or "") or "Drop" in (tier or ""): it["dropOnly"] = True
     if special and "crit" in special:
         mm = re.search(r"\+(\d+)% crit", special)
         if mm: it["crit"] = int(mm.group(1))
@@ -84,6 +100,9 @@ for r in d["Armor"][1:]:
           "reqLv": int(req), "price": int(price or 0), "sell": max(1, int((price or 2000) / 2)), "shop": "Shop" in (source or ""),
           "desc": f"{slot} · DEF {int(de or 0)}" + (f" · Lv {int(req)}+" if req and req > 1 else "") + (f" · {special}" if special else "")}
     if js: it["jobs"] = js
+    it["slots"] = int(slots or 0)
+    if mdef: it["mdef"] = int(mdef)
+    if "Drop" in (source or ""): it["dropOnly"] = True
     bonus = {}
     for mm in re.finditer(r"\+(\d+) (STR|AGI|VIT|INT|DEX|LUK|FLEE|SP)\b", special or ""):
         bonus[mm.group(2).lower()] = bonus.get(mm.group(2).lower(), 0) + int(mm.group(1))
@@ -98,6 +117,42 @@ for r in d["Armor"][1:]:
     if mm: bonus["spPct"] = int(mm.group(1))
     if bonus: it["bonus"] = bonus
     items[iid] = it
+
+# ---------- Jimat cards ----------
+CSLOT = {"Weapon": "weapon", "Armor": "armor", "Shield": "shield", "Garment": "garment", "Shoes": "shoes", "Headgear": "head", "Accessory": "acc"}
+def card_bonus(eff):
+    b = {}
+    def add(k, v): b[k] = b.get(k, 0) + v
+    for mm in re.finditer(r"\+(\d+) (STR|AGI|VIT|INT|DEX|LUK|FLEE|ATK)\b", eff): add(mm.group(2).lower(), int(mm.group(1)))
+    mm = re.search(r"\+(\d+) all stats", eff)
+    if mm:
+        for st in STATS: add(st.lower(), int(mm.group(1)))
+    for k, pat in (("hpPct", r"([+-]\d+)% max HP"), ("spPct", r"\+(\d+)% max SP"), ("crit", r"\+(\d+)% crit"), ("speedPct", r"\+(\d+)% move speed"),
+                   ("dropPct", r"\+(\d+)% drop rate"), ("magicPct", r"magic skills deal \+(\d+)%"), ("reflect", r"Reflect (\d+)%"),
+                   ("sellPct", r"\+(\d+)% Koin from selling")):
+        mm = re.search(pat, eff)
+        if mm: add(k, int(mm.group(1)))
+    for mm in re.finditer(r"\+(\d+)% damage vs (\w+)", eff): b.setdefault("raceDmg", {})[mm.group(2)] = int(mm.group(1))
+    mm = re.search(r"monsters of type (\w+) take \+(\d+)% damage", eff)
+    if mm: b.setdefault("raceDmg", {})[mm.group(1)] = int(mm.group(2))
+    for mm in re.finditer(r"\+(\d+)% (\w+) skill damage", eff): b.setdefault("elemDmg", {})[mm.group(2)] = int(mm.group(1))
+    for mm in re.finditer(r"(\w+) skills \+(\d+)%", eff): b.setdefault("elemDmg", {})[mm.group(1)] = int(mm.group(2))
+    for mm in re.finditer(r"-(\d+)% damage from (\w+) element", eff): b.setdefault("resist", {})[mm.group(2)] = int(mm.group(1))
+    for mm in re.finditer(r"(\w+) resistance \+(\d+)%", eff): b.setdefault("resist", {})[mm.group(1)] = int(mm.group(2))
+    for mm in re.finditer(r"-(\d+)% damage from (Formless|Undead|Demon|Human|Animal|Plant|Insect|Fish|Bird|Spirit|Brute)\b", eff):
+        b.setdefault("raceRes", {})[mm.group(2)] = int(mm.group(1))
+    mm = re.search(r"[Aa]rmor becomes (\w+)", eff)
+    if mm: b["armorElem"] = mm.group(1)
+    mm = re.search(r"Restore (\d+)% HP every 10 seconds", eff)
+    if mm: b["regenPct"] = int(mm.group(1))
+    mm = re.search(r"(\d+)% chance to poison", eff)
+    if mm: b["poisonPct"] = int(mm.group(1))
+    return b
+for r in d["Jimat Cards"][1:]:
+    name, cslot, eff, mon, rate = r[:5]
+    iid = slug(name)
+    items[iid] = {"name": name, "en": "Jimat card · " + cslot, "type": "card", "cslot": CSLOT[cslot], "bonus": card_bonus(eff),
+                  "price": 0, "sell": 10, "desc": f"Jimat card ({cslot}): {eff}", "monster": slug(mon)}
 
 # ---------- monsters ----------
 RANGED = re.compile(r"spit|fireball|dart|beam|throw|breath|zap|glare|gust|blast|wave", re.I)
@@ -133,6 +188,8 @@ for r in d["Drops"][1:]:
     mid = slug(mname); iid = item_id(iname)
     if mid in monsters and iid in items:
         monsters[mid]["drops"].append([iid, float(rate)])
+
+exec(open('/home/claude/ln/tools/extras.py').read())
 
 # elements table
 el = d["Elements"]
