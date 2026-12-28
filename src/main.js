@@ -361,7 +361,7 @@ const MAPS = createMaps(MA);
 // language: every name with its English twin
 initI18n([
   Object.values(BASE_ITEMS).filter(it => it.type === "card").map(it => [it.name, `${MONSTERS[it.monster]?.en || it.name.slice(6)} Charm`]),
-  Object.values(BASE_ITEMS).filter(it => it.en && !/\d|·|card|\(|\)/i.test(it.en) && it.en.length < 34 && it.type !== "card" && !/^(Belati|Pedang|Tombak|Busur|Kapak|Gada|Tongkat|Cakar|Kecapi|Palu|Knuckle|Kantong Kartu|Golok Besar)$/.test(it.en)).map(it => [it.name, it.en.replace(/ \((taming|pet food|light|heavy|mage)\)$/, "")]),
+  Object.values(BASE_ITEMS).map(it => [it, (it.en || "").replace(/ \((taming|pet food|light|heavy|mage)\)$/, "")]).filter(([it, en]) => en && !/\d|·|Jimat card|\(|\)/i.test(en) && en.length < 34 && it.type !== "card" && !/^(Belati|Pedang|Tombak|Busur|Kapak|Gada|Tongkat|Cakar|Kecapi|Palu|Knuckle|Kantong Kartu|Golok Besar)$/.test(en)).map(([it, en]) => [it.name, en]),
   Object.values(MONSTERS).map(m => [m.name, m.en]),
   Object.values(JOBS).map(j => [j.name, j.en]),
   Object.values(SKILLS).map(k => [k.name, k.en]),
@@ -1191,7 +1191,7 @@ function killMonster(m) {
   gainExp(d.exp, d.jexp);
   const z = randi(d.zeny[0], d.zeny[1]);
   P.zeny += z;
-  log(`+${z} Rupiah`, "loot");
+  log(`+${z} Ruple`, "loot");
   const dropMul = 1 + derived().dropPct / 100;
   d.drops.forEach(([id, ch]) => { if (Math.random() < ch * dropMul) dropLoot(m.obj.position.x, m.obj.position.z, id); });
   (m.looted || []).forEach(id => dropLoot(m.obj.position.x, m.obj.position.z, id));
@@ -1478,7 +1478,7 @@ function talkKades() {
       P.zeny += Q.reward.zeny;
       gainExp(Q.reward.exp, Q.reward.jexp);
       Q.reward.items.forEach(([id, n]) => addItem(id, n));
-      log(`Hadiah misi: ${fmt(Q.reward.zeny)} Rupiah, ${Q.reward.exp} Base EXP, ${Q.reward.jexp} Job EXP, ` +
+      log(`Hadiah misi: ${fmt(Q.reward.zeny)} Ruple, ${Q.reward.exp} Base EXP, ${Q.reward.jexp} Job EXP, ` +
           Q.reward.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", "), "loot");
       updateHud(); renderOpenWindows(); renderHotbar(); save();
       return dialog("Pak Kades", `Terima kasih, ${P.name}! "${Q.name}" selesai.\n(Thank you! "${Q.en}" is done.)`);
@@ -1536,15 +1536,15 @@ function renderShop() {
   if (shopTab === "buy") {
     html += SHOPS[shopId].map(id => { const it = ITEMS[id];
       return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.desc}${it.jobs ? " · " + it.jobs.map(j => JOBS[j].name).join(", ") : ""}</small></span>` +
-             `<button data-buy="${id}" ${P.zeny < it.price ? "disabled" : ""}>${fmt(it.price)} Rp</button></div>`; }).join("");
+             `<button data-buy="${id}" ${P.zeny < it.price ? "disabled" : ""}>${fmt(it.price)} Ruple</button></div>`; }).join("");
   } else {
     const ids = Object.keys(P.inv).filter(id => !Object.values(P.equip).includes(id) || P.inv[id] > 1);
     html += ids.length ? ids.map(id => { const it = ITEMS[id];
       return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name} x${P.inv[id]}<small>${it.en}</small></span>` +
-             `<button data-sell="${id}">+${fmt(it.sell)} Rp</button>${P.inv[id] > 1 ? `<button data-sellall="${id}">All</button>` : ""}</div>`; }).join("")
+             `<button data-sell="${id}">+${fmt(it.sell)} Ruple</button>${P.inv[id] > 1 ? `<button data-sellall="${id}">All</button>` : ""}</div>`; }).join("")
       : `<p class="muted">Tidak ada barang untuk dijual. (Nothing to sell.)</p>`;
   }
-  html += `<div class="sep"></div>💰 ${fmt(P.zeny)} Rupiah`;
+  html += `<div class="sep"></div>💰 ${fmt(P.zeny)} Ruple`;
   w.innerHTML = html;
   w.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
   w.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
@@ -1609,21 +1609,21 @@ function renderWin(id) {
       const it = ITEMS[invSel];
       const usable = ["heal", "use", ...WEARABLE].includes(it.type);
       const label = it.type === "heal" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
-      html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Rp</span>
+      html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Ruple</span>
         <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
     } else html += `<div class="detail muted">Klik barang untuk detail, klik dua kali untuk pakai. (Click: details · double-click: use / wear.)</div>`;
   } else if (id === "equipWin") {
     const row = (slot, label) => { const e = P.equip[slot];
       return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}">Lepas</button>` : ""}</div>`; };
     html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
-    html += `<p class="muted small">Klik dua kali untuk melepas. (Double-click to take off.) Pakai perlengkapan dari Items.</p>`;
+    html += `<p class="muted small">Klik dua kali untuk melepas, pakai dari jendela Barang. (Double-click to take off; equip from Items.)</p>`;
   } else if (id === "skillWin") {
     html += `<p>Skill points: <b>${P.skillPts}</b></p>` + Object.entries(SKILLS).filter(([, sk]) => sk.job === "novice" || sk.job === P.job || sk.job === P.job1).map(([sid, sk]) => {
       const lv = P.skills[sid] || 0;
       return `<div class="list-row"><span class="ic">${icS(sid)}</span><span class="nm">${sk.name} <b>Lv${lv}/${sk.max}</b><small>${sk.en} · ${sk.desc(Math.max(1, lv))}</small></span>` +
         `<button data-learn="${sid}" ${P.skillPts < 1 || lv >= sk.max ? "disabled" : ""}>+</button>` +
         (!sk.passive && lv ? `<button data-hotskill="${sid}">F</button>` : "") + `</div>`;
-    }).join("") + `<p class="muted small">Job level up = +1 skill point. "F" puts the skill on the hotbar.</p>`;
+    }).join("") + `<p class="muted small">Naik Job Level = +1 poin skill. Tombol "F" menaruh jurus di hotbar. (Job level up = +1 skill point. "F" puts the skill on the hotbar.)</p>`;
   } else if (id === "questWin") {
     const qs = Object.entries(P.quests);
     html += qs.length ? qs.map(([qid, q]) => { const Q = QUESTS[qid];
@@ -2151,7 +2151,7 @@ function updateMonster(m, dt) {
   const scared = d.coward && m.hp < m.maxHp * 0.3;            // cowards run away when hurt
   if (m.target === "player" && scared) {
     const ax = o.position.x - me.position.x, az = o.position.z - me.position.z, al = Math.hypot(ax, az) || 1;
-    moveToward(o, o.position.x + ax / al * 3, o.position.z + az / al * 3, d.speed * 1.1, dt, 0.4); moving = true;
+    moveToward(o, o.position.x + ax / al * 3, o.position.z + az / al * 3, d.speed * 0.5, dt, 0.4); moving = true;   // fleeing while hurt: half speed
     if (distTo(o, me) > 16) { m.target = null; m.state = "idle"; }
   } else if (m.target === "player") {
     if (player.dead || distTo(o, me) > 22) { m.target = null; m.state = "idle"; }
@@ -2242,7 +2242,7 @@ const WARPS = [["sawah1", [-37, 0], 100], ["sawah3", [-37, 0], 300], ["pasar1", 
   ["hutan3", [0, 25], 900], ["pantai1", [37, 0], 600], ["rawa1", [37, 0], 1000], ["hujan1", [37, 0], 1500], ["savana1", [37, 0], 2000], ["merapi1", [0, 25], 2600]];
 function talkKusir() {
   dialog("Pak Kusir", "Mau ke mana? Delman siap berangkat!\nWhere to? My cart is ready.",
-    WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Rp`, () => {
+    WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Ruple`, () => {
       if (P.zeny < cost) return say("Pak Kusir", "Uangnya kurang, Nak. (Not enough money.)");
       P.zeny -= cost; updateHud(); loadMap(id, pos);
     }]).concat([["Tidak jadi (Never mind)", null]]));
@@ -2252,8 +2252,8 @@ function talkTailor() { dialog("Bu Penjahit", "Blangkon, baju lurik, rompi... Ma
 function talkCollector() {
   const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
   const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
-  dialog("Koh Ahong", etc.length ? `Saya beli semua barang bekasmu: ${etc.length} jenis, ${fmt(total)} Rupiah.\nI'll buy all your loot (etc items) at once.` : "Bawa taring, sisik, capit... saya beli semua!\nBring me tusks, scales, claws... I buy them all.",
-    (etc.length ? [[`Jual semua (Sell all) +${fmt(total)} Rp`, () => { etc.forEach(id => removeItem(id, P.inv[id])); P.zeny += total; log(`Menjual semua barang: +${fmt(total)} Rupiah`, "loot"); updateHud(); renderOpenWindows(); save(); }]] : [])
+  dialog("Koh Ahong", etc.length ? `Saya beli semua barang bekasmu: ${etc.length} jenis, ${fmt(total)} Ruple.\nI'll buy all your loot (etc items) at once.` : "Bawa taring, sisik, capit... saya beli semua!\nBring me tusks, scales, claws... I buy them all.",
+    (etc.length ? [[`Jual semua (Sell all) +${fmt(total)} Ruple`, () => { etc.forEach(id => removeItem(id, P.inv[id])); P.zeny += total; log(`Menjual semua barang: +${fmt(total)} Ruple`, "loot"); updateHud(); renderOpenWindows(); save(); }]] : [])
       .concat([["Beli / Jual satu-satu (Shop)", () => openShop("pengepul")], ["Tutup (Close)", null]]));
 }
 function talkGuard() {
@@ -2331,7 +2331,7 @@ function openChest(e) {
   P.zeny += R.zeny;
   R.items.forEach(([id, n]) => addItem(id, n));
   const got = R.rare.filter(([, ch]) => Math.random() < ch).map(([id]) => { addItem(id); return ITEMS[id].name; });
-  log(`Peti harta: +${fmt(R.zeny)} Rupiah, ${R.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", ")}${got.length ? ", " + got.join(", ") : ""}`, "loot");
+  log(`Peti harta: +${fmt(R.zeny)} Ruple, ${R.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", ")}${got.length ? ", " + got.join(", ") : ""}`, "loot");
   fx.sparkles(e.obj, "#ffd86b", 30, 1.4);
   removeEntity(e);
   const open = B.chest(true); open.position.copy(e.obj.position); world.add(open);
@@ -2512,7 +2512,7 @@ function rewardFrom(msg) {
   const d = MONSTERS[msg.kind];
   log(`${d.name} dikalahkan${msg.share ? " (party)" : ""}! +${msg.exp} Base EXP, +${msg.jexp} Job EXP`, "dmg");
   gainExp(msg.exp, msg.jexp);
-  if (msg.zeny) { P.zeny += msg.zeny; log(`+${msg.zeny} Rupiah`, "loot"); }
+  if (msg.zeny) { P.zeny += msg.zeny; log(`+${msg.zeny} Ruple`, "loot"); }
   if (msg.killer) P.kills++;
   if (P.run) P.run.kills++;
   trialProgress("kill", msg.kind);
@@ -2698,13 +2698,13 @@ function renderCreator(box, look, onChange) {
 const SALON_PRICE = 500;
 let salonBackup = null;
 function talkSalon() {
-  dialog("Mbak Ayu", `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Rupiah.`, [
+  dialog("Mbak Ayu", `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Ruple.`, [
     ["Ganti gaya (Change style)", () => { salonBackup = { ...P.look }; openWin("salonWin"); }], ["Tutup (Close)", null]]);
 }
 function renderSalon() {
   const w = $("salonWin");
   w.innerHTML = `<button class="x" data-close>✕</button><div id="salonCreator"></div><div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>Simpan (${SALON_PRICE} Rp)</button><button id="salonCancel">Batal</button></div>`;
+    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>Simpan (${SALON_PRICE} Ruple)</button><button id="salonCancel">Batal</button></div>`;
   const look = P.look;
   renderCreator($("salonCreator"), look, () => rebuildPlayerKeepPos());
   const restore = () => { if (salonBackup) { P.look = salonBackup; salonBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
@@ -2917,7 +2917,7 @@ function mug(m, lv) {
   if (Math.random() * 100 > lv * 10) return floatText(headPos(m), "Gagal", "miss");
   m.mugged = true;
   const z = Math.round(lv * 10 * m.def.lv * rand(0.6, 1.2));
-  P.zeny += z; floatText(headPos(m), "+" + fmt(z) + " Rp", "heal"); log(`Jambret Koin: +${fmt(z)} Rupiah!`, "loot"); updateHud();
+  P.zeny += z; floatText(headPos(m), "+" + fmt(z) + " Ruple", "heal"); log(`Jambret Koin: +${fmt(z)} Ruple!`, "loot"); updateHud();
 }
 // area skills: at the target, or around you
 function genericArea(id, lv, m, free = false) {
@@ -3044,7 +3044,7 @@ function taskText(T) {
     case "dummies": return `Pukul boneka latihan dengan api, es dan petir, ${T.n} kali masing-masing (Hit the dummies with fire, ice and lightning, ${T.n} each)`;
     case "heal": return `Sembuhkan ${T.n} warga sakit di Kota Nusa (Heal ${T.n} sick villagers in town)`;
     case "spar": return "Menangkan tanding 1 lawan 1 dengan Pak Harimau (Win a sparring match against Pak Harimau)";
-    case "sell": return `Jual barang senilai ${fmt(T.value)} Rupiah ke toko (Sell ${fmt(T.value)} Rupiah of items to shops)`;
+    case "sell": return `Jual barang senilai ${fmt(T.value)} Ruple ke toko (Sell ${fmt(T.value)} Ruple of items to shops)`;
   }
   return "";
 }
@@ -3350,8 +3350,8 @@ function talkWeaponSeller() { dialog("Bang Ucok", "Senjata untuk semua job, dari
 function talkClothSeller() { dialog("Kak Lilis", "Baju ringan, zirah berat, jubah, tameng, selendang dan sepatu.\nLight and heavy armor, robes, shields, garments and shoes.", [["Beli / Jual (Buy / Sell)", () => openShop("baju")], ["Tutup (Close)", null]]); }
 function smeltMenu(name) {
   const opts = [];
-  if ((P.inv.bijih_besi || 0) >= 5) opts.push(["5 Bijih Besi → 1 Lempeng Baja (500 Rp)", () => smelt("bijih_besi", "lempeng_baja", 500, name)]);
-  if ((P.inv.bijih_pamor || 0) >= 5) opts.push(["5 Bijih Pamor → 1 Besi Pamor (2.000 Rp)", () => smelt("bijih_pamor", "besi_pamor", 2000, name)]);
+  if ((P.inv.bijih_besi || 0) >= 5) opts.push(["5 Bijih Besi → 1 Lempeng Baja (500 Ruple)", () => smelt("bijih_besi", "lempeng_baja", 500, name)]);
+  if ((P.inv.bijih_pamor || 0) >= 5) opts.push(["5 Bijih Pamor → 1 Besi Pamor (2.000 Ruple)", () => smelt("bijih_pamor", "besi_pamor", 2000, name)]);
   if (!opts.length) return say(name, "Bawa 5 Bijih Besi atau 5 Bijih Pamor dulu.\n(Bring 5 Iron Ore or 5 Pamor Ore.)\nBijih Pamor jatuh di Gunung & Kawah dan dungeon.");
   dialog(name, "Mau melebur apa? (Smelt what?)", opts.concat([["Tutup (Close)", null]]));
 }
@@ -3373,7 +3373,7 @@ function renderSmithy() {
       const it = ITEMS[k], R = refineInfo(k), worn = Object.values(P.equip).includes(k);
       const can = R.r < 10 && (P.inv[R.mat] || 0) > 0 && P.zeny >= R.fee;
       return `<div class="list-row"><span class="ic">${icI(k)}</span><span class="nm">${it.name}${worn ? " (E)" : ""}<small>` +
-        (R.r >= 10 ? "Sudah +10 (max)" : `+${R.r + 1}: ${Math.round(R.rate * 100)}% · ${ITEMS[R.mat].name} (${P.inv[R.mat] || 0}) · ${fmt(R.fee)} Rp${R.safe ? " · aman (safe)" : " · BISA HANCUR (may break)"}`) +
+        (R.r >= 10 ? "Sudah +10 (max)" : `+${R.r + 1}: ${Math.round(R.rate * 100)}% · ${ITEMS[R.mat].name} (${P.inv[R.mat] || 0}) · ${fmt(R.fee)} Ruple${R.safe ? " · aman (safe)" : " · BISA HANCUR (may break)"}`) +
         `</small></span><button data-ref="${k}" ${can ? "" : "disabled"}>Tempa</button></div>`;
     }).join("") : `<p class="muted">Tidak ada senjata atau pelindung. (No gear to refine.)</p>`;
   } else {
@@ -3438,10 +3438,10 @@ function renderSettings() {
     opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English · as it is now") +
     opt("id", "Bahasa Indonesia", "Semua nama dan teks dalam Bahasa Indonesia") +
     opt("en", "English", "Every name and text in English") +
-    `<div class="sep"></div><p class="nolang"><b>Suara · Sound</b></p>` +
-    `<label class="list-row nolang"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
-    `<label class="list-row nolang"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
-    `<div class="sep"></div><button id="logoutBtn2" class="nolang">⏻ Keluar akun · Log out</button>`;
+    `<div class="sep"></div><p><b>Suara · Sound</b></p>` +
+    `<label class="list-row"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
+    `<label class="list-row"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
+    `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
   $("logoutBtn2").onclick = logout;
   $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
@@ -3633,4 +3633,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

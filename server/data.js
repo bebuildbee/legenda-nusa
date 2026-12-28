@@ -82,6 +82,8 @@ for (const [id, m] of Object.entries(MONSTER_DB)) {
   const fl = spec.fly ?? FLOAT[spec.k] ?? 0;
   MONSTERS[id] = { ...m, en, float: fl, style: spec.k === "human" || spec.k === "hairy" || spec.k === "ape" ? "brawler" : spec.k === "ghost" ? "magic" : spec.k === "statue" || spec.k === "golem" ? "heavy" : spec.k === "tuyul" ? "twin" : undefined };
 }
+// the old web-game weapons named their job in the description; the shop already lists the jobs
+for (const it of Object.values(ITEMS)) if (it.desc) it.desc = it.desc.replace(/ · (Pendekar|Dukun|Pemburu|Maling|Tabib|Saudagar)$/, "");
 // database items join the original web-game items (same id = the database version wins, keeping its icon)
 for (const [id, it] of Object.entries(ITEM_DB)) ITEMS[id] = { ...(ITEMS[id] || {}), ...it };
 
@@ -142,6 +144,18 @@ export const JOBS = {
 for (const [id, J] of Object.entries(JOBS2)) JOBS[id] = { ...J, tier: 2 };
 for (const [id, J] of Object.entries(JOBS)) { if (!J.tier) J.tier = id === "novice" ? 0 : 1; if (JOB1_BONUS[id]) J.bonus = JOB1_BONUS[id]; if (STYLE_BY_1[id]) J.styleBy = STYLE_BY_1[id]; }
 Object.assign(SKILLS, SKILLS2);
+const DESC_ID = {
+  pendekar: "Petarung pedang silat. HP tinggi, kombo pedang 3 pukulan", dukun: "Pemanggil roh. Menembak bola sihir dari jauh, kerusakan sihir besar",
+  pemburu: "Pemburu busur bambu. Menembak dari jauh", maling: "Pencuri pisau kembar yang cepat. Menyerang dua kali, sering menghindar",
+  tabib: "Penyembuh bertongkat. Menyembuhkan dan memberi berkah", saudagar: "Pedagang dengan kapak dan gerobak. Pukulan berat, putaran area",
+  jagal: "Pembunuh yang meledak-ledak dengan cakar atau pisau kembar. Racun dan kecepatan kilat", penyamun: "Penyamun licik: tikam dari belakang, curi koin, lucuti senjata musuh",
+  jawara: "Jagoan kampung dengan tombak atau golok besar. Serangan area besar", ksatria: "Pembawa perisai suci. Membuat pingsan dengan perisai, menyerang dengan cahaya",
+  pemburu2: "Pemburu dengan elang, jebakan dan jangkauan jauh", pengelana: "Pengelana pemusik. Lagunya memperkuat seluruh party",
+  juragan: "Pandai besi ulung. Menempa lebih baik, menghantam tanah", apoteker: "Peracik ramuan. Botol asam, botol api dan lemparan penyembuh",
+  penyihir: "Penguasa unsur: hujan meteor, badai salju dan petir berantai", peramal: "Peramal yang melempar kartu dan memberkati senjata dengan unsur",
+  tabib2: "Penyembuh utama: lingkar penyembuh, perisai cahaya, mengusir roh", pesilat: "Petarung silat tangan kosong. Kombo berantai dan pukulan tenaga dalam",
+};
+for (const [id, d] of Object.entries(DESC_ID)) if (JOBS[id]?.desc) JOBS[id].desc = `${d}. (${JOBS[id].desc})`;
 export { PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ };
 
 // Pak Kades's quest chain, area by area. [id, monster, count, needs]

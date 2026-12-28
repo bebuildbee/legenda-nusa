@@ -151,6 +151,7 @@ def card_bonus(eff):
     return b
 for r in d["Jimat Cards"][1:]:
     name, cslot, eff, mon, rate = r[:5]
+    eff = eff.replace("Koin", "Ruple")
     iid = slug(name)
     items[iid] = {"name": name, "en": "Jimat card · " + cslot, "type": "card", "cslot": CSLOT[cslot], "bonus": card_bonus(eff),
                   "price": 0, "sell": 10, "desc": f"Jimat card ({cslot}): {eff}", "monster": slug(mon)}

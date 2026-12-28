@@ -326,3 +326,6 @@ body.lang-en .lbl.tr .en { display: none; }
 #mapToggle { float: right; margin: -2px -4px 2px 4px; padding: 1px 5px; min-height: 0 !important; display: flex; align-items: center; gap: 2px; font-size: 10px; line-height: 1; }
 #mapToggle i { font-style: normal; }
 #mapInfo.nomap #minimap, #mapInfo.nomap #mapCoord { display: none; }
+
+body:not(.lang-id) .help-id { display: none; }
+body.lang-id .help-en { display: none; }

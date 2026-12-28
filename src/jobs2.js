@@ -100,7 +100,7 @@ export const SKILLS2 = {
   tusuk_punggung: sk("penyamun", "Tusuk Punggung", "Back Stab", "🔪", 10, { kind: "hit", target: true, range: 1.7, sp: () => 16, mult: R(3.0, 0.4),
                   neverMiss: true, anim: "dash", dash: true, color: "#ffffff", desc: lv => `Slip behind and stab: ${300 + 40 * lv}% damage. Never misses.` }),
   jambret_koin: sk("penyamun", "Jambret Koin", "Mug", "💰", 10, { kind: "hit", target: true, range: 1.7, sp: () => 15, mult: () => 0.6,
-                  anim: "dash", dash: true, steal: "zeny", color: "#ffd86b", desc: lv => `Snatch coins: ${lv * 10}% chance to steal Rupiah (Lv x 10 x monster level).` }),
+                  anim: "dash", dash: true, steal: "zeny", color: "#ffd86b", desc: lv => `Snatch coins: ${lv * 10}% chance to steal Ruple (Lv x 10 x monster level).` }),
   lucuti_senjata: sk("penyamun", "Lucuti Senjata", "Strip Weapon", "🚫", 5, { kind: "hit", target: true, range: 1.7, sp: R(15, 2), mult: () => 0.3,
                   anim: "doublestab", weaken: lv => 15 + 5 * lv, color: "#c0c6ce", desc: lv => `Knock the weapon away: target ATK -${15 + 5 * lv}% for 20s.` }),
   // ---- Jawara ----
@@ -235,7 +235,7 @@ export const TRIALS1 = {
   pendekar: { bring: [], tasks: [{ kind: "kill", mon: "kambing_ngamuk", n: 6 }], text: "Seorang Pendekar tidak gentar. Kalahkan 6 Kambing Ngamuk di sawah." },
   maling:   { bring: [], tasks: [{ kind: "kill", mon: "tikus_sawah", n: 12, min: 6 }], text: "Maling harus cepat. Kalahkan 12 Tikus Sawah dalam 6 menit." },
   pemburu:  { bring: [], tasks: [{ kind: "kill", mon: "capung", n: 10 }], text: "Pemanah membidik yang terbang. Jatuhkan 10 Capung di sawah." },
-  saudagar: { bring: [["bulu_ayam", 5], ["botol_plastik", 3]], tasks: [{ kind: "sell", value: 300 }], text: "Makelar paham harga. Bawa 5 Bulu Ayam dan 3 Botol Plastik, lalu jual barang senilai 300 Rupiah ke toko." },
+  saudagar: { bring: [["bulu_ayam", 5], ["botol_plastik", 3]], tasks: [{ kind: "sell", value: 300 }], text: "Makelar paham harga. Bawa 5 Bulu Ayam dan 3 Botol Plastik, lalu jual barang senilai 300 Ruple ke toko." },
   dukun:    { bring: [], tasks: [{ kind: "quiz", set: "element", n: 3 }], text: "Pawang membaca alam. Jawab 3 pertanyaan tentang unsur." },
   tabib:    { bring: [["daun_kering", 3]], tasks: [{ kind: "spots", n: 3, sec: 10, map: "kota" }], text: "Pertapa berdoa di tempat suci. Bawa 3 Daun Kering, lalu semedi 10 detik di 3 tanda bercahaya di kota." },
 };
@@ -256,7 +256,7 @@ export const TRIALS2 = {
 export const HERB_QUIZ = [
   ["Jamu apa yang memulihkan HP paling sedikit?\n(Which jamu restores the least HP?)", ["Jamu Merah", "Jamu Kuning", "Jamu Putih"], 0],
   ["Jamu Hijau menyembuhkan apa?\n(What does Jamu Hijau cure?)", ["Racun, buta, bisu (poison, blind, silence)", "Patah tulang (broken bones)", "Lapar (hunger)"], 0],
-  ["Jamu Ajaib memulihkan apa?\n(What does Jamu Ajaib restore?)", ["SP", "HP", "Rupiah"], 0],
+  ["Jamu Ajaib memulihkan apa?\n(What does Jamu Ajaib restore?)", ["SP", "HP", "Ruple"], 0],
   ["Daun Sirih Ajaib menambah apa?\n(What does Daun Sirih Ajaib raise?)", ["FLEE", "ATK", "Berat (weight)"], 0],
   ["Wedang Jahe menambah apa?\n(What does Wedang Jahe raise?)", ["Max HP +10%", "Max SP +50%", "Kecepatan (speed)"], 0],
   ["Balsem Macan menyembuhkan apa?\n(What does Balsem Macan cure?)", ["Semua penyakit status (all ailments)", "Hanya pusing (only dizziness)", "Tidak ada (nothing)"], 0],

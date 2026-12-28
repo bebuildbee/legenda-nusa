@@ -156,7 +156,7 @@ function tickMonster(inst, m, alive) {
   if (target && d.coward && m.hp < m.maxHp * 0.3) {
     // cowards run away when badly hurt
     const dx = m.x - target.x, dz = m.z - target.z, l = Math.hypot(dx, dz) || 1;
-    m.mv = !moveToward(inst, m, m.x + dx / l * 4, m.z + dz / l * 4, d.speed * speedK, TICK); m.dirty = true;
+    m.mv = !moveToward(inst, m, m.x + dx / l * 4, m.z + dz / l * 4, d.speed * speedK * 0.5, TICK); m.dirty = true;   // fleeing: half speed
   } else if (target) {
     if (dist(m, target) > d.range) { m.mv = !moveToward(inst, m, target.x, target.z, d.speed * speedK, TICK); m.dirty = true; }
     else {

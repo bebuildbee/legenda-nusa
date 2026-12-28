@@ -25,7 +25,7 @@
   <div class="bar-row"><span>SP</span><div class="bar sp"><i id="spBar"></i><b id="spText"></b></div></div>
   <div class="lv-row"><span>Base Lv. <b id="baseLv">1</b></span><div class="bar exp"><i id="bexpBar"></i></div><em id="bexpPct">0%</em></div>
   <div class="lv-row"><span>Job Lv. <b id="jobLv">1</b></span><div class="bar exp job"><i id="jexpBar"></i></div><em id="jexpPct">0%</em></div>
-  <div class="zeny">💰 <b id="zeny">0</b> Rupiah</div>
+  <div class="zeny">💰 <b id="zeny">0</b> Ruple</div>
 </div>
 
 <!-- top-right: map name + menu buttons -->
@@ -35,15 +35,15 @@
   <canvas id="minimap" title="Peta (Map) · klik untuk berjalan ke sana"></canvas>
   <div class="menu-btns">
     <button data-win="statWin" title="Status (Alt+A)">Status</button>
-    <button data-win="invWin" title="Items (Alt+E)">Items</button>
-    <button data-win="equipWin" title="Equipment (Alt+Q)">Equip</button>
-    <button data-win="skillWin" title="Skills (Alt+S)">Skills</button>
-    <button data-win="questWin" title="Quests (Alt+U)">Quest</button>
-    <button data-win="helpWin" title="Help (Alt+H)">Help</button>
-    <button id="sitBtn" title="Duduk / Berdiri (Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span>Duduk</span></button>
-    <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Atur</span></button>
+    <button data-win="invWin" title="Items (Alt+E)" data-id="Barang">Items</button>
+    <button data-win="equipWin" title="Equipment (Alt+Q)" data-id="Pakai">Equip</button>
+    <button data-win="skillWin" title="Skills (Alt+S)" data-id="Jurus">Skills</button>
+    <button data-win="questWin" title="Quests (Alt+U)" data-id="Misi">Quest</button>
+    <button data-win="helpWin" title="Help (Alt+H)" data-id="Bantuan">Help</button>
+    <button id="sitBtn" title="Duduk / Berdiri (Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span data-en="Sit">Duduk</span></button>
+    <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span data-en="Settings">Atur</span></button>
     <button id="logoutBtn" title="Keluar (Log out)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg><span data-en="Log out">Keluar</span></button>
-    <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>Full</span></button>
+    <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-id="Penuh">Full</span></button>
   </div>
 </div>
 
@@ -69,7 +69,7 @@
 <div class="win panel" id="setWin" data-title="Pengaturan · Settings"></div>
 <div class="win panel" id="salonWin" data-title="Salon Mbak Ayu"></div>
 <div class="win panel" id="helpWin" data-title="How to play (Alt+H)">
-  <div class="help">
+  <div class="help help-en">
     <p><b>Move:</b> click the ground (hold to keep walking).</p>
     <p><b>Attack:</b> click a monster. You keep attacking until it falls.</p>
     <p><b>Skills / items:</b> press <b>F1 - F9</b>. A skill that needs a target: press the key, then click the monster.</p>
@@ -90,6 +90,28 @@
     <p><b>Windows:</b> Alt+A Status, Alt+E Items, Alt+Q Equip, Alt+S Skills, Alt+U Quests, Esc closes.</p>
     <p class="muted">Progress saves automatically in this browser.</p>
   </div>
+  <div class="help help-id nolang">
+    <p><b>Jalan:</b> klik tanah (tahan untuk terus berjalan).</p>
+    <p><b>Serang:</b> klik monster. Kamu terus menyerang sampai monster itu kalah.</p>
+    <p><b>Jurus / barang:</b> tekan <b>F1 - F9</b>. Jurus yang butuh target: tekan tombolnya, lalu klik monster.</p>
+    <p><b>Ambil barang:</b> klik barang di tanah.</p>
+    <p><b>Bicara:</b> klik NPC.</p>
+    <p><b>Duduk (pulih lebih cepat):</b> tombol Duduk (kanan atas) atau Insert. <b>Di HP:</b> tombol Serang menyerang monster terdekat, Ambil memungut barang di dekatmu.</p>
+    <p><b>Peta:</b> kanan atas. Klik atau ketuk untuk berjalan ke sana. Merah = monster agresif, oranye = pasif, biru = NPC, ungu = portal. Tombol peta menyembunyikan peta.</p>
+    <p><b>Dunia:</b> makin jauh dari Kota Nusa, makin kuat monsternya. Timur: Sawah Pinggir (Lv 1-5), Pematang Sawah, Desa Ujung. Selatan: Gang Pasar (Lv 10-16), Pasar Raya, Terminal Bus. Utara: Tepi Hutan Jawa (Lv 20+), Hutan Jati, Hutan Dalam, lalu Gunung Merapi. Barat: pantai, rawa, rimba dan savana. Pak Kusir di kota bisa mengantarmu dengan bayaran.</p>
+    <p><b>Dungeon:</b> Rumah Kosong (Hutan Jati), Candi Agung (Hutan Dalam), Gua Segara (Karang Selatan), Rimba Kalimantan dan Lembah Sumatra (Rimba Raya), Pura Leak (Lembah Komodo), Kawah Gunung (Puncak Merapi). Penjaga di pintu juga membuka run party berwaktu.</p>
+    <p><b>Job:</b> Job Lv 10: Guru Silat memberi ujian job pertama. Job Lv 40: para guru di Balai Kota (tenggara kota) memberi ujian job kedua.</p>
+    <p><b>Bos lapangan:</b> satu di peta terakhir tiap daerah, muncul lagi 1 jam setelah kalah. Tanya Pak Polisi untuk waktunya.</p>
+    <p><b>Peliharaan, tempa, jimat:</b> Mbak Rina menjual barang penjinak dan makanan peliharaan. Pak Pandai Besi dan Mbah Pande menempa perlengkapan. Senjata dan baju dijual di Toko Senjata & Baju. Klik dua kali kartu jimat untuk memasangnya di slot kosong.</p>
+    <p><b>Perintah chat:</b> /unstuck pindah ke tempat terbuka · /town kembali ke Kota Nusa · online: /p party · /a semua · /w nama · /invite nama · /leave · /who</p>
+    <p><b>Pengaturan:</b> tombol Atur: bahasa, suara, dan keluar akun.</p>
+    <p><b>Barang:</b> klik dua kali untuk memakai, klik dua kali di Perlengkapan untuk melepas.</p>
+    <p><b>Kamera:</b> tahan tombol kanan dan geser: kiri/kanan untuk memutar, atas/bawah untuk memiringkan, roda mouse untuk zoom.</p>
+    <p><b>HP / tablet (mendatar):</b> separuh kiri layar adalah stik analog: geser untuk berjalan. Separuh kanan: geser untuk memutar kamera, dua jari untuk zoom. Ketuk untuk menyerang, bicara, memungut atau berjalan.</p>
+    <p><b>Jendela:</b> Alt+A Status, Alt+E Barang, Alt+Q Perlengkapan, Alt+S Jurus, Alt+U Misi, Esc menutup.</p>
+    <p class="muted">Progres tersimpan otomatis.</p>
+  </div>
+
 </div>
 
 <!-- NPC dialogue, RO style -->
@@ -110,15 +132,15 @@
       <input id="passInput" type="password" maxlength="64" placeholder="Password" autocomplete="current-password">
       <div class="login-btns"><button id="loginBtn">Masuk (Login)</button><button id="registerBtn" class="secondary">Daftar (Register)</button></div>
       <p id="loginStatus" class="muted small"></p>
-      <p class="small"><a href="#" id="offlineLink">Main offline (single player, saved in this browser)</a></p>
+      <p class="small"><a href="#" id="offlineLink" data-id="Main offline (sendiri, tersimpan di browser ini)" data-en="Play offline (single player, saved in this browser)">Main offline (single player, saved in this browser)</a></p>
     </div>
     <div id="offlineBox" style="display:none">
       <input id="nameInput" maxlength="16" placeholder="Character name">
       <div id="creator"></div>
       <button id="startBtn">Mulai (Start)</button>
-      <button id="newBtn" class="secondary">New character</button>
+      <button id="newBtn" class="secondary" data-id="Karakter baru">New character</button>
     </div>
-    <p class="muted small">Drag on the right to turn your character · PC (mouse + keyboard) or phone / tablet in landscape</p>
+    <p class="muted small" data-id="Geser di kanan untuk memutar karaktermu · PC (mouse + keyboard) atau HP / tablet mendatar">Drag on the right to turn your character · PC (mouse + keyboard) or phone / tablet in landscape</p>
   </div>
 </div>
 
