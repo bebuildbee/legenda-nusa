@@ -190,6 +190,9 @@ const MA = {
       : { outfit: "tabib", shirt: "#f2efe6", pants: "#d9d3c2", robe: "#e9e3d2", skin: "#b88a5a", look: { gender: "m", hair: 5, hairColor: 5, face: 4 } };
     addNPC("keeper_" + kind, D.keeper, D.keeperEn, x, z, look, () => talkDungeon(kind), Math.PI / 2);
   },
+  caveKeeper: (x, z) => addNPC("keeper_gua", "Mbah Darmo", "Cave Keeper", x, z,
+    { shirt: "#3a3a2a", pants: "#2a2a22", hat: "blangkon", hatColor: "#4a3a2a", skin: "#9a6a4a", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 4 } },
+    () => say("Mbah Darmo", "Semua hantu Nusantara berkumpul di Gua Hantu.\nB1: Tuyul (Lv 3-16) · B2: Pocong, Kuntilanak, Banaspati (Lv 16-27) · B3: Leak, Genderuwo, dan Buto Ijo (Lv 24-32).\nPenyembuhan Tabib membakar mereka!\n(Every ghost of Nusantara gathers in the Haunted Cave. A Tabib's Heal burns them!)"), Math.PI / 2),
   caveMouth: (x, z) => {
     for (let i = 0; i < 7; i++) {
       const a = Math.PI / 2 + (i - 3) * 0.42;
@@ -198,7 +201,7 @@ const MA = {
     const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: "#05040a" }));
     mouth.position.set(x, 0.02, z + 0.6); world.add(mouth);
     addObstacle(B.torch(), x - 2.6, z + 1.4, 0.3); addObstacle(B.torch(), x + 2.6, z + 1.4, 0.3);
-    addPortal(x, z + 1.4, "@gua", null, "Gua Hantu", "Haunted Cave", "#ff6a5a");
+    addPortal(x, z + 1.4, "gua1", [0, 22], "Gua Hantu", "Haunted Cave · ghosts and spirits", "#ff6a5a");
   },
   sea: (x, z, w, d) => {
     const t = TEX.water().clone(); t.needsUpdate = true; t.repeat.set(w / 10, d / 10);
@@ -854,7 +857,7 @@ function killMonster(m) {
   if (player.target === m) player.target = null;
   if (m.slamRing) { world.remove(...m.slamRing); m.slamRing = null; }
   if (MAPS[mapId].dungeon) { if (P.run) P.run.kills++; setTimeout(checkFloorClear, 400); }
-  else respawnQueue.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: d.boss ? 300 : rand(12, 22) });
+  else respawnQueue.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: d.boss ? 1800 : rand(12, 22) });
   updateHud();
   renderOpenWindows();
 }

@@ -202,7 +202,7 @@ function killMonster(inst, m) {
       toInst(inst, { t: "clear", floor: inst.info.floor, last });
       if (run && last) run.done = true;
     }
-  } else inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: m.def.boss ? 300 : rand(12, 22) });
+  } else inst.respawn.push({ kind: m.kind, xr: m.range[0], zr: m.range[1], t: m.def.boss ? 1800 : rand(12, 22) });
 }
 
 // ------------------------------------------------------------------ players

@@ -111,7 +111,7 @@ export function createMaps(A) {
     for (let i = 0; i < 14; i++) { const [x, z] = A.freeSpot({ x: 50, z: 40 }, forestFree, 1.2); A.obstacle(E.rock(rand(0.7, 1.4)), x, z, 0.8); }
     // the Haunted Cave entrance: a rocky mound with a dark mouth, torches and the keeper
     A.caveMouth(40, -11);
-    A.dungeonKeeper("gua", 36, -6);
+    A.caveKeeper(36, -6);
     A.portal(path(38), 38, "kota", [0, -36], "Ke Kota Nusa", "To Nusa Town");
     A.portal(path(-38), -38, "merapi", [0, 34], "Ke Kaki Merapi", "To Merapi Foothills");
     A.decorate({ x: 50, z: 40 }, forestFree, { bush: 30, stump: 10, moss: 30, grass: 2600 });
@@ -166,10 +166,10 @@ export function createMaps(A) {
   }
 
   // ---------------------------------------------------------------- dungeon floors
-  function dungeonFloor(kind, floor) {
+  function dungeonFloor(kind, floor, size) {
     return () => {
       E.reseed(100 + floor * 7 + (kind === "gua" ? 0 : 50));
-      const half = floor === 3 ? 20 : 26;
+      const half = size || (floor === 3 ? 20 : 26);
       A.setBounds(half, half);
       A.ground(half * 2 + 30, half * 2 + 30, kind === "gua" ? "rock" : "temple", kind === "gua" ? 6 : 8);
       // walls all around
@@ -187,9 +187,9 @@ export function createMaps(A) {
       }
       A.torchLights(torches.slice(0, 5));
       if (kind === "gua") {
-        for (let i = 0; i < 20; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 6, 1.5); A.obstacle(B.stalagmite(rand(0.8, 1.6)), x, z, 0.9); }
-        for (let i = 0; i < 10; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 6, 1.2); A.obstacle(E.rock(rand(0.8, 1.6)), x, z, 0.8); }
-        for (let i = 0; i < 16; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 5, 0.6); A.obstacle(E.rock(rand(0.3, 0.6), false), x, z, 0.4); }
+        for (let i = 0; i < 20; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 6 && !(Math.abs(x) < 5 && Math.abs(z) > 17), 1.5); A.obstacle(B.stalagmite(rand(0.8, 1.6)), x, z, 0.9); }
+        for (let i = 0; i < 10; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 6 && !(Math.abs(x) < 5 && Math.abs(z) > 17), 1.2); A.obstacle(E.rock(rand(0.8, 1.6)), x, z, 0.8); }
+        for (let i = 0; i < 16; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.hypot(x, z) > 5 && !(Math.abs(x) < 5 && Math.abs(z) > 17), 0.6); A.obstacle(E.rock(rand(0.3, 0.6), false), x, z, 0.4); }
       } else {
         for (let i = 0; i < 4; i++) for (const s of [-1, 1]) A.obstacle(B.templePillar(rand(4, 5.5)), s * 8, -half + 6 + i * ((half * 2 - 12) / 3), 0.8);
         for (let i = 0; i < 6; i++) { const [x, z] = A.freeSpot({ x: half - 2, z: half - 2 }, (x, z) => Math.abs(x) > 11, 1.6); A.obstacle(i % 2 ? B.stupa(rand(0.9, 1.3)) : B.brokenStatue(), x, z, 1.1); }
@@ -198,25 +198,35 @@ export function createMaps(A) {
     };
   }
 
+  // open cave floors: portal up near the top edge, down near the bottom
+  function caveFloor(floor) {
+    const build = dungeonFloor("gua", floor, 27);
+    return () => {
+      build();
+      if (floor === 1) A.portal(0, 25, "hutan", [37, -6], "Keluar ke Hutan Bambu", "Exit to Bamboo Forest", "#8fe0ff");
+      else A.portal(0, 25, "gua" + (floor - 1), [0, -22], `Naik ke B${floor - 1}`, `Up to Floor ${floor - 1}`, "#8fe0ff");
+      if (floor < 3) A.portal(0, -25, "gua" + (floor + 1), [0, 22], `Turun ke B${floor + 1}`, `Down to Floor ${floor + 1}`, "#ff6a5a");
+    };
+  }
   const dark = { hemi: 0.55, sun: 0.5, fog: [18, 55] };
   const MAPS = {
     kota: { name: "Kota Nusa", en: "Nusa Town", build: buildTown, sky: "#9fd3f0", spawns: [], town: true },
     sawah: { name: "Sawah Pinggiran", en: "Outskirt Paddies", lv: "1-9", build: buildField, sky: "#a7dcf2",
-             spawns: [["ayam", 14, [-46, 0], [-20, 34]], ["tuyul", 9, [-10, 26], [-30, 30]],
+             spawns: [["ayam", 18, [-46, 10], [-30, 34]],
                       ["preman_pasar", 9, [18, 46], [-32, 32]], ["preman_terminal", 3, [44, 56], [-30, 30]]] },
     hutan: { name: "Hutan Bambu", en: "Bamboo Forest", lv: "8-15", build: buildForest, sky: "#b8dcc8", light: { hemi: 1.0, sun: 1.6, fog: [40, 100] },
              spawns: [["monyet", 14, [-46, 46], [8, 36]], ["babi_hutan", 10, [-46, 46], [-30, 20]], ["ular_sawah", 9, [-46, 20], [-36, -4]]] },
     pantai: { name: "Pantai Selatan", en: "South Beach", lv: "14-22", build: buildBeach, sky: "#9fd8f4",
               spawns: [["kepiting", 14, [-48, 30], [8, 24]], ["ubur_ubur", 9, [-48, 48], [18, 28]], ["bajak_laut", 9, [-48, -10], [-26, 26]]] },
     merapi: { name: "Kaki Merapi", en: "Merapi Foothills", lv: "22-32", build: buildMerapi, sky: "#c9b8a8", light: { hemi: 0.95, sun: 1.7, fog: [45, 120] },
-              spawns: [["komodo", 10, [-10, 46], [-36, 36]], ["banaspati", 10, [-46, 46], [-36, 10]], ["genderuwo", 7, [-46, 46], [10, 36]]] },
-    // dungeon floors: no respawns, the next floor opens when the floor is clear
-    gua1: { name: "Gua Hantu B1", en: "Haunted Cave, Floor 1", build: dungeonFloor("gua", 1), sky: "#141018", light: dark, dungeon: "gua", floor: 1,
-            spawns: [["tuyul_hitam", 8, [-22, 22], [-22, 22]], ["pocong", 8, [-22, 22], [-22, 22]]] },
-    gua2: { name: "Gua Hantu B2", en: "Haunted Cave, Floor 2", build: dungeonFloor("gua", 2), sky: "#100c14", light: dark, dungeon: "gua", floor: 2,
-            spawns: [["pocong", 6, [-22, 22], [-22, 22]], ["kuntilanak", 6, [-22, 22], [-22, 22]], ["leak", 5, [-22, 22], [-22, 22]]] },
-    gua3: { name: "Sarang Buto Ijo", en: "Lair of the Green Giant", build: dungeonFloor("gua", 3), sky: "#0c0a10", light: dark, dungeon: "gua", floor: 3,
-            spawns: [["buto_ijo", 1, [-3, 3], [-12, -8]], ["pocong", 4, [-16, 16], [-16, 0]]] },
+              spawns: [["komodo", 16, [-46, 46], [-36, 36]], ["arca", 5, [-46, -14], [-36, -8]]] },
+    // Gua Hantu: an open, Payon-style dungeon where every ghost and spirit lives. Monsters respawn.
+    gua1: { name: "Gua Hantu B1", en: "Haunted Cave, Floor 1", lv: "3-16", build: caveFloor(1), sky: "#141018", light: dark, cave: true,
+            spawns: [["tuyul", 16, [-24, 24], [-24, 14]], ["tuyul_hitam", 6, [-24, 24], [-24, -8]]] },
+    gua2: { name: "Gua Hantu B2", en: "Haunted Cave, Floor 2", lv: "16-27", build: caveFloor(2), sky: "#100c14", light: dark, cave: true,
+            spawns: [["pocong", 10, [-24, 24], [-24, 14]], ["kuntilanak", 7, [-24, 24], [-24, 14]], ["banaspati", 6, [-24, 24], [-24, 14]]] },
+    gua3: { name: "Gua Hantu B3", en: "Haunted Cave, Floor 3 · Lair of Buto Ijo", lv: "24-32", build: caveFloor(3), sky: "#0c0a10", light: dark, cave: true,
+            spawns: [["leak", 7, [-24, 24], [-24, 14]], ["genderuwo", 7, [-24, 24], [-24, 14]], ["kuntilanak", 4, [-24, 24], [-24, 14]], ["buto_ijo", 1, [-4, 4], [-20, -16]]] },
     candi1: { name: "Candi Kuno I", en: "Ancient Temple, Court 1", build: dungeonFloor("candi", 1), sky: "#2a2420", light: { hemi: 0.7, sun: 0.8, fog: [22, 65] }, dungeon: "candi", floor: 1,
               spawns: [["arca", 7, [-22, 22], [-22, 22]], ["banaspati", 5, [-22, 22], [-22, 22]]] },
     candi2: { name: "Candi Kuno II", en: "Ancient Temple, Court 2", build: dungeonFloor("candi", 2), sky: "#241e1a", light: { hemi: 0.65, sun: 0.75, fog: [22, 65] }, dungeon: "candi", floor: 2,
@@ -228,9 +238,6 @@ export function createMaps(A) {
 }
 
 export const DUNGEONS = {
-  gua: { name: "Gua Hantu", en: "Haunted Cave", minLv: 15, floors: ["gua1", "gua2", "gua3"], exit: ["hutan", [34, -8]],
-         keeper: "Mbah Darmo", keeperEn: "Cave Keeper",
-         reward: { zeny: 3000, items: [["kue_lapis", 3], ["es_dawet", 2]], rare: [["mutiara", 0.5], ["topeng_kayu", 0.15], ["keris", 0.08]] } },
   candi: { name: "Candi Kuno", en: "Ancient Temple", minLv: 28, floors: ["candi1", "candi2", "candi3"], exit: ["merapi", [-26, -18]],
            keeper: "Resi Wiku", keeperEn: "Temple Sage",
            reward: { zeny: 9000, items: [["kue_lapis", 5], ["es_dawet", 4]], rare: [["sisik_naga", 0.6], ["golok_lava", 0.2], ["zirah_garuda", 0.08]] } },
