@@ -106,7 +106,7 @@ export function initI18n(sources) {
   pairRe = new RegExp(PAIRS.map(([i, e]) => `${esc(i)}(?:\\s*·\\s*|\\s*\\()${esc(e)}\\)?`).join("|"), "g");
   nameReEn = new RegExp(`(?<![\\w])(?:${PAIRS.map(([i]) => esc(i)).join("|")})(?![\\w])`, "g");
   enNameRe = new RegExp(`(?<![\\w])(?:${[...EN2ID.keys()].sort((a, b) => b.length - a.length).map(esc).join("|")})(?![\\w])`);
-  phraseRe = new RegExp(`(?<![\\w])(?:${PHRASE_EN.map(([i]) => esc(i)).sort((a, b) => b.length - a.length).join("|")})(?![\\w])`, "g");
+  phraseRe = new RegExp(`(?<![\\w])(?:${PHRASE_EN.map(([i]) => esc(i) + (/\w$/.test(i) ? "(?![\\w])" : "")).sort((a, b) => b.length - a.length).join("|")})`, "g");
   applyBodyClass();
 }
 const PH = new Map(PHRASE_EN);
@@ -133,6 +133,10 @@ export function tr(text) {
     if (hasEn && hasId) s = lines.filter((l, i) => kind[i] !== (mode === "id" ? "en" : "id")).map(l => (mode === "en" ? l.trim().replace(/^\((.*)\)$/, "$1") : l)).join("\n");
   } else if (/^\(.*\)$/.test(s.trim()) && isEn(s) && mode === "id") return "";
   if (mode === "en") for (const [re, out] of TEMPL_EN) s = s.replace(re, out);
+  // a whole label or button written "Indonesian (English)"
+  const whole = s.match(/^(\s*)([^()\n]+?)\s+\(([^()\n]+)\)(\s*)$/);
+  if (whole && score(whole[3])[1] === 0 && !/^\s*(lv|\+|\d|e\b|run\b)/i.test(whole[3]) && /[a-z]{3}/i.test(whole[3]) && (isId(whole[2]) || score(whole[2])[0] === 0))
+    return whole[1] + (mode === "en" ? whole[3] : whole[2]) + whole[4];
   // 3. "Indonesian (English)" inside a line
   s = s.replace(/([^()\n·|]*?)\s*\(([^()\n]{2,})\)/g, (m, before, inner) => {
     if (!isEn(inner) || /^\s*(lv|\+|\d)/i.test(inner)) return m;

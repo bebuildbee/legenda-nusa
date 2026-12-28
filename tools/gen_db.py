@@ -33,6 +33,7 @@ items = {}
 for r in d["Consumables"][1:]:
     name, typ, eff, price, weight, source = r[:6]
     iid = item_id(name)
+    eff = re.sub(r";\s*Lempar Barang ammo \(damage = weight\)", "", eff or "")      # that detail belongs to the skill
     it = {"name": name, "en": eff, "price": int(price or 0), "sell": max(1, int((price or 0) / 2)), "w": weight}
     m = re.search(r"Restore (\d+) HP", eff or ""); m2 = re.search(r"Restore (\d+) SP", eff or ""); m3 = re.search(r"(\d+) SP and (\d+) HP", eff or "")
     if typ == "Healing":
@@ -72,7 +73,7 @@ for r in d["Weapons"][1:]:
     if typ == "Belati" and req >= 55: mesh = "keris"
     if typ == "Tongkat" and req >= 40: mesh = "tongkat_sihir"
     it = {"name": name, "en": typ, "type": "weapon", "atk": int(atk), "reqLv": int(req), "price": int(price or 0),
-          "sell": max(1, int((price or (atk * 400)) / 2)), "jobs": js, "mesh": mesh, "wtype": typ,
+          "sell": max(1, int((price or (atk * 400)) / 2)), "jobs": js, "mesh": mesh, "wtype": typ, "w": weight,
           "desc": f"{typ} · ATK {int(atk)}" + (f", MATK {int(matk)}" if matk else "") + f" · Lv {int(req)}+" + (f" · {special}" if special else "")}
     if matk: it["matk"] = int(matk)
     if typ == "Busur": it["hand"] = "left"

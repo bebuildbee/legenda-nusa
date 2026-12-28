@@ -271,6 +271,10 @@ const MA = {
   area: () => ({ x: bounds.x, z: bounds.z }),
   refiner: (x, z) => addNPC("pande", "Mbah Pande", "Master Smith · Refine", x, z,
     { outfit: "saudagar", shirt: "#5a3a22", pants: "#2a2420", skin: "#8f5d3a", hat: "blangkon", hatColor: "#3a2a1a", look: { gender: "m", hair: 0, hairColor: 6, face: 4 } }, () => talkRefiner("Mbah Pande"), 0),
+  shopNPCs: () => {
+    addNPC("ucok", "Bang Ucok", "Penjual Senjata · Weapon Seller", -4.5, -3.5, { shirt: "#3a3a3e", pants: "#2a2a2a", skin: "#9a6440", hat: "bandana", hatColor: "#b8322a", look: { gender: "m", hair: 10, hairColor: 0, face: 1 }, weapon: "golok" }, talkWeaponSeller, 0);
+    addNPC("lilis", "Kak Lilis", "Penjual Baju · Clothing Seller", 4.5, -3.5, { shirt: "#c96a8a", pants: "#3a2a4a", robe: "#8a3a5a", skin: "#e0b48a", look: { gender: "f", hair: 12, hairColor: 2, face: 3 } }, talkClothSeller, 0);
+  },
   petNpc: (x, z) => addNPC("rina", "Mbak Rina", "Pet Tamer", x, z,
     { shirt: "#e8a0b4", pants: "#3a5a7a", skin: "#d9a47a", look: { gender: "f", hair: 6, hairColor: 2, face: 2 } }, talkPetNpc, Math.PI),
   masters: () => {
@@ -1241,7 +1245,17 @@ function die() {
   P.deaths++;
   entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; } });
   log("Kamu pingsan! (You fainted.)", "dmg");
-  dialog("Legenda Nusa", "Kamu pingsan...\nYou fainted. Return to Kota Nusa?\n(Pengangguran do not lose EXP.)",
+  // Ragnarok style: everyone but the Pengangguran (Novice) loses 1% of the Base EXP needed for the next level
+  let lossTxt;
+  if (P.job === "novice") lossTxt = "Pengangguran tidak kehilangan EXP.\n(Novices do not lose EXP.)";
+  else {
+    const loss = Math.min(P.bexp, Math.floor(baseExpNeed(P.baseLv) * 0.01));
+    P.bexp -= loss;
+    lossTxt = `Kamu kehilangan ${fmt(loss)} Base EXP.\n(You lost ${fmt(loss)} Base EXP.)`;
+    log(`-${fmt(loss)} Base EXP`, "dmg");
+  }
+  updateHud();
+  dialog("Legenda Nusa", `Kamu pingsan...\nYou fainted. Return to Kota Nusa?\n${lossTxt}`,
     [["Kembali ke kota (Return to town)", () => {
       player.dead = false;
       const D = derived();
@@ -1502,10 +1516,11 @@ const dbShop = test => Object.keys(ITEMS).filter(id => ITEMS[id].shop && test(IT
 const HEAVY_ARMOR = it => it.type === "armor" && it.jobs?.includes("ksatria");
 const SHOPS = {
   jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa", ...dbShop(it => it.type === "heal" || it.use === "cure" || it.use === "buff")],
-  smith: ["pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", ...dbShop(it => it.type === "weapon"),
-          ...dbShop(it => HEAVY_ARMOR(it) || it.type === "shield"), ...dbShop(it => it.refineMat)],
+  smith: dbShop(it => it.refineMat),
+  senjata: ["pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", ...dbShop(it => it.type === "weapon")],
+  baju: dbShop(it => ["armor", "shield", "garment", "shoes"].includes(it.type)),
   kue: ["pisang", "kue_lapis", "es_dawet", ...dbShop(it => it.type === "use" && ["home", "teleport", "escape"].includes(it.use))],
-  tailor: dbShop(it => ["head", "mid", "low", "garment", "shoes", "acc"].includes(it.type) || (it.type === "armor" && !HEAVY_ARMOR(it))),
+  tailor: dbShop(it => ["head", "mid", "low", "acc"].includes(it.type)),
   pet: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen"]),
   kartu: ["kartu_polos"],
   pengepul: [],
@@ -1514,7 +1529,7 @@ let shopTab = "buy", shopId = null;
 function openShop(id) { shopId = id; shopTab = "buy"; openWin("shopWin"); }
 function renderShop() {
   const w = $("shopWin");
-  w.dataset.title = { jamu: "Warung Mbok Jamu", smith: "Pandai Besi", kue: "Kue Nenek", tailor: "Penjahit", pengepul: "Koh Ahong", pet: "Mbak Rina · Hewan", kartu: "Nyai Kartika" }[shopId] || "Toko";
+  w.dataset.title = { jamu: "Warung Mbok Jamu", smith: "Pandai Besi", kue: "Kue Nenek", tailor: "Penjahit", pengepul: "Koh Ahong", pet: "Mbak Rina · Hewan", kartu: "Nyai Kartika", senjata: "Bang Ucok · Senjata", baju: "Kak Lilis · Baju" }[shopId] || "Toko";
   if (!SHOPS[shopId].length && shopTab === "buy") shopTab = "sell";
   let html = `<button class="x" data-close>✕</button><div class="tabs"><button data-tab="buy" class="${shopTab === "buy" ? "on" : ""}">Beli (Buy)</button>` +
              `<button data-tab="sell" class="${shopTab === "sell" ? "on" : ""}">Jual (Sell)</button></div>`;
@@ -2862,6 +2877,17 @@ function genericTarget(id, lv, m) {
     else startAction(sk.anim || "thrust", 0.5, [[0.4, fire]]);
     return;
   }
+  if (sk.throwItem) {                              // Lempar Barang: any unequipped item becomes ammo
+    const worn = Object.values(P.equip);
+    const pool = Object.keys(P.inv).filter(k => !worn.includes(k) || P.inv[k] > 1).filter(k => ITEMS[k]?.type !== "egg");
+    if (!pool.length) { P.sp += sk.sp(lv); updateHud(); return log("Tidak ada barang untuk dilempar. (Nothing to throw.)", "sys"); }
+    const key = pool[Math.floor(Math.random() * pool.length)], it = ITEMS[key], w = it.w || 3;
+    removeItem(key, 1); renderOpenWindows(); renderHotbar();
+    log(`Melempar ${it.name}! (Threw ${it.name}!)`, "sys");
+    const D = derived(), m2 = mult * (1 + (w * 10) / Math.max(1, D.atk));
+    startAction("throw", 0.55, [[0.4, () => { sfx("throw"); fx.projectile(handPos(), m, "potion", 18, () => playerHit(m, m2, { ...opts, neverMiss: true }), "#c9b892"); }]]);
+    return;
+  }
   // kind "hit": weapon (or holy) strikes on one target
   const dur = Math.max(0.55, Math.min(1.2, 0.18 * hits + 0.4));
   const impacts = [];
@@ -3315,11 +3341,13 @@ function refineInfo(key) {
   return { cls, r, rate, fee: juragan ? 0 : FEE[cls], mat: MAT[cls], safe: (RATE[cls][r] ?? 0) >= 1 };
 }
 function talkRefiner(name) {
-  dialog(name, "Mau diperkuat? Bawa bahan dan sedikit uang.\nWant your gear refined? Bring the material and a fee.\n\nBatu Asah Kecil: senjata Lv 1 · Batu Asah Besar: Lv 2 · Besi Pamor: Lv 3-4 · Lempeng Baja: semua pelindung.", [
+  dialog(name, "Mau diperkuat? Bawa bahan dan sedikit uang. Senjata dan baju dijual di toko sebelah.\nWant your gear refined? Bring the material and a fee. Weapons and clothes are sold in the shop next door.\n\nBatu Asah Kecil: senjata Lv 1 · Batu Asah Besar: Lv 2 · Besi Pamor: Lv 3-4 · Lempeng Baja: semua pelindung.\n(Small Whetstone: Weapon Lv 1 · Large Whetstone: Lv 2 · Pamor Steel: Lv 3-4 · Steel Plate: all armor.)", [
     ["Perkuat barang (Refine)", () => openSmithy("refine", name)],
     ["Lebur bijih (Smelt ore)", () => smeltMenu(name)],
-    ["Beli / Jual (Buy / Sell)", () => openShop("smith")], ["Tutup (Close)", null]]);
+    ["Beli bahan tempa (Buy refine materials)", () => openShop("smith")], ["Tutup (Close)", null]]);
 }
+function talkWeaponSeller() { dialog("Bang Ucok", "Senjata untuk semua job, dari pisau dapur sampai tombak!\nWeapons for every job.\nMau diperkuat? Ke Pak Pandai Besi di alun-alun.", [["Beli / Jual (Buy / Sell)", () => openShop("senjata")], ["Tutup (Close)", null]]); }
+function talkClothSeller() { dialog("Kak Lilis", "Baju ringan, zirah berat, jubah, tameng, selendang dan sepatu.\nLight and heavy armor, robes, shields, garments and shoes.", [["Beli / Jual (Buy / Sell)", () => openShop("baju")], ["Tutup (Close)", null]]); }
 function smeltMenu(name) {
   const opts = [];
   if ((P.inv.bijih_besi || 0) >= 5) opts.push(["5 Bijih Besi → 1 Lempeng Baja (500 Rp)", () => smelt("bijih_besi", "lempeng_baja", 500, name)]);

@@ -82,6 +82,8 @@ export function createMaps(A) {
     A.solid(B.pendopo(5), 22, 33, 5.5, 5.5, 0);
     A.portal(22, 28.5, "balai", [0, 10], "Balai Kota", "Town Hall · job masters", "#ffcf6a");
     A.petNpc(-11, -12);
+    // the blue shop on the north road is the weapon and clothing store
+    A.portal(6.2, -19, "toko", [0, 4], "Toko Senjata & Baju", "Weapon & Clothing Shop", "#ffcf6a");
     A.decorate({ x: 42, z: 42 }, townFree, { bush: 22, stump: 3, moss: 12, grass: 3000 });
   }
 
@@ -295,6 +297,24 @@ export function createMaps(A) {
     A.masters();
     A.portal(0, 13, "kota", [22, 25], "Keluar ke Kota Nusa", "Exit to town", "#8fe0ff");
   }
+  function buildShop() {                 // inside the weapon and clothing store
+    E.reseed(95);
+    A.setBounds(9, 6.5);
+    A.ground(40, 30, "wood", 3);
+    const wall = (x, z, len, rot) => { const w = B.innerWall(len, 4); w.position.set(x, 0, z); w.rotation.y = rot; A.add(w); };
+    wall(0, -7.5, 20, 0); wall(-10, 0, 15, R / 2); wall(10, 0, 15, R / 2); wall(-6.5, 7.5, 7, 0); wall(6.5, 7.5, 7, 0);
+    // counters, weapon racks on the left, clothes and shelves on the right
+    A.solid(B.furniture(0), -4.5, -5, 2, 1.2, 0); A.solid(B.furniture(0), 4.5, -5, 2, 1.2, 0);
+    for (let i = 0; i < 4; i++) {
+      const w = M.weaponMesh(["pedang", "tombak", "kapak", "busur"][i]); w.rotation.set(-Math.PI / 2, 0, 0); w.position.set(-9.2, 1.6, -4 + i * 2.2); A.add(w);
+      const w2 = M.weaponMesh(["golok", "gada", "keris", "palu"][i]); w2.rotation.set(-Math.PI / 2, 0, 0.3); w2.position.set(-9.2, 0.9, -3 + i * 2.2); A.add(w2);
+    }
+    for (let i = 0; i < 3; i++) A.solid(B.furniture(1), 9, -4 + i * 3, 0.7, 1.3, -R / 2);
+    A.solid(B.furniture(3), -8, 5.2, 1.2, 1.2, 0);
+    A.torchLights([[-5, 0], [5, 0]], "#ffe0a8");
+    A.shopNPCs();
+    A.portal(0, 6.3, "kota", [5, -19], "Keluar ke Kota Nusa", "Exit to town", "#8fe0ff");
+  }
   function buildGang() {
     E.reseed(93);
     A.setBounds(7, 32);
@@ -365,6 +385,7 @@ export function createMaps(A) {
     ...FIELDS,
     balai: { name: "Balai Kota", en: "Town Hall", build: buildBalai, sky: "#2a2420", light: { hemi: 1.0, sun: 0.9, fog: [30, 70] }, spawns: [], town: true,
              localSpawns: [["boneka_latihan", -14, -8], ["boneka_latihan", -14, -2], ["boneka_latihan", -14, 4]] },
+    toko: { name: "Toko Senjata & Baju", en: "Weapon & Clothing Shop", build: buildShop, sky: "#3a2a20", light: { hemi: 1.1, sun: 0.8, fog: [30, 60] }, spawns: [], town: true },
     gang: { name: "Gang Gelap", en: "Guarded Alley (trial)", build: buildGang, sky: "#141018", light: { hemi: 0.55, sun: 0.4, fog: [14, 40] }, spawns: [], local: true },
   };
 

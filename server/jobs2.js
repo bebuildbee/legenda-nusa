@@ -85,6 +85,8 @@ export const SKILLS2 = {
   akar_penjerat: sk("tabib", "Akar Penjerat", "Entangling Roots", "🌿", 10, { kind: "hit", target: true, range: 7, sp: R(13, 2), magic: true, mult: () => 0.4,
                   element: "Earth", anim: "thrust", color: "#6dbf4a", slow: lv => 3 + lv, fx: "roots", desc: lv => `Roots grab the target: slowed for ${3 + lv}s.` }),
 
+  lempar_barang: sk("saudagar", "Lempar Barang", "Item Toss", "🎒", 5, { kind: "hit", target: true, range: 7, sp: R(2, 1), throwItem: true, mult: R(0.6, 0.2),
+                  desc: lv => `Throw a completely random unequipped item from your inventory at the target: junk or valuables alike, it is gone. Every item is ammo: damage = (item weight x 10 + ATK) x ${(60 + 20 * lv)}%. Equipped gear and pet eggs are never thrown.` }),
   // ---- Jagal ----
   tebasan_senyap: sk("jagal", "Tebasan Senyap", "Sonic Blow", "🌀", 10, { kind: "hit", target: true, range: 1.8, sp: R(14, 2), hits: () => 8,
                   mult: R(0.32, 0.05), anim: "clawflurry", color: "#d070ff", stun: lv => (lv >= 5 ? 1.5 : 0),
