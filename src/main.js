@@ -320,7 +320,7 @@ function dropLoot(x, z, id, qty = 1) {
   const obj = M.lootDrop(iconURL(id, itemKind(id), ITEMS[id]));
   obj.position.set(x + rand(-0.7, 0.7), 0, z + rand(-0.7, 0.7));
   world.add(obj);
-  const e = { type: "loot", id, qty, obj, height: 0.7, life: 60, label: makeLabel("item", `<img class="li" src="${iconURL(id, itemKind(id), ITEMS[id])}"> ${it.name}${qty > 1 ? " x" + qty : ""}`) };
+  const e = { type: "loot", id, qty, obj, height: 0.7, life: 60, label: makeLabel("item", `${it.name}${qty > 1 ? " x" + qty : ""}`) };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
 }
