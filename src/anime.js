@@ -206,13 +206,29 @@ export const HAIR_SPEC = [
   /* 17 Kuncir Samping */ { strands: [...fringe(5, 62, 16, 80, 16, 0.06, 10), ...SIDES(), ...BACK()], tail: [{ at: [105, 30], len: 0.42, w: 0.08, dir: [0.5, -1, -0.2] }] },
   /* 18 Pangeran */ { strands: [...fringe(5, 64, 0, 90, -2, 0.07, -28), ...SIDES(30), ...BACK(35, 0.085, 8)] },
 ];
+function capGeo(r, tight) {
+  const g = new THREE.SphereGeometry(r, 40, 28), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    const yaw = Math.atan2(v.x, v.z), c = Math.cos(yaw);
+    // lowest pitch the hair reaches at this yaw: high on the forehead, above the ears, low at the nape
+    const lim = (tight ? (c > 0 ? 24 * c : -6 + 44 * c) : (c > 0 ? 4 + 18 * c * c : 4 + 62 * c)) * DEG;
+    let pitch = Math.asin(Math.max(-1, Math.min(1, v.y))), k = 1;
+    if (pitch < lim) { pitch = lim; k = 0.985; }
+    const cp = Math.cos(pitch);
+    p.setXYZ(i, Math.sin(yaw) * cp * r * k, Math.sin(pitch) * r * k, Math.cos(yaw) * cp * r * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 export function animeHair(head, style, color, R) {
   const g = new THREE.Group(); head.add(g);
   const spec = HAIR_SPEC[style] || HAIR_SPEC[0];
   const capM = hairMat(color, "cap"), strM = hairMat(color, "strand");
   // skull cap that follows the head shape, tilted back so the forehead stays free
-  const cg = new THREE.SphereGeometry(R * (spec.tight ? 1.03 : 1.06), 30, 18, 0, Math.PI * 2, 0, Math.PI * (spec.tight ? 0.52 : 0.58));
-  cg.rotateX(spec.tight ? -0.42 : -0.26); shapeGeo(cg, R);
+  // skull cap that follows the head shape: it starts at the forehead and wraps down over the sides,
+  // behind the ears and all the way to the nape, so no bare scalp shows from any angle
+  const cg = capGeo(R * (spec.tight ? 1.03 : 1.06), spec.tight); shapeGeo(cg, R);
   g.add(piece(cg, capM, 0.012));
   for (const s of spec.strands) g.add(piece(strand(R, [s.a[0] * DEG, s.a[1] * DEG], [s.b[0] * DEG, s.b[1] * DEG], s.w, s.out || 0, 1.06, s.sag || 0), strM, 0.01));
   for (const t of spec.tail || []) {

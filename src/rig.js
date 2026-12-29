@@ -499,17 +499,20 @@ function idle(t) {
 // each job line stands its own way when relaxed
 const IDLE_KINDS = new Set(["novice", "warrior", "mage", "pray", "squat", "lean", "sprawl"]);
 function jobIdle(t, kind) {
-  const b = idle(t), br = Math.sin(t * 1.7) * 0.03;
+  // every idle is a relaxed stance: arms hang loose (or rest on the hips), weight settles on one leg,
+  // the body breathes; jobs differ in posture and how they carry their weight, never in raised hands
+  const b = idle(t), br = Math.sin(t * 1.7) * 0.025, look = Math.sin(t * 0.37);
+  const hang = (l = 0.2, r = 0.2, el = 0.22, er = 0.28) => ({ lSh: [0.03 + br, 0, -l], rSh: [0.02 + br, 0, r], lEl: [-el, 0, 0], rEl: [-er, 0, 0] });
   const P = {
-    novice:  { lSh: [0.45, 0, -0.18], rSh: [0.45, 0, 0.18], lEl: [-1.0, 0, 0], rEl: [-1.0, 0, 0], spine: [-0.03, 0, 0], head: [0.06, Math.sin(t * 0.37) * 0.2, 0] },        // hands behind the back
-    warrior: { lSh: [-0.15, 0, -0.65], lEl: [-1.7, 0, 0], rSh: [-0.1 + br, 0, 0.18], rEl: [-0.35, 0, 0], spine: [0.0, -0.12, 0], hips: [0, 0.18, 0.05], head: [-0.04, 0.2 + Math.sin(t * 0.37) * 0.1, 0] },   // hand on the hip, chin up
-    mage:    { rSh: [-0.45, 0, 0.12], rEl: [-1.05, 0, 0], rHand: [0.1, 0, 0], lSh: [-0.5 + br, 0, 0.42], lEl: [-1.75, 0, 0], spine: [0.04, 0.1, 0], head: [0.1, -0.15, 0] },   // staff held up, hand at the chest
-    pray:    { lSh: [-0.45, 0, 0.42], rSh: [-0.45, 0, -0.42], lEl: [-1.05, 0, 0], rEl: [-1.05, 0, 0], spine: [0.06, 0, 0], head: [0.18, 0, 0], lHip: [-0.02, 0, -0.02], rHip: [0, 0, 0.02], hips: [0, 0, 0] },   // hands folded in front
-    squat:   { lSh: [-0.25, 0, -0.35], rSh: [-0.25, 0, 0.35], lEl: [-1.25, 0, 0], rEl: [-1.25, 0, 0], spine: [0.2, -0.15, 0], head: [-0.15, 0.25 + Math.sin(t * 0.6) * 0.25, 0], lKn: [0.35, 0, 0], rKn: [0.3, 0, 0], lHip: [-0.25, 0.2, -0.12], rHip: [-0.2, 0, 0.1], y: -0.05 },   // crouched, hands near the daggers, glancing around
-    lean:    { lSh: [-0.15, 0, -0.62], lEl: [-1.65, 0, 0], rSh: [0.05, 0, 0.12], rEl: [-0.2, 0, 0], hips: [0, -0.25, -0.07], spine: [-0.04, 0.25, 0.04], head: [0, -0.3, 0], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.2, 0, 0] },   // weight on one leg, bow down
-    sprawl:  { lSh: [-0.75, 0, 0.55], rSh: [-0.8, 0, -0.5], lEl: [-1.95, 0, 0], rEl: [-1.9, 0, 0], spine: [-0.06, 0, 0], head: [-0.08, Math.sin(t * 0.3) * 0.15, 0], lHip: [0, 0.2, -0.12], rHip: [0, -0.2, 0.12] },   // arms crossed, feet apart
+    novice:  { ...hang(0.2, 0.19, 0.2, 0.25), head: [0.02, look * 0.2, 0.03] },                                                                        // easy, looking around
+    warrior: { ...hang(0.3, 0.3, 0.3, 0.35), spine: [-0.06, -0.1, 0], hips: [0, 0.15, 0.03], head: [-0.06, 0.15 + look * 0.1, 0], lHip: [-0.04, 0.25, -0.16], rHip: [0, -0.2, 0.14], lKn: [0.05, 0, 0], rKn: [0.04, 0, 0] },   // chest out, wide planted stance, arms loose and away from the body
+    mage:    { ...hang(0.18, 0.18, 0.3, 0.35), spine: [0.06, 0.08, 0], head: [0.12, -0.12 + look * 0.08, 0.05], hips: [0, -0.08, -0.03], lHip: [0.02, 0, -0.04], rHip: [-0.06, -0.1, 0.06], rKn: [0.12, 0, 0] },   // a little stooped, thoughtful
+    pray:    { ...hang(0.16, 0.16, 0.18, 0.18), spine: [0.04, 0, 0], head: [0.16, look * 0.05, 0], lHip: [-0.01, 0, -0.03], rHip: [0, 0, 0.03], hips: [0, 0, 0], lKn: [0.02, 0, 0], rKn: [0.02, 0, 0] },   // upright and calm, feet together, head slightly bowed
+    squat:   { ...hang(0.24, 0.26, 0.35, 0.4), spine: [0.14, -0.15, 0], neck: [-0.08, 0, 0], head: [-0.06, 0.3 + Math.sin(t * 0.6) * 0.25, 0], lKn: [0.22, 0, 0], rKn: [0.12, 0, 0], lHip: [-0.14, 0.2, -0.1], rHip: [-0.06, 0, 0.08], y: -0.025 },   // slouched and loose, glancing around
+    lean:    { ...hang(0.22, 0.17, 0.25, 0.2), hips: [0, -0.25, -0.08], spine: [-0.04, 0.25, 0.05], head: [0, -0.3 + look * 0.08, -0.04], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.22, 0, 0] },   // all the weight on one leg, hip out
+    sprawl:  { ...hang(0.26, 0.26, 0.25, 0.25), spine: [-0.1, 0, 0], neck: [0.04, 0, 0], head: [-0.04, look * 0.15, 0], lHip: [0, 0.2, -0.12], rHip: [0, -0.2, 0.12] },   // leaning back a little, feet apart, at ease
   }[kind];
-  return P ? { ...b, ...P } : b;
+  return P ? { ...b, ...P } : { ...b, ...hang() };
 }
 function walk(t, amt = 1) {
   const s = Math.sin(t), c = Math.cos(t);
