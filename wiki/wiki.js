@@ -106,7 +106,7 @@ P.start = () => set(`<h1>Getting Started</h1><p class="lore">Every legend begins
   <h2>Controls on PC</h2>
   <div class="tbl-wrap"><table><tbody>
     <tr><td>Move / attack / talk / pick up</td><td>Click the ground, a monster, an NPC or an item</td></tr>
-    <tr><td><span class="kbd">A</span></td><td>Attack the nearest monster on screen</td></tr>
+    <tr><td><span class="kbd">A</span></td><td>Attack the selected monster, or the nearest one on screen</td></tr>
     <tr><td><span class="kbd">X</span></td><td>Switch to the next monster on screen</td></tr>
     <tr><td><span class="kbd">D</span></td><td>Pick up items nearby</td></tr>
     <tr><td><span class="kbd">S</span> or <span class="kbd">Insert</span></td><td>Sit down / stand up (recover HP and SP faster)</td></tr>
@@ -116,7 +116,7 @@ P.start = () => set(`<h1>Getting Started</h1><p class="lore">Every legend begins
     <tr><td><span class="kbd">Esc</span></td><td>Close windows and dialogs</td></tr>
   </tbody></table></div>
   <h2>Controls on phone and tablet</h2>
-  <p>Play in landscape. Drag the joystick on the left to walk, tap monsters, NPCs and items, and use the <b>Attack</b> and <b>Switch</b> buttons on the right. Their size and position can be changed in <b>Settings</b>. Low graphics in Settings helps older tablets run smoothly.</p>
+  <p>Play in landscape. Drag the joystick on the left to walk, tap a monster to select it (a ring appears under it) and tap it again or press <b>Attack</b> to fight. <b>Switch</b> moves the ring to the next monster. Skills that need a target go straight to the selected monster. Tap NPCs and items to use them. Their size and position can be changed in <b>Settings</b>. Low graphics in Settings helps older tablets run smoothly.</p>
   <h2>Chat commands</h2>
   <div class="tbl-wrap"><table><tbody>
     <tr><td><code>/a message</code> or <code>/all message</code></td><td>Talk to everyone online</td></tr>

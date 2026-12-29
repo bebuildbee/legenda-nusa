@@ -537,6 +537,7 @@ function blocked(x, z, r) {
 
 let lastMusicMap = null, stepT = 0, bossMusicT = 0;
 function loadMap(id, pos) {
+  player.selected = null; selRing = null;
   entities.forEach(e => e.label.remove());
   entities = [];
   obstacles = [];
@@ -727,14 +728,24 @@ function targetCandidates() {
   }
   return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
 }
-function setTarget(e) {
+// picking a monster only selects it (a ring under its feet); attacking it is a second step:
+// tap it again, press Attack, or use a skill (skills go straight to the selected or fought monster)
+const aliveMon = e => (e && e.type === "monster" && e.hp > 0 && entities.includes(e) ? e : null);
+function selectTarget(e) {
   standUp(); player.support = null; player.cast = null; player.pendingSkill = null;
-  player.target = e; player.dest = null;
-  floatText(headPos(e).add(new THREE.Vector3(0, 0.3, 0)), "◎", "lvl");
+  if (player.target !== e) player.target = null;
+  player.selected = e; player.dest = null;
+  sfx("open", { gap: 0.1 });
+}
+function setTarget(e) {                            // attack this monster
+  standUp(); player.support = null; player.cast = null; player.pendingSkill = null;
+  player.selected = e; player.target = e; player.dest = null;
 }
 function attackNearest() {
   if (!P || player.dead || !player.obj) return;
-  if (player.target?.type === "monster" && player.target.hp > 0) return;       // already fighting
+  if (aliveMon(player.target)) return;                                          // already fighting
+  const sel = aliveMon(player.selected);
+  if (sel) return setTarget(sel);
   const c = targetCandidates();
   if (!c.length) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
   setTarget(c[0]);
@@ -743,8 +754,9 @@ function switchTarget() {
   if (!P || player.dead || !player.obj) return;
   const c = targetCandidates();
   if (!c.length) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
-  const cur = player.target?.type === "monster" ? c.indexOf(player.target) : -1;
-  setTarget(c[(cur + 1) % c.length] === player.target && c.length === 1 ? c[0] : c[(cur + 1) % c.length]);
+  const now = aliveMon(player.target) || aliveMon(player.selected), cur = now ? c.indexOf(now) : -1;
+  const next = c[(cur + 1) % c.length];
+  if (aliveMon(player.target)) setTarget(next); else selectTarget(next);        // fighting: keep fighting the next one; otherwise just move the ring
 }
 const tgtBtn = document.createElement("button");
 tgtBtn.id = "tgtBtn"; tgtBtn.className = "phoneBtn";
@@ -844,7 +856,7 @@ function onPress(ev) {
   if (p.entity && p.entity.type === "pet") { if (p.entity.owner === "me") petMenu(); return; }
   if (p.entity) {
     const e = p.entity;
-    if (e.type === "monster") { player.target = e; player.dest = null; }
+    if (e.type === "monster") { if (e === player.selected || e === player.target) setTarget(e); else selectTarget(e); }
     else { player.target = e; player.dest = null; }
     return;
   }
@@ -1157,6 +1169,28 @@ function startAction(pose, dur, impacts = [], extra = {}) {
 const chest = e => e.obj.position.clone().add(new THREE.Vector3(0, (e.height || 2) * 0.55, 0));
 const handPos = () => player.obj.position.clone().add(new THREE.Vector3(0, 1.4, 0))
   .add(new THREE.Vector3(Math.sin(player.obj.rotation.y), 0, Math.cos(player.obj.rotation.y)).multiplyScalar(0.6));
+
+// the selection ring under the picked monster: gold when only selected, red while you fight it
+let selRing = null;
+function selRingTick() {
+  const e = aliveMon(player.selected) || aliveMon(player.target);
+  if (!aliveMon(player.selected)) player.selected = null;
+  if (!e) { if (selRing) selRing.visible = false; return; }
+  if (!selRing) {
+    selRing = new THREE.Group();
+    const m1 = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.9, depthWrite: false }));
+    const m2 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.55, depthWrite: false }));
+    for (const m of [m1, m2]) { m.rotation.x = -Math.PI / 2; m.userData.noFlash = true; selRing.add(m); }
+    selRing.renderOrder = 2;
+  }
+  if (selRing.parent !== world) world.add(selRing);
+  const fight = e === player.target, size = Math.max(0.8, Math.min(2.6, (e.height || 1.4) * 0.55 * (e.def?.boss ? 1.4 : 1)));
+  selRing.children.forEach(m => m.material.color.set(fight ? "#ff5a4a" : "#ffd86b"));
+  selRing.visible = true;
+  selRing.position.set(e.obj.position.x, 0.05, e.obj.position.z);
+  selRing.scale.setScalar(size * (1 + Math.sin(performance.now() / 260) * 0.05));
+  selRing.rotation.y += 0.01;
+}
 
 // normal attack, different for each job
 function doAttack(m) {
@@ -1568,6 +1602,8 @@ function useSkill(id) {
     return;
   }
   if (sk.target) {
+    const cur = aliveMon(player.target) || aliveMon(player.selected);   // in a fight or a monster is selected: use it on that one
+    if (cur) { player.cast = null; renderHotbar(); return useSkillOn(id, cur); }
     player.cast = id; renderHotbar();
     log(`${sk.name}: klik monster. (Click a monster.)`, "sys");
     return;
@@ -1666,7 +1702,8 @@ function hurtMonster(m, dmg, crit) {
 function useSkillOn(id, m) {
   const lv = P.skills[id], sk = SKILLS[id];
   if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
-  player.target = m;
+  standUp(); player.dest = null;
+  player.target = m; player.selected = m;
   player.pendingSkill = { id, lv };
 }
 
@@ -2265,6 +2302,7 @@ function frame(now) {
         applySupport(sup.id, sup.lv, tg);
       }
     }
+    selRingTick();
     const t = player.target;
     if (t) {
       if (t.type === "monster") {
@@ -2539,8 +2577,8 @@ function updateLabels() {
     v3.project(camera);
     // things far away are not shown: monsters fade out of sight, names only show up close
     const far = e.type && player.obj ? Math.hypot(e.obj.position.x - player.obj.position.x, e.obj.position.z - player.obj.position.z) : 0;
-    if (e.type === "monster" || e.type === "pc" || e.type === "pet") e.obj.visible = far < G.far || e === player.target;
-    const near = far < (e.type === "npc" || e.type === "portal" ? 30 : 20) || e === player.target;
+    if (e.type === "monster" || e.type === "pc" || e.type === "pet") e.obj.visible = far < G.far || e === player.target || e === player.selected;
+    const near = far < (e.type === "npc" || e.type === "portal" ? 30 : 20) || e === player.target || e === player.selected;
     const vis = near && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && !(e.type === "monster" && e.hp <= 0);
     e.label.style.display = vis ? "block" : "none";
     if (!vis) continue;
@@ -4429,4 +4467,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
