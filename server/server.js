@@ -44,10 +44,12 @@ const server = http.createServer((req, res) => {
     if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": files[url], "Cache-Control": "max-age=3600" }); return fs.createReadStream(f).pipe(res); }
   }
   // painted art (weapon textures and later icons): only plain file names inside the art folder
-  const art = url.match(/^\/art\/(weapons|icons|brand)\/([a-z0-9_-]+)\.png$/);
+  // a picture missing from this laptop's copy (not updated yet) is loaded from the GitHub Pages copy instead
+  const art = url.match(/^\/art\/(weapons|icons|brand|skills)\/([a-z0-9_-]+)\.png$/);
   if (art) {
     const f = path.join(path.dirname(GAME_PAGE || DIR), "art", art[1], art[2] + ".png");
     if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" }); return fs.createReadStream(f).pipe(res); }
+    res.writeHead(302, { Location: "https://bebuildbee.github.io/legenda-nusa" + url }); return res.end();
   }
   // the wiki (static files next to the game)
   const wk = url.match(/^\/wiki\/(?:(index\.html|wiki\.css|wiki\.js|data\.js)|img\/jobs\/([a-z0-9_]+)\.png)?$/);
