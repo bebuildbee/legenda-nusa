@@ -140,6 +140,7 @@ export function character(o = {}) {
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
   J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
+  J.lEl.rotation.order = J.rEl.rotation.order = "YXZ";   // bend the elbow first, then turn the forearm about the upper arm (hands to hips / behind the back)
 
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
@@ -499,20 +500,21 @@ function idle(t) {
 // each job line stands its own way when relaxed
 const IDLE_KINDS = new Set(["novice", "warrior", "mage", "pray", "squat", "lean", "sprawl"]);
 function jobIdle(t, kind) {
-  // every idle is a relaxed stance: arms hang loose (or rest on the hips), weight settles on one leg,
-  // the body breathes; jobs differ in posture and how they carry their weight, never in raised hands
+  // relaxed stances only (no hands in front, none raised), but each job line has its own silhouette:
+  // hands behind the back, fists on the hips, one hand on the hip, weight on one leg, slouch or upright
   const b = idle(t), br = Math.sin(t * 1.7) * 0.025, look = Math.sin(t * 0.37);
-  const hang = (l = 0.2, r = 0.2, el = 0.22, er = 0.28) => ({ lSh: [0.03 + br, 0, -l], rSh: [0.02 + br, 0, r], lEl: [-el, 0, 0], rEl: [-er, 0, 0] });
+  const L = { hang: (z = 0.2, e = 0.22) => ({ lSh: [0.03 + br, 0, -z], lEl: [-e, 0, 0] }), hip: () => ({ lSh: [0.3 + br * 0.5, 0, -0.7], lEl: [-1.6, 1.4, 0] }), back: () => ({ lSh: [0.5 + br * 0.5, 0, -0.15], lEl: [-1.4, 1.5, 0] }) };
+  const R = { hang: (z = 0.2, e = 0.28) => ({ rSh: [0.02 + br, 0, z], rEl: [-e, 0, 0] }), hip: () => ({ rSh: [0.3 + br * 0.5, 0, 0.7], rEl: [-1.6, -1.4, 0] }), back: () => ({ rSh: [0.5 + br * 0.5, 0, 0.15], rEl: [-1.4, -1.5, 0] }) };
   const P = {
-    novice:  { ...hang(0.2, 0.19, 0.2, 0.25), head: [0.02, look * 0.2, 0.03] },                                                                        // easy, looking around
-    warrior: { ...hang(0.3, 0.3, 0.3, 0.35), spine: [-0.06, -0.1, 0], hips: [0, 0.15, 0.03], head: [-0.06, 0.15 + look * 0.1, 0], lHip: [-0.04, 0.25, -0.16], rHip: [0, -0.2, 0.14], lKn: [0.05, 0, 0], rKn: [0.04, 0, 0] },   // chest out, wide planted stance, arms loose and away from the body
-    mage:    { ...hang(0.18, 0.18, 0.3, 0.35), spine: [0.06, 0.08, 0], head: [0.12, -0.12 + look * 0.08, 0.05], hips: [0, -0.08, -0.03], lHip: [0.02, 0, -0.04], rHip: [-0.06, -0.1, 0.06], rKn: [0.12, 0, 0] },   // a little stooped, thoughtful
-    pray:    { ...hang(0.16, 0.16, 0.18, 0.18), spine: [0.04, 0, 0], head: [0.16, look * 0.05, 0], lHip: [-0.01, 0, -0.03], rHip: [0, 0, 0.03], hips: [0, 0, 0], lKn: [0.02, 0, 0], rKn: [0.02, 0, 0] },   // upright and calm, feet together, head slightly bowed
-    squat:   { ...hang(0.24, 0.26, 0.35, 0.4), spine: [0.14, -0.15, 0], neck: [-0.08, 0, 0], head: [-0.06, 0.3 + Math.sin(t * 0.6) * 0.25, 0], lKn: [0.22, 0, 0], rKn: [0.12, 0, 0], lHip: [-0.14, 0.2, -0.1], rHip: [-0.06, 0, 0.08], y: -0.025 },   // slouched and loose, glancing around
-    lean:    { ...hang(0.22, 0.17, 0.25, 0.2), hips: [0, -0.25, -0.08], spine: [-0.04, 0.25, 0.05], head: [0, -0.3 + look * 0.08, -0.04], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.22, 0, 0] },   // all the weight on one leg, hip out
-    sprawl:  { ...hang(0.26, 0.26, 0.25, 0.25), spine: [-0.1, 0, 0], neck: [0.04, 0, 0], head: [-0.04, look * 0.15, 0], lHip: [0, 0.2, -0.12], rHip: [0, -0.2, 0.12] },   // leaning back a little, feet apart, at ease
+    novice:  { ...L.back(), ...R.back(), spine: [-0.04, 0, 0], head: [0.02, look * 0.25, 0.03] },                                                         // hands clasped behind the back, looking around
+    warrior: { ...L.hip(), ...R.hip(), spine: [-0.07, -0.08, 0], hips: [0, 0.1, 0.02], head: [-0.06, 0.12 + look * 0.1, 0], lHip: [-0.04, 0.25, -0.17], rHip: [0, -0.2, 0.15] },   // fists on the hips, chest out, wide stance
+    mage:    { ...L.back(), ...R.hang(0.16, 0.35), spine: [0.07, 0.1, 0], head: [0.12, -0.12 + look * 0.08, 0.05], hips: [0, -0.08, -0.03], rHip: [-0.06, -0.1, 0.06], rKn: [0.12, 0, 0] },   // one hand behind the back, staff hanging, a little stooped
+    pray:    { ...L.hang(0.12, 0.12), ...R.hang(0.12, 0.12), spine: [0.03, 0, 0], head: [0.2, look * 0.05, 0], lHip: [-0.01, 0, -0.03], rHip: [0, 0, 0.03], hips: [0, 0, 0], lKn: [0.02, 0, 0], rKn: [0.02, 0, 0] },   // straight and serene, arms close, feet together, head bowed
+    squat:   { ...L.hang(0.28, 0.45), ...R.hang(0.3, 0.5), spine: [0.16, -0.18, 0], neck: [-0.08, 0, 0], head: [-0.08, 0.3 + Math.sin(t * 0.6) * 0.25, 0.08], lKn: [0.24, 0, 0], rKn: [0.12, 0, 0], lHip: [-0.16, 0.25, -0.1], rHip: [-0.06, -0.05, 0.1], y: -0.025 },   // slouched, loose arms, glancing around
+    lean:    { ...L.hang(0.18, 0.25), ...R.hip(), hips: [0, -0.1, -0.08], spine: [-0.04, 0.05, 0.05], head: [0, -0.3 + look * 0.08, -0.04], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.22, 0, 0] },   // weight on one leg, hip out, one hand on it
+    sprawl:  { ...L.hip(), ...R.hang(0.24, 0.25), spine: [-0.12, 0.1, 0], neck: [0.05, 0, 0], head: [-0.05, look * 0.15, 0], lHip: [0, 0.2, -0.14], rHip: [0, -0.2, 0.14] },   // leaning back, one hand on the hip, feet apart
   }[kind];
-  return P ? { ...b, ...P } : { ...b, ...hang() };
+  return P ? { ...b, ...P } : { ...b, ...L.hang(), ...R.hang() };
 }
 function walk(t, amt = 1) {
   const s = Math.sin(t), c = Math.cos(t);
@@ -781,7 +783,7 @@ export function animateRig(obj, dt, s) {
   }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
   else if (s.combat) target = combatIdle(s.style, A.t);
-  else { const k = s.idleStyle || s.sitStyle; target = jobIdle(A.t, SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null)); }
+  else { const k = s.idleStyle || s.sitStyle; target = jobIdle(A.t, SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null)); if (s.pose) target = { ...target, ...s.pose }; }
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
   const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);

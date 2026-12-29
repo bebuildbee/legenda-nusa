@@ -127,125 +127,150 @@ export function faceMesh(R, P, iris, female, skin) {
 }
 
 // ---------------------------------------------------------------- hair
-function streakTex(alongU) {
-  const W = 128, H = 128, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d");
-  x.fillStyle = "#d8d8d8"; x.fillRect(0, 0, W, H);
-  for (let i = 0; i < 40; i++) {                 // strands
-    const p = Math.random() * (alongU ? H : W), w = 1 + Math.random() * 3, v = 150 + Math.random() * 90;
-    x.fillStyle = `rgb(${v},${v},${v})`;
-    if (alongU) x.fillRect(0, p, W, w); else x.fillRect(p, 0, w, H);
-  }
-  // a shiny band, the classic anime hair highlight
-  const g = alongU ? x.createLinearGradient(0, 0, W, 0) : x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0.18, "rgba(255,255,255,0)"); g.addColorStop(0.28, "rgba(255,255,255,.75)"); g.addColorStop(0.36, "rgba(255,255,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // darker towards the tips
-  const g2 = alongU ? x.createLinearGradient(0, 0, W, 0) : x.createLinearGradient(0, 0, 0, H);
-  g2.addColorStop(0.6, "rgba(0,0,0,0)"); g2.addColorStop(1, "rgba(0,0,0,.35)");
-  x.fillStyle = g2; x.fillRect(0, 0, W, H);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+const DEG = Math.PI / 180;
+const dirOf = (yaw, pitch) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+const sm = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// ---------------------------------------------------------------- hair
+// Every style is ONE smooth hair mass over the skull whose lower edge is cut into pointed locks
+// (bangs in front, short locks over the ears, longer ones at the nape), like Ragnarok hair.
+// Long styles add a smooth fall of hair down the back; tails, buns, braids and spikes attach to the mass.
+//   front/side/back: how low the edge comes (pitch in degrees) in front, over the ears and at the nape
+//   fw: half-width of the fringe (deg of yaw); n: number of locks around the head; lock: lock length (deg)
+//   vol: how far the hair stands off the skull; part: [yaw, rise] a parting; tilt: bangs lower on one side
+//   fall: { len, from, to, flare } hair hanging down the back (yaw range in degrees)
+const H = (o) => ({ front: 4, side: -6, back: -42, fw: 42, n: 20, lock: 10, vol: 1.1, ...o });
+export const HAIR_SPEC = [
+  /* 0 Pendek  */ H({ front: 6, side: -4, back: -40, lock: 9 }),
+  /* 1 Jabrik  */ H({ front: 8, side: -2, back: -34, n: 14, lock: 14, spikes: [[150, 40, 0.2], [180, 45, 0.22], [210, 40, 0.2], [125, 28, 0.17], [235, 28, 0.17], [160, 62, 0.16], [200, 62, 0.16], [100, 22, 0.13], [260, 22, 0.13], [-25, 58, 0.15], [25, 58, 0.15], [0, 70, 0.14]] }),
+  /* 2 Poni    */ H({ front: -4, side: -12, back: -46, n: 24, lock: 8, fw: 48 }),
+  /* 3 Panjang */ H({ front: 2, side: -14, back: -38, fall: { len: 0.62, from: 62, to: 298, flare: 0.25, pitch: -18 } }),
+  /* 4 Kuncir  */ H({ front: 6, side: -2, back: -28, lock: 6, tail: [{ at: [180, 30], len: 0.46, w: 0.09, dir: [0, -0.55, -1] }] }),
+  /* 5 Sanggul */ H({ front: 6, side: -2, back: -30, lock: 6, bun: [[180, 50, 0.13]] }),
+  /* 6 Kepang  */ H({ front: 4, side: -8, back: -36, lock: 7, braids: [[100, -8], [-100, -8]] }),
+  /* 7 Ikal    */ H({ front: 2, side: -16, back: -48, vol: 1.17, n: 18, lock: 13, curls: 1 }),
+  /* 8 Belah Tengah */ H({ front: -2, side: -18, back: -44, part: [0, 22], fall: { len: 0.16, from: 60, to: 300, flare: 0.15, pitch: -20 } }),
+  /* 9 Cepak   */ H({ front: 24, side: 6, back: -38, vol: 1.035, n: 40, lock: 2 }),
+  /* 10 Mohawk */ H({ front: 24, side: 8, back: -36, vol: 1.03, n: 40, lock: 2, mohawk: 1 }),
+  /* 11 Belah Samping */ H({ front: 0, side: -8, back: -42, part: [36, 18], tilt: -10 }),
+  /* 12 Bob    */ H({ front: -2, side: -40, back: -50, fw: 34, n: 26, lock: 6, vol: 1.14 }),
+  /* 13 Kuncir Dua */ H({ front: 4, side: -4, back: -32, lock: 7, tail: [{ at: [122, 28], len: 0.42, w: 0.08, dir: [0.65, -0.9, -0.35] }, { at: [-122, 28], len: 0.42, w: 0.08, dir: [-0.65, -0.9, -0.35] }] }),
+  /* 14 Sanggul Dua */ H({ front: 4, side: -4, back: -34, lock: 7, bun: [[138, 56, 0.1], [-138, 56, 0.1]] }),
+  /* 15 Gondrong */ H({ front: -8, side: -22, back: -48, n: 15, lock: 15, vol: 1.13, fall: { len: 0.22, from: 70, to: 290, flare: 0.3, pitch: -24, lock: 0.45 } }),
+  /* 16 Afro   */ H({ front: 20, side: -10, back: -40, afro: 1 }),
+  /* 17 Kuncir Samping */ H({ front: 4, side: -4, back: -32, tilt: 8, lock: 7, tail: [{ at: [102, 22], len: 0.46, w: 0.085, dir: [0.45, -1, -0.15] }] }),
+  /* 18 Pangeran */ H({ front: -10, side: -22, back: -46, part: [-38, 20], tilt: 14, n: 16, lock: 12, fall: { len: 0.14, from: 65, to: 295, flare: 0.2, pitch: -22 } }),
+];
+
+// lower edge of the hair mass at a yaw (radians, 0 = front)
+function edgeAt(sp, yaw) {
+  const d = Math.atan2(Math.sin(yaw), Math.cos(yaw)) / DEG, a = Math.abs(d);
+  let L = a < sp.fw ? sp.front : a < 90 ? sp.front + (sp.side - sp.front) * sm((a - sp.fw) / (90 - sp.fw)) : sp.side + (sp.back - sp.side) * sm((a - 90) / 60);
+  if (sp.tilt && a < sp.fw + 20) L += sp.tilt * (d / sp.fw) * (1 - sm((a - sp.fw) / 20));
+  if (sp.part) L += sp.part[1] * Math.exp(-(((d - sp.part[0]) / 13) ** 2));
+  return L;
 }
-let TEX_STRAND, TEX_CAP;
+// the lock pattern: 0 between locks, 1 at a lock tip; each lock a little different in length
+function lockAt(sp, yaw) {
+  const k = (yaw - (sp.part ? sp.part[0] * DEG : 0)) * sp.n / (Math.PI * 2), i = Math.round(k);
+  const w = 0.5 + 0.5 * Math.cos((k - i) * Math.PI * 2);
+  return { tip: Math.pow(w, 1.6) * (0.65 + 0.7 * hash(i + sp.n)), w };
+}
+function shellGeo(sp, R) {
+  const g = new THREE.SphereGeometry(1, 72, 44), p = g.attributes.position, uv = g.attributes.uv, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const yaw = Math.atan2(v.x, v.z), pitch = Math.asin(Math.max(-1, Math.min(1, v.y)));
+    const lk = lockAt(sp, yaw), fr = Math.max(0, Math.cos(yaw)) ** 2, base = edgeAt(sp, yaw);
+    // bang locks: long and pointed, but their tips stop just above the eyes
+    const lockLen = sp.lock * (1 - fr) + Math.min(sp.lock * 1.5, Math.max(3, base + 9)) * fr / 1.35;
+    const edge = (base - lockLen * lk.tip) * DEG;
+    const pp = edge + (pitch + Math.PI / 2) / Math.PI * (Math.PI / 2 - edge);          // spread the sphere from the edge to the crown
+    const near = sm((pp - edge) / (32 * DEG));                                         // 0 at the edge -> 1 higher up
+    let r = 1.012 + (sp.vol - 1.012) * near;                                           // lock tips lie against the head
+    r *= 1 + 0.06 * (lk.w - 0.5) * (1 - near * 0.5);                                  // each lock is a soft rounded ridge
+    r *= 1 + 0.04 * sm(Math.sin(pp) * 1.4) * (Math.cos(yaw) < 0 ? 1.2 : 0.6);          // fuller crown and back
+    if (sp.curls) r *= 1 + 0.04 * Math.sin(yaw * 7) * Math.sin(pp * 9);
+    const q = headShape(dirOf(yaw, pp).multiplyScalar(R * r), R);
+    p.setXYZ(i, q.x, q.y, q.z);
+    uv.setXY(i, uv.getX(i) * 4, uv.getY(i));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+// hair hanging down the back (and sides) from the hair mass, its bottom edge cut into locks
+function fallGeo(sp, R) {
+  const f = sp.fall, US = 48, VS = 18, pos = [], uvs = [], idx = [];
+  for (let i = 0; i <= US; i++) {
+    const yaw = (f.from + (f.to - f.from) * i / US) * DEG;
+    const lk = lockAt({ ...sp, n: sp.n * 0.8 }, yaw), vmax = 1 - (f.lock ?? 0.25) * (1 - lk.tip);
+    const top = headShape(dirOf(yaw, f.pitch * DEG).multiplyScalar(R * sp.vol * 0.99), R);
+    const hr = Math.hypot(top.x, top.z), side = Math.abs(Math.sin(yaw));
+    for (let j = 0; j <= VS; j++) {
+      const t = (j / VS) * vmax;
+      const rr = hr * (1 + f.flare * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) - 0.12 * t * t) * (1 + 0.03 * (lk.w - 0.5));
+      const y = top.y - f.len * t - side * 0.04 * t;
+      pos.push(Math.sin(yaw) * rr, y, Math.cos(yaw) * rr + (Math.cos(yaw) < 0 ? -0.02 * t : 0));
+      uvs.push(i / US * 4, 0.82 - t * 0.7);
+    }
+  }
+  for (let i = 0; i < US; i++) for (let j = 0; j < VS; j++) { const a = i * (VS + 1) + j, b = a + VS + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 const hairMats = new Map();
 function hairMat(color, kind) {
   const k = color + kind;
   if (!hairMats.has(k)) {
     const c = new THREE.Color(color).multiplyScalar(1.2), hsl = {}; c.getHSL(hsl, THREE.SRGBColorSpace); if (hsl.l < 0.13) c.setHSL(hsl.h, hsl.s, 0.13, THREE.SRGBColorSpace);
-    hairMats.set(k, paint("#" + c.getHexString(), { kind: kind === "cap" ? "hair" : "hairU" }));
+    hairMats.set(k, paint("#" + c.getHexString(), { kind: kind === "lock" ? "hairU" : "hair", side: kind === "shell" ? THREE.DoubleSide : THREE.FrontSide }));
   }
   return hairMats.get(k);
 }
-const DEG = Math.PI / 180;
-const dirOf = (yaw, pitch) => new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-// a strand from one point on the head to another, following the skull, with the tip pushed out by `out`
-function strand(R, a, b, w, out = 0, lift = 1.07, sag = 0) {
-  const pts = [];
-  for (let i = 0; i <= 4; i++) {
-    const t = i / 4, yaw = a[0] + (b[0] - a[0]) * t, pitch = a[1] + (b[1] - a[1]) * t;
-    const d = dirOf(yaw, pitch), p = headShape(d.clone().multiplyScalar(R * (lift + out * t * t / R)), R);
-    p.y -= sag * t * t;
-    pts.push(p);
-  }
-  return taper(pts, w * 1.25, w * 0.1, 12, 18, 0.18);
-}
-// one hair style = a skull cap plus strands. y/p are yaw and pitch in degrees.
-const fringe = (n, from, to, spread = 70, tipPitch = 8, w = 0.06, sweep = 0) => Array.from({ length: n }, (_, i) => {
-  const t = n === 1 ? 0.5 : i / (n - 1), y = -spread / 2 + spread * t;
-  return { a: [y, from], b: [y * 0.9 + sweep, tipPitch - 10 + Math.abs(t - 0.5) * to], w: w * 1.15, out: 0.012 };
-});
-const ring = (n, yaw0, yaw1, p0, p1, w, out = 0, sag = 0) => Array.from({ length: n }, (_, i) => {
-  const y = yaw0 + (yaw1 - yaw0) * (n === 1 ? 0.5 : i / (n - 1));
-  return { a: [y, p0], b: [y, p1], w, out, sag };
-});
-const spikes = (n, yaw0, yaw1, p, len, w) => Array.from({ length: n }, (_, i) => {
-  const y = yaw0 + (yaw1 - yaw0) * (n === 1 ? 0.5 : i / (n - 1));
-  return { a: [y, p], b: [y + (i % 2 ? 6 : -6), p - 12], w, out: len };
-});
-const SIDES = (len = 0, w = 0.065) => [...ring(2, 70, 95, 20, -25 - len, w), ...ring(2, -70, -95, 20, -25 - len, w)];
-const BACK = (len = 0, w = 0.075, n = 7) => ring(n, 115, 245, 35, -20 - len, w, 0.02, len * 0.004);
-export const HAIR_SPEC = [
-  /* 0 Pendek  */ { strands: [...fringe(5, 62, 18, 80, 18), ...SIDES(), ...BACK(), ...spikes(4, 150, 210, 55, 0.06, 0.07)] },
-  /* 1 Jabrik  */ { strands: [...fringe(4, 60, 22, 70, 22, 0.07), ...SIDES(-5), ...spikes(9, 100, 260, 50, 0.22, 0.085), ...spikes(5, -40, 40, 72, 0.18, 0.08), ...BACK(-5)] },
-  /* 2 Poni    */ { strands: [...fringe(7, 60, 8, 100, 8, 0.06), ...SIDES(8), ...BACK(5)] },
-  /* 3 Panjang */ { strands: [...fringe(5, 62, 14, 80, 14), ...ring(3, 70, 100, 25, -85, 0.07, 0.03, 0.18), ...ring(3, -70, -100, 25, -85, 0.07, 0.03, 0.18), ...BACK(60, 0.085, 9)] },
-  /* 4 Kuncir  */ { strands: [...fringe(5, 62, 16, 80, 16), ...SIDES(), ...BACK()], tail: [{ at: [180, 40], len: 0.42, w: 0.085, dir: [0, -0.6, -1] }] },
-  /* 5 Sanggul */ { strands: [...fringe(5, 62, 16, 80, 16), ...SIDES(), ...BACK()], bun: [[180, 55, 0.13]] },
-  /* 6 Kepang  */ { strands: [...fringe(5, 62, 14, 80, 14), ...SIDES(), ...BACK()], braids: [[95, 0], [-95, 0]] },
-  /* 7 Ikal    */ { strands: [...fringe(6, 62, 16, 90, 16, 0.07), ...SIDES(5, 0.08), ...BACK(5, 0.085, 9), ...spikes(8, 0, 360, 45, 0.05, 0.09)] },
-  /* 8 Belah Tengah */ { strands: [...fringe(3, 65, 10, 50, 12, 0.06, -18).map(s => ({ ...s, b: [s.b[0] - 25, s.b[1]] })), ...fringe(3, 65, 10, 50, 12, 0.06).map(s => ({ ...s, a: [-s.a[0], s.a[1]], b: [-s.b[0] + 25, s.b[1]] })), ...SIDES(10), ...BACK(10)] },
-  /* 9 Cepak   */ { strands: [], tight: true },
-  /* 10 Mohawk */ { strands: Array.from({ length: 7 }, (_, i) => ({ a: [0, 75 - i * 22], b: [0, 70 - i * 22 - 10], w: 0.075, out: 0.2 - Math.abs(i - 2) * 0.025 })), tight: true },
-  /* 11 Belah Samping */ { strands: [...fringe(6, 65, 12, 90, 14, 0.065, 30), ...SIDES(), ...BACK()] },
-  /* 12 Bob    */ { strands: [...fringe(7, 60, 8, 100, 8, 0.06), ...ring(4, 60, 110, 25, -40, 0.075, 0.03, 0.03), ...ring(4, -60, -110, 25, -40, 0.075, 0.03, 0.03), ...BACK(20, 0.085, 8)] },
-  /* 13 Kuncir Dua */ { strands: [...fringe(6, 62, 14, 90, 14), ...SIDES(), ...BACK()], tail: [{ at: [125, 35], len: 0.4, w: 0.075, dir: [0.6, -0.9, -0.4] }, { at: [-125, 35], len: 0.4, w: 0.075, dir: [-0.6, -0.9, -0.4] }] },
-  /* 14 Sanggul Dua */ { strands: [...fringe(6, 62, 14, 90, 14), ...SIDES(), ...BACK()], bun: [[140, 62, 0.1], [-140, 62, 0.1]] },
-  /* 15 Gondrong */ { strands: [...fringe(6, 62, 2, 90, 4, 0.07), ...SIDES(25, 0.075), ...BACK(30, 0.085, 9), ...spikes(4, 120, 240, 50, 0.08, 0.08)] },
-  /* 16 Afro   */ { strands: [], afro: true },
-  /* 17 Kuncir Samping */ { strands: [...fringe(5, 62, 16, 80, 16, 0.06, 10), ...SIDES(), ...BACK()], tail: [{ at: [105, 30], len: 0.42, w: 0.08, dir: [0.5, -1, -0.2] }] },
-  /* 18 Pangeran */ { strands: [...fringe(5, 64, 0, 90, -2, 0.07, -28), ...SIDES(30), ...BACK(35, 0.085, 8)] },
-];
-function capGeo(r, tight) {
-  const g = new THREE.SphereGeometry(r, 40, 28), p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const yaw = Math.atan2(v.x, v.z), c = Math.cos(yaw);
-    // lowest pitch the hair reaches at this yaw: high on the forehead, above the ears, low at the nape
-    const lim = (tight ? (c > 0 ? 24 * c : -6 + 44 * c) : (c > 0 ? 4 + 18 * c * c : 4 + 62 * c)) * DEG;
-    let pitch = Math.asin(Math.max(-1, Math.min(1, v.y))), k = 1;
-    if (pitch < lim) { pitch = lim; k = 0.985; }
-    const cp = Math.cos(pitch);
-    p.setXYZ(i, Math.sin(yaw) * cp * r * k, Math.sin(pitch) * r * k, Math.cos(yaw) * cp * r * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
 export function animeHair(head, style, color, R) {
   const g = new THREE.Group(); head.add(g);
-  const spec = HAIR_SPEC[style] || HAIR_SPEC[0];
-  const capM = hairMat(color, "cap"), strM = hairMat(color, "strand");
-  // skull cap that follows the head shape, tilted back so the forehead stays free
-  // skull cap that follows the head shape: it starts at the forehead and wraps down over the sides,
-  // behind the ears and all the way to the nape, so no bare scalp shows from any angle
-  const cg = capGeo(R * (spec.tight ? 1.03 : 1.06), spec.tight); shapeGeo(cg, R);
-  g.add(piece(cg, capM, 0.012));
-  for (const s of spec.strands) g.add(piece(strand(R, [s.a[0] * DEG, s.a[1] * DEG], [s.b[0] * DEG, s.b[1] * DEG], s.w, s.out || 0, 1.06, s.sag || 0), strM, 0.01));
-  for (const t of spec.tail || []) {
-    const base = headShape(dirOf(t.at[0] * DEG, t.at[1] * DEG).multiplyScalar(R * 1.05), R), d = new THREE.Vector3(...t.dir).normalize();
-    const pts = [base, base.clone().addScaledVector(d, t.len * 0.35), base.clone().addScaledVector(d, t.len * 0.7).add(new THREE.Vector3(0, -t.len * 0.15, 0)), base.clone().addScaledVector(d, t.len).add(new THREE.Vector3(0, -t.len * 0.35, 0))];
-    g.add(piece(taper(pts, t.w * 1.2, t.w * 0.15, 12, 22, 0.35), strM, 0.01));
-    const tie = new THREE.Mesh(new THREE.TorusGeometry(t.w * 0.85, t.w * 0.25, 6, 12), paint("#b8322a"));
-    tie.position.copy(base.clone().addScaledVector(d, t.len * 0.12)); tie.lookAt(base.clone().addScaledVector(d, 1)); g.add(tie);
+  const sp = HAIR_SPEC[style] || HAIR_SPEC[0];
+  const shellM = hairMat(color, "shell"), lockM = hairMat(color, "lock"), ballM = hairMat(color, "ball");
+  if (sp.afro) {
+    const a = new THREE.SphereGeometry(R * 1.38, 40, 30), p = a.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const d = v.clone().normalize(); v.multiplyScalar(1 + 0.05 * Math.sin(d.x * 9) * Math.sin(d.y * 9) * Math.sin(d.z * 9 + 1)); p.setXYZ(i, v.x, v.y, v.z); }
+    a.computeVertexNormals();
+    const m = piece(a, ballM, 0.012); m.position.set(0, R * 0.35, -R * 0.15); m.scale.set(1, 0.95, 0.95); g.add(m);
   }
-  for (const [y, p, r] of spec.bun || []) { const b = piece(new THREE.SphereGeometry(r, 16, 12), capM, 0.01); b.position.copy(headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * 1.12), R)); g.add(b); }
-  for (const [y] of spec.braids || []) {
-    const base = headShape(dirOf(y * DEG, -5 * DEG).multiplyScalar(R * 1.02), R);
-    for (let i = 0; i < 6; i++) { const b = piece(new THREE.SphereGeometry(0.05 - i * 0.004, 10, 8), strM, 0.008); b.position.copy(base).add(new THREE.Vector3(Math.sign(y) * 0.01 * i, -0.06 - i * 0.075, -0.03 + i * 0.01)); b.scale.set(1, 1.25, 1); g.add(b); }
+  g.add(piece(shellGeo(sp, R), shellM, 0.009));
+  if (sp.fall) g.add(piece(fallGeo(sp, R), shellM, 0.008));
+  for (const [y, p, len] of sp.spikes || []) {                  // spikes grow out of the mass, bases buried in it
+    const d = dirOf(y * DEG, p * DEG), back = dirOf(y * DEG, (p - 25) * DEG);
+    const a = headShape(d.clone().multiplyScalar(R * 0.92), R), b = headShape(d.clone().multiplyScalar(R * (sp.vol + 0.02)), R);
+    const c = b.clone().addScaledVector(d, len * 0.5).addScaledVector(back, len * 0.25), e = b.clone().addScaledVector(d, len * 0.75).addScaledVector(back, len * 0.6);
+    g.add(piece(taper([a, b, c, e], 0.085, 0.006, 12, 16, 0.1), lockM, 0.008));
   }
-  if (spec.afro) {
-    const a = piece(new THREE.SphereGeometry(R * 1.38, 24, 18), capM, 0.014); a.position.set(0, R * 0.35, -R * 0.15); a.scale.set(1, 0.95, 0.95); g.add(a);
-    for (let i = 0; i < 16; i++) { const yaw = i / 16 * Math.PI * 2, b = piece(new THREE.SphereGeometry(0.1, 10, 8), capM, 0.01); b.position.set(Math.sin(yaw) * R * 1.25, R * 0.35 + Math.sin(i * 1.7) * 0.06, Math.cos(yaw) * R * 1.15 - R * 0.15); g.add(b); }
+  if (sp.mohawk) for (let i = 0; i < 6; i++) {
+    const pitch = (78 - i * 24) * DEG, d = dirOf(Math.PI, pitch), up = new THREE.Vector3(0, 1, 0);
+    const a = headShape(dirOf(Math.PI, pitch).multiplyScalar(R * 0.95), R);
+    const e = a.clone().addScaledVector(d, R * 0.55 - Math.abs(i - 1.5) * 0.02).addScaledVector(up, 0.04);
+    g.add(piece(taper([a, a.clone().lerp(e, 0.5), e], 0.08, 0.008, 12, 12, 0.15), lockM, 0.008));
+  }
+  for (const t of sp.tail || []) {
+    const base = headShape(dirOf(t.at[0] * DEG, t.at[1] * DEG).multiplyScalar(R * sp.vol * 0.98), R), d = new THREE.Vector3(...t.dir).normalize();
+    const pts = [base.clone().addScaledVector(d, -0.03), base.clone().addScaledVector(d, t.len * 0.3), base.clone().addScaledVector(d, t.len * 0.65).add(new THREE.Vector3(0, -t.len * 0.15, 0)), base.clone().addScaledVector(d, t.len).add(new THREE.Vector3(0, -t.len * 0.4, 0))];
+    g.add(piece(taper(pts, t.w * 1.15, t.w * 0.12, 14, 24, 0.4), lockM, 0.008));
+    const tie = piece(new THREE.TorusGeometry(t.w * 0.75, t.w * 0.28, 10, 18), paint("#b8322a"), 0.006);
+    tie.position.copy(base.clone().addScaledVector(d, t.len * 0.08)); tie.lookAt(base.clone().addScaledVector(d, 1)); g.add(tie);
+  }
+  for (const [y, p, r] of sp.bun || []) {
+    const b = piece(new THREE.SphereGeometry(r, 24, 18), ballM, 0.008);
+    b.position.copy(headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * (sp.vol + 0.04)), R)); b.scale.set(1, 0.92, 1); g.add(b);
+  }
+  for (const [y, p] of sp.braids || []) {                        // a braid: a smooth rope of tapering lobes
+    const base = headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * sp.vol), R), sd = Math.sign(y);
+    for (let i = 0; i < 6; i++) {
+      const b = piece(new THREE.SphereGeometry(0.052 - i * 0.004, 16, 12), ballM, 0.007);
+      b.position.copy(base).add(new THREE.Vector3(sd * 0.012 * i, -0.04 - i * 0.07, -0.02 + i * 0.008)); b.scale.set(1, 1.3, 0.9); g.add(b);
+    }
   }
   return g;
 }
