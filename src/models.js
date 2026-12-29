@@ -191,6 +191,22 @@ export function weaponMesh(kind) {
     w.add(mesh(new THREE.BoxGeometry(0.04, 0.1, 1.05), mat("#e8eef2", { metalness: .75, roughness: .2 }), 0, 0, 0.68));
     w.add(mesh(new THREE.BoxGeometry(0.045, 0.02, 0.8), mat("#9aa8b8", { metalness: .7 }), 0, 0, 0.62));
     w.add(mesh(new THREE.ConeGeometry(0.05, 0.14, 4), mat("#e8eef2", { metalness: .75 }), 0, 0, 1.25).rotateX(Math.PI / 2));
+  } else if (kind === "golok_besar") {      // giant two-handed golok: long wrapped grip, heavy blade that widens to a clipped tip
+    const steel = mat("#dfe6ec", { metalness: .75, roughness: .22 }), dark = mat("#2a1a10"), gold = mat("#d9a640", { metalness: .6, roughness: .35 });
+    w.add(mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.46, 10), dark, 0, 0, -0.06).rotateX(Math.PI / 2));     // grip for both hands
+    for (let i = 0; i < 5; i++) w.add(mesh(new THREE.TorusGeometry(0.044, 0.009, 5, 12), gold, 0, 0, -0.26 + i * 0.095));
+    w.add(mesh(new THREE.SphereGeometry(0.065, 10, 8), gold, 0, 0, -0.31));                                         // pommel
+    const guard = mesh(new THREE.BoxGeometry(0.08, 0.42, 0.07), gold, 0, 0.02, 0.19); w.add(guard);                    // wide cross guard
+    [-1, 1].forEach(sd => w.add(mesh(new THREE.SphereGeometry(0.05, 8, 6), gold, 0, 0.02 + sd * 0.22, 0.19)));
+    const sh = new THREE.Shape();                    // blade outline: x = along the blade, y = across (edge at -y)
+    sh.moveTo(0, -0.1); sh.lineTo(0.9, -0.13); sh.quadraticCurveTo(1.32, -0.17, 1.5, -0.05); sh.lineTo(1.42, 0.13);
+    sh.lineTo(0, 0.1); sh.lineTo(0, -0.1);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 6 });
+    g.translate(0, 0, -0.015); g.rotateY(-Math.PI / 2);
+    w.add(mesh(g, steel, 0, 0, 0.22));
+    w.add(mesh(new THREE.BoxGeometry(0.05, 0.035, 1.0), mat("#8f9cab", { metalness: .7 }), 0, 0.035, 0.75));      // fuller groove
+    w.add(mesh(new THREE.BoxGeometry(0.052, 0.012, 1.35), mat("#f6f9fb", { metalness: .9, roughness: .1 }), 0, -0.115, 0.85)); // bright edge
+    w.scale.setScalar(1.12);
   } else if (kind === "cakar") {             // katar-like claws over the knuckles
     w.add(mesh(new THREE.BoxGeometry(0.11, 0.07, 0.08), mat("#3a2a20"), 0, 0, 0.02));
     for (const x of [-0.035, 0, 0.035]) {

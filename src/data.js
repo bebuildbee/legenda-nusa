@@ -18,26 +18,26 @@ export const ITEMS = {
   rantai_besi:  { name: "Rantai Besi", en: "Iron Chain", icon: "⛓️", type: "etc", sell: 70,
                   desc: "Heavy chain swung by terminal thugs." },
   pisau_dapur:  { name: "Pisau Dapur", en: "Kitchen Knife", icon: "🔪", type: "weapon", atk: 12, price: 0, sell: 10,
-                  jobs: ["novice", "pendekar", "dukun", "maling", "saudagar"],
+                  jobs: ["novice", "swordsman", "mage", "thief", "merchant"],
                   desc: "Weapon · ATK 12" },
   golok:        { name: "Golok", en: "Machete", icon: "🗡️", type: "weapon", atk: 30, price: 600, sell: 300,
-                  jobs: ["novice", "pendekar", "maling", "saudagar"],
+                  jobs: ["novice", "swordsman", "thief", "merchant"],
                   desc: "Weapon · ATK 30" },
   keris:        { name: "Keris Pusaka", en: "Heirloom Keris", icon: "⚔️", type: "weapon", atk: 48, price: 0, sell: 900,
-                  jobs: ["novice", "pendekar", "maling"],
+                  jobs: ["novice", "swordsman", "thief"],
                   desc: "Weapon · ATK 48. Rare drop." },
   pedang:       { name: "Pedang Silat", en: "Silat Sword", icon: "🗡️", type: "weapon", atk: 42, price: 1200, sell: 600,
-                  jobs: ["pendekar"], desc: "Weapon · ATK 42 · Pendekar" },
+                  jobs: ["swordsman"], desc: "Weapon · ATK 42 · Pendekar" },
   tongkat_sihir:{ name: "Tongkat Sihir", en: "Spirit Rod", icon: "🪄", type: "weapon", atk: 15, matk: 15, price: 1000, sell: 500,
-                  jobs: ["dukun"], desc: "Weapon · ATK 15, MATK +15 · Dukun" },
+                  jobs: ["mage"], desc: "Weapon · ATK 15, MATK +15 · Dukun" },
   busur:        { name: "Busur Bambu", en: "Bamboo Bow", icon: "🏹", type: "weapon", atk: 34, price: 1100, sell: 550, hand: "left",
-                  jobs: ["pemburu"], desc: "Weapon · ATK 34 · Pemburu" },
+                  jobs: ["archer"], desc: "Weapon · ATK 34 · Pemburu" },
   pisau_kembar: { name: "Pisau Kembar", en: "Twin Knives", icon: "🔪", type: "weapon", atk: 28, price: 1000, sell: 500, hand: "both",
-                  jobs: ["maling"], desc: "Weapon · ATK 28, two blades · Maling" },
+                  jobs: ["thief"], desc: "Weapon · ATK 28, two blades · Maling" },
   tongkat_kayu: { name: "Tongkat Kayu", en: "Wooden Staff", icon: "🦯", type: "weapon", atk: 26, matk: 8, price: 900, sell: 450,
-                  jobs: ["tabib"], desc: "Weapon · ATK 26, MATK +8 · Tabib" },
+                  jobs: ["acolyte"], desc: "Weapon · ATK 26, MATK +8 · Tabib" },
   kapak:        { name: "Kapak", en: "Axe", icon: "🪓", type: "weapon", atk: 48, price: 1300, sell: 650,
-                  jobs: ["saudagar"], desc: "Weapon · ATK 48 · Saudagar" },
+                  jobs: ["merchant"], desc: "Weapon · ATK 48 · Saudagar" },
   ikat_kepala:  { name: "Ikat Kepala Merah", en: "Red Bandana", icon: "🎗️", type: "head", def: 2, price: 0, sell: 120,
                   desc: "Headgear · DEF 2" },
   caping:       { name: "Caping", en: "Farmer's Hat", icon: "👒", type: "head", def: 1, price: 250, sell: 125,
@@ -66,7 +66,7 @@ export const ITEMS = {
   baju_rantai:  { name: "Baju Rantai", en: "Chain Vest", icon: "", type: "armor", def: 13, price: 0, sell: 3200, desc: "Armor · DEF 13. Pirate loot." },
   zirah_garuda: { name: "Zirah Garuda", en: "Garuda Mail", icon: "", type: "armor", def: 18, price: 0, sell: 12000, desc: "Armor · DEF 18. From the Garuda." },
   golok_lava:   { name: "Golok Lava", en: "Lava Machete", icon: "", type: "weapon", atk: 70, price: 0, sell: 3500,
-                  jobs: ["novice", "pendekar", "maling", "saudagar"], desc: "Weapon · ATK 70. Forged in Merapi." },
+                  jobs: ["novice", "swordsman", "thief", "merchant"], desc: "Weapon · ATK 70. Forged in Merapi." },
 };
 
 // aggressive: attacks on sight. stats follow the Legenda Nusa monster sheet fields.
@@ -94,19 +94,19 @@ export const SKILLS = {
           sp: () => 3, desc: () => "Heal 5 HP. SP 3." },
   regen:{ name: "Tahan Banting", en: "Toughness", icon: "💪", max: 5, passive: true, job: "novice",
           desc: lv => `Passive: +${lv * 4}% Max HP and faster HP recovery.` },
-  tebasan_kilat: { name: "Tebasan Kilat", en: "Lightning Slash", icon: "⚡", max: 10, target: true, job: "pendekar", range: 4,
+  tebasan_kilat: { name: "Tebasan Kilat", en: "Lightning Slash", icon: "⚡", max: 10, target: true, job: "swordsman", range: 4,
           sp: lv => 8 + lv, desc: lv => `Leap in with an overhead slash: ${150 + 30 * lv}% damage.` },
-  bola_api: { name: "Bola Api", en: "Fire Bolt", icon: "🔥", max: 10, target: true, job: "dukun", range: 8,
+  bola_api: { name: "Bola Api", en: "Fire Bolt", icon: "🔥", max: 10, target: true, job: "mage", range: 8,
           sp: lv => 10 + lv * 2, desc: lv => `Cast ${Math.min(3, lv)} fireball${lv > 1 ? "s" : ""}, each ${100 + 20 * lv}% MATK. Always hits.` },
-  panah_ganda: { name: "Panah Ganda", en: "Double Strafe", icon: "🏹", max: 10, target: true, job: "pemburu", range: 9,
+  panah_ganda: { name: "Panah Ganda", en: "Double Strafe", icon: "🏹", max: 10, target: true, job: "archer", range: 9,
           sp: () => 12, desc: lv => `Two quick arrows, each ${100 + 10 * lv}% damage.` },
-  rampas: { name: "Rampas", en: "Steal", icon: "🫳", max: 10, target: true, job: "maling", range: 3,
+  rampas: { name: "Rampas", en: "Steal", icon: "🫳", max: 10, target: true, job: "thief", range: 3,
           sp: () => 10, desc: lv => `Dash in and snatch an item (${10 + lv * 6}% + DEX chance). Once per monster.` },
-  penyembuhan: { name: "Penyembuhan", en: "Heal", icon: "💚", max: 10, target: "ally", job: "tabib", range: 7,
+  penyembuhan: { name: "Penyembuhan", en: "Heal", icon: "💚", max: 10, target: "ally", job: "acolyte", range: 7,
           sp: lv => 10 + lv * 3, desc: lv => `Heal a target (you, a friend, anyone) for about ${4 + 8 * lv} x (Lv+INT)/8 HP. Hurts spirits like Tuyul.` },
-  berkah: { name: "Berkah", en: "Blessing", icon: "✨", max: 10, target: "ally", job: "tabib", range: 7,
+  berkah: { name: "Berkah", en: "Blessing", icon: "✨", max: 10, target: "ally", job: "acolyte", range: 7,
           sp: lv => 24 + lv * 4, desc: lv => `Bless a target: STR, DEX and INT +${lv} for ${60 + lv * 20}s. Curses spirits (slower).` },
-  lemparan_gerobak: { name: "Lemparan Gerobak", en: "Cart Revolution", icon: "🛒", max: 10, target: false, job: "saudagar",
+  lemparan_gerobak: { name: "Lemparan Gerobak", en: "Cart Revolution", icon: "🛒", max: 10, target: false, job: "merchant",
           sp: () => 12, desc: lv => `Spin with your cart: ${150 + 50 * lv}% damage to every monster nearby.` },
 };
 
@@ -120,22 +120,22 @@ export const JOB1_MAX = 50;    // first jobs
 export const JOBS = {
   novice:   { name: "Pengangguran", en: "Novice", hpMul: 1, spMul: 1, range: 1.5, style: "novice",
               look: { shirt: "#e9e4d8", pants: "#4a5a78", hat: null } },
-  pendekar: { name: "Pendekar", en: "Swordsman", hpMul: 1.5, spMul: 0.8, range: 1.6, style: "melee", weapon: "pedang", skill: "tebasan_kilat",
+  swordsman: { name: "Pendekar", en: "Swordsman", hpMul: 1.5, spMul: 0.8, range: 1.6, style: "melee", weapon: "pedang", skill: "tebasan_kilat",
               look: { shirt: "#1d1d1d", pants: "#1d1d1d", sash: "#b8322a" },
               desc: "Silat sword fighter. High HP, 3-hit sword combo." },
-  dukun:    { name: "Pawang", en: "Mage", hpMul: 0.8, spMul: 2, range: 6, style: "magic", weapon: "tongkat_sihir", skill: "bola_api",
+  mage:    { name: "Pawang", en: "Mage", hpMul: 0.8, spMul: 2, range: 6, style: "magic", weapon: "tongkat_sihir", skill: "bola_api",
               look: { shirt: "#4b2a6b", pants: "#3a2052", sash: "#d8b04a", robe: "#3a2052" },
               desc: "Spirit caster. Fires orbs from range, big magic damage." },
-  pemburu:  { name: "Pemanah", en: "Archer", hpMul: 1.1, spMul: 1, range: 9, style: "bow", weapon: "busur", skill: "panah_ganda",
+  archer:  { name: "Pemanah", en: "Archer", hpMul: 1.1, spMul: 1, range: 9, style: "bow", weapon: "busur", skill: "panah_ganda",
               look: { shirt: "#3f6b35", pants: "#5a4632" },
               desc: "Bamboo-bow hunter. Shoots from far away." },
-  maling:   { name: "Maling", en: "Thief", hpMul: 1.15, spMul: 0.9, range: 1.5, style: "twin", weapon: "pisau_kembar", skill: "rampas",
+  thief:   { name: "Maling", en: "Thief", hpMul: 1.15, spMul: 0.9, range: 1.5, style: "twin", weapon: "pisau_kembar", skill: "rampas",
               look: { shirt: "#263247", pants: "#1b2333" },
               desc: "Fast twin-blade thief. Hits twice, dodges a lot." },
-  tabib:    { name: "Pertapa", en: "Acolyte", hpMul: 1.1, spMul: 1.6, range: 1.7, style: "staff", weapon: "tongkat_kayu", skill: "penyembuhan",
+  acolyte:    { name: "Pertapa", en: "Acolyte", hpMul: 1.1, spMul: 1.6, range: 1.7, style: "staff", weapon: "tongkat_kayu", skill: "penyembuhan",
               look: { shirt: "#f2efe6", pants: "#d9d3c2", hat: null, sash: "#2f8f5a", robe: "#e9e3d2" },
               desc: "Healer with a staff. Heals and blesses." },
-  saudagar: { name: "Makelar", en: "Merchant", hpMul: 1.3, spMul: 1, range: 1.7, style: "heavy", weapon: "kapak", skill: "lemparan_gerobak",
+  merchant: { name: "Makelar", en: "Merchant", hpMul: 1.3, spMul: 1, range: 1.7, style: "heavy", weapon: "kapak", skill: "lemparan_gerobak",
               look: { shirt: "#9a5a2a", pants: "#3a2a1f", cart: true },
               desc: "Trader with an axe and a cart. Heavy hits, area spin." },
 };
@@ -145,15 +145,15 @@ for (const [id, J] of Object.entries(JOBS2)) JOBS[id] = { ...J, tier: 2 };
 for (const [id, J] of Object.entries(JOBS)) { if (!J.tier) J.tier = id === "novice" ? 0 : 1; if (JOB1_BONUS[id]) J.bonus = JOB1_BONUS[id]; if (STYLE_BY_1[id]) J.styleBy = STYLE_BY_1[id]; }
 Object.assign(SKILLS, SKILLS2);
 const DESC_ID = {
-  pendekar: "Petarung pedang silat. HP tinggi, kombo pedang 3 pukulan", dukun: "Pemanggil roh. Menembak bola sihir dari jauh, kerusakan sihir besar",
-  pemburu: "Pemburu busur bambu. Menembak dari jauh", maling: "Pencuri pisau kembar yang cepat. Menyerang dua kali, sering menghindar",
-  tabib: "Penyembuh bertongkat. Menyembuhkan dan memberi berkah", saudagar: "Pedagang dengan kapak dan gerobak. Pukulan berat, putaran area",
-  jagal: "Pembunuh yang meledak-ledak dengan cakar atau pisau kembar. Racun dan kecepatan kilat", penyamun: "Penyamun licik: tikam dari belakang, curi koin, lucuti senjata musuh",
-  jawara: "Jagoan kampung dengan tombak atau golok besar. Serangan area besar", ksatria: "Pembawa perisai suci. Membuat pingsan dengan perisai, menyerang dengan cahaya",
-  pemburu2: "Pemburu dengan elang, jebakan dan jangkauan jauh", pengelana: "Pengelana pemusik. Lagunya memperkuat seluruh party",
-  juragan: "Pandai besi ulung. Menempa lebih baik, menghantam tanah", apoteker: "Peracik ramuan. Botol asam, botol api dan lemparan penyembuh",
-  penyihir: "Penguasa unsur: hujan meteor, badai salju dan petir berantai", peramal: "Peramal yang melempar kartu dan memberkati senjata dengan unsur",
-  tabib2: "Penyembuh utama: lingkar penyembuh, perisai cahaya, mengusir roh", pesilat: "Petarung silat tangan kosong. Kombo berantai dan pukulan tenaga dalam",
+  swordsman: "Petarung pedang silat. HP tinggi, kombo pedang 3 pukulan", mage: "Pemanggil roh. Menembak bola sihir dari jauh, kerusakan sihir besar",
+  archer: "Pemburu busur bambu. Menembak dari jauh", thief: "Pencuri pisau kembar yang cepat. Menyerang dua kali, sering menghindar",
+  acolyte: "Penyembuh bertongkat. Menyembuhkan dan memberi berkah", merchant: "Pedagang dengan kapak dan gerobak. Pukulan berat, putaran area",
+  assassin: "Pembunuh yang meledak-ledak dengan cakar atau pisau kembar. Racun dan kecepatan kilat", rogue: "Penyamun licik: tikam dari belakang, curi koin, lucuti senjata musuh",
+  hero: "Jagoan kampung dengan tombak atau golok besar. Serangan area besar", knight: "Pembawa perisai suci. Membuat pingsan dengan perisai, menyerang dengan cahaya",
+  hunter: "Pemburu dengan elang, jebakan dan jangkauan jauh", bard: "Pengelana pemusik. Lagunya memperkuat seluruh party",
+  blacksmith: "Pandai besi ulung. Menempa lebih baik, menghantam tanah", alchemist: "Peracik ramuan. Botol asam, botol api dan lemparan penyembuh",
+  wizard: "Penguasa unsur: hujan meteor, badai salju dan petir berantai", seer: "Peramal yang melempar kartu dan memberkati senjata dengan unsur",
+  priest: "Penyembuh utama: lingkar penyembuh, perisai cahaya, mengusir roh", monk: "Petarung silat tangan kosong. Kombo berantai dan pukulan tenaga dalam",
 };
 for (const [id, d] of Object.entries(DESC_ID)) if (JOBS[id]?.desc) JOBS[id].desc = `${d}. (${JOBS[id].desc})`;
 export { PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ };
@@ -184,3 +184,15 @@ for (const [id, mon, count, needs] of QUEST_CHAIN) {
   };
 }
 
+
+// Job ids were renamed to English (Dec 2026). Old saves still carry the Indonesian ids.
+export const OLD_JOB_IDS = { pemburu2: "hunter", tabib2: "priest", pendekar: "swordsman", maling: "thief", pemburu: "archer",
+  saudagar: "merchant", dukun: "mage", tabib: "acolyte", jawara: "hero", ksatria: "knight", jagal: "assassin", penyamun: "rogue",
+  pengelana: "bard", juragan: "blacksmith", apoteker: "alchemist", penyihir: "wizard", peramal: "seer", pesilat: "monk" };
+export function migrateSave(s) {
+  if (!s || typeof s !== "object") return s;
+  let j = JSON.stringify(s);
+  for (const [a, b] of Object.entries(OLD_JOB_IDS))
+    j = j.replace(new RegExp(`"${a}"`, "g"), `"${b}"`).replace(new RegExp(`"hat_${a}(?=[@"])`, "g"), `"hat_${b}`);
+  return JSON.parse(j);
+}

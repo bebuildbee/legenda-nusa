@@ -1,6 +1,6 @@
 // Legenda Nusa (web) - single-player slice
 import * as THREE from "./lib/three.min.js";
-import { ITEMS as BASE_ITEMS, MONSTERS, SKILLS, QUESTS, JOBS, ELEMENTS, baseExpNeed, jobExpNeed, JOB_MAX, JOB1_MAX, PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ } from "./data.js";
+import { ITEMS as BASE_ITEMS, MONSTERS, SKILLS, QUESTS, JOBS, ELEMENTS, baseExpNeed, jobExpNeed, JOB_MAX, JOB1_MAX, PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ, migrateSave } from "./data.js";
 // ---------------------------------------------------------------------
 // item instances: refined or carded gear is stored as "id@refine@card,card" and resolves to its own item
 // ---------------------------------------------------------------------
@@ -178,8 +178,8 @@ function derived() {
     block: bon("block"), sellPct: bon("sellPct"), regenPct: bon("regenPct"), poisonPct: bon("poisonPct"),
     def, softDef: Math.floor(VIT / 2),
     hit: lv + DEX + 25,                                         // database rule: Lv + DEX + 25
-    flee: lv + AGI + 25 + bon("flee") + (P.job === "maling" ? 10 : 0),
-    crit: 1 + LUK * 0.3 + (P.job === "maling" ? 3 : 0) + (wItem?.crit || 0) + bon("crit"),
+    flee: lv + AGI + 25 + bon("flee") + (P.job === "thief" ? 10 : 0),
+    crit: 1 + LUK * 0.3 + (P.job === "thief" ? 3 : 0) + (wItem?.crit || 0) + bon("crit"),
     maxHp: Math.floor(((40 + lv * 9) * (1 + VIT / 100) * (1 + toughness * 0.04) * J.hpMul + bon("hp")) * (1 + bon("hpPct") / 100)),
     maxSp: Math.floor(((10 + lv * 2.2) * (1 + INT / 100) * J.spMul + bon("sp")) * (1 + bon("spPct") / 100)),
     delay: Math.max(0.3, (1.45 - AGI * 0.011 - DEX * 0.003) / (1 + bon("aspd") / 100)),
@@ -270,7 +270,7 @@ const MA = {
   townNPCs: () => townNPCs(),
   area: () => ({ x: bounds.x, z: bounds.z }),
   refiner: (x, z) => addNPC("pande", "Mbah Pande", "Master Smith · Refine", x, z,
-    { outfit: "saudagar", shirt: "#5a3a22", pants: "#2a2420", skin: "#8f5d3a", hat: "blangkon", hatColor: "#3a2a1a", look: { gender: "m", hair: 0, hairColor: 6, face: 4 } }, () => talkRefiner("Mbah Pande"), 0),
+    { outfit: "merchant", shirt: "#5a3a22", pants: "#2a2420", skin: "#8f5d3a", hat: "blangkon", hatColor: "#3a2a1a", look: { gender: "m", hair: 0, hairColor: 6, face: 4 } }, () => talkRefiner("Mbah Pande"), 0),
   shopNPCs: () => {
     addNPC("ucok", "Bang Ucok", "Penjual Senjata · Weapon Seller", -4.5, -3.5, { shirt: "#3a3a3e", pants: "#2a2a2a", skin: "#9a6440", hat: "bandana", hatColor: "#b8322a", look: { gender: "m", hair: 10, hairColor: 0, face: 1 }, weapon: "golok" }, talkWeaponSeller, 0);
     addNPC("lilis", "Kak Lilis", "Penjual Baju · Clothing Seller", 4.5, -3.5, { shirt: "#c96a8a", pants: "#3a2a4a", robe: "#8a3a5a", skin: "#e0b48a", look: { gender: "f", hair: 12, hairColor: 2, face: 3 } }, talkClothSeller, 0);
@@ -278,17 +278,17 @@ const MA = {
   petNpc: (x, z) => addNPC("rina", "Mbak Rina", "Pet Tamer", x, z,
     { shirt: "#e8a0b4", pants: "#3a5a7a", skin: "#d9a47a", look: { gender: "f", hair: 6, hairColor: 2, face: 2 } }, talkPetNpc, Math.PI),
   masters: () => {
-    const order = ["jagal", "penyamun", "jawara", "ksatria", "pemburu2", "pengelana", "juragan", "apoteker", "penyihir", "peramal", "tabib2", "pesilat"];
+    const order = ["assassin", "rogue", "hero", "knight", "hunter", "bard", "blacksmith", "alchemist", "wizard", "seer", "priest", "monk"];
     order.forEach((job, i) => {
       const J = JOBS[job], T = TRIALS2[job];
       const x = -15 + (i % 6) * 6, z = i < 6 ? -8 : 6;
-      const female = ["pengelana", "apoteker", "peramal", "tabib2"].includes(job);
+      const female = ["bard", "alchemist", "seer", "priest"].includes(job);
       const look = { outfit: job, shirt: J.look.shirt, pants: J.look.pants, robe: J.look.robe, sash: J.look.sash, skin: ["#8f5d3a", "#a8724a", "#c98f62"][i % 3],
                      look: { gender: female ? "f" : "m", hair: female ? [6, 3, 1, 8][i % 4] : [0, 4, 5, 1][i % 4], hairColor: [5, 0, 6, 1][i % 4], face: 4 },
-                     weapon: ITEMS[J.weapon]?.mesh || { jawara: "tombak", ksatria: "pedang_besar", pemburu2: "busur", penyamun: "pisau_kembar", apoteker: "kapak", penyihir: "tongkat_sihir", tabib2: "tongkat_kayu" }[job],
-                     hand: ITEMS[J.weapon]?.hand || (job === "pemburu2" ? "left" : "right"), shield: job === "ksatria" ? "kite" : null, shieldColor: "#2f5aa0",
+                     weapon: ITEMS[J.weapon]?.mesh || { hero: "golok_besar", knight: "pedang_besar", hunter: "busur", rogue: "pisau_kembar", alchemist: "kapak", wizard: "tongkat_sihir", priest: "tongkat_kayu" }[job],
+                     hand: ITEMS[J.weapon]?.hand || (job === "hunter" ? "left" : job === "hero" ? "two" : "right"), shield: job === "knight" ? "kite" : null, shieldColor: "#2f5aa0",
                      hat: BASE_ITEMS["hat_" + job]?.hat };
-      const talk = job === "peramal" ? () => dialog(T.master, "Kartu tidak pernah bohong... (The cards never lie...)",
+      const talk = job === "seer" ? () => dialog(T.master, "Kartu tidak pernah bohong... (The cards never lie...)",
         [["Ujian Peramal (Seer trial)", () => talkMaster(job)], ["Beli Kartu Polos (Buy cards)", () => openShop("kartu")], ["Tutup (Close)", null]]) : () => talkMaster(job);
       addNPC("master_" + job, T.master, `Guru ${J.name} (${J.en})`, x, z, look, talk, i < 6 ? 0 : Math.PI);
     });
@@ -974,7 +974,7 @@ function doAttack(m) {
   const dur = Math.min(D.delay * 0.92, 0.7);
   const st = styleOf(P.job, P.equip.weapon);
   // passive procs: the Hunter's hawk, the Pesilat triple attack
-  const hawkLv = P.job === "pemburu2" && P.skills.serangan_elang;
+  const hawkLv = P.job === "hunter" && P.skills.serangan_elang;
   if (hawkLv && Math.random() * 100 < 1 + hawkLv + P.luk / 10) setTimeout(() => m.hp > 0 && genericArea("serangan_elang", Math.max(1, hawkLv), m, true), 350);
   const triLv = P.skills.pukulan_tiga_rangkai;
   if (triLv && st === "fist" && Math.random() * 100 < 3 + triLv * 1.5) {
@@ -1029,6 +1029,13 @@ function doAttack(m) {
     case "staff":                                      // Tabib: overhead staff strike
       startAction("overhead", dur, [[0.55, () => playerHit(m, 1)]]);
       break;
+    case "great": {                                    // great sword: overhead cleave, then a wide sweep
+      const step = player.combo++ % 2;
+      startAction(step ? "greatsweep" : "greatslash", Math.max(dur, 0.6), [[step ? 0.42 : 0.47, () => {
+        if (playerHit(m, step ? 1.05 : 1.15)) { fx.slashArc(player.obj, step ? -1 : 1, "#ffe9b0", 1.7); shake(0.12); }
+      }]]);
+      break;
+    }
     case "heavy":                                      // Saudagar: heavy two-handed swing
       startAction("heavy", Math.max(dur, 0.55), [[0.62, () => { if (playerHit(m, 1.1)) shake(0.15); }]]);
       break;
@@ -1149,7 +1156,7 @@ function monsterAttack(m) {
   const chance = clamp(80 + m.def.hit - D.flee, 5, 95);
   if (Math.random() * 100 > chance) {
     floatText(headPos(player), "Miss", "miss"); sfx("miss");
-    if (P.job === "maling") { player.dodge = 0.3; player.dodgeDir = Math.random() < 0.5 ? -1 : 1; fx.afterimage(player.obj); }
+    if (P.job === "thief") { player.dodge = 0.3; player.dodgeDir = Math.random() < 0.5 ? -1 : 1; fx.afterimage(player.obj); }
     return;
   }
   if (m.def.dummy) return;
@@ -1513,7 +1520,7 @@ function talkJamu() {
 function talkSmith() { talkRefiner("Pak Pandai Besi"); }
 
 const dbShop = test => Object.keys(ITEMS).filter(id => ITEMS[id].shop && test(ITEMS[id])).sort((a, b) => (ITEMS[a].reqLv || 0) - (ITEMS[b].reqLv || 0) || ITEMS[a].price - ITEMS[b].price);
-const HEAVY_ARMOR = it => it.type === "armor" && it.jobs?.includes("ksatria");
+const HEAVY_ARMOR = it => it.type === "armor" && it.jobs?.includes("knight");
 const SHOPS = {
   jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa", ...dbShop(it => it.type === "heal" || it.use === "cure" || it.use === "buff")],
   smith: dbShop(it => it.refineMat),
@@ -1867,7 +1874,7 @@ function save() {
   if (NET.on) { NET.send({ t: "save", data: { ...P, run: null } }); return; }
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(P)); } catch {}
 }
-function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { return null; } }
+function loadSave() { try { return migrateSave(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch { return null; } }
 setInterval(save, 10000);
 addEventListener("beforeunload", save);
 
@@ -2224,12 +2231,12 @@ function townNPCs() {
   addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
   addNPC("pandai", "Pak Pandai Besi", "Blacksmith", 10, 7, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 2.6);
   addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
-  addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "pendekar", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
+  addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "swordsman", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
   addNPC("salon", "Mbak Ayu", "Hair Stylist", -18, -7.5, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, talkSalon, 1.2);
   addNPC("kusir", "Pak Kusir", "Cart Driver · Travel", 7, -10, { shirt: "#5a7a9a", pants: "#2a2a2a", hat: "caping", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 0, face: 0 } }, talkKusir, -0.6);
   addNPC("kue", "Nenek Kue", "Cake Seller", -7, 12.5, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0.4);
   addNPC("penjahit", "Bu Penjahit", "Tailor", 13.5, -14, { shirt: "#3f7f6a", pants: "#2a3a3a", robe: "#2f6a5a", skin: "#d8a47a", look: { gender: "f", hair: 4, hairColor: 2, face: 3 } }, talkTailor, -1.2);
-  addNPC("pengepul", "Koh Ahong", "Collector", 14, 11, { outfit: "saudagar", shirt: "#9a5a2a", pants: "#3a2a1f", skin: "#e0b48a", look: { gender: "m", hair: 8, hairColor: 0, face: 3 } }, talkCollector, -2.2);
+  addNPC("pengepul", "Koh Ahong", "Collector", 14, 11, { outfit: "merchant", shirt: "#9a5a2a", pants: "#3a2a1f", skin: "#e0b48a", look: { gender: "m", hair: 8, hairColor: 0, face: 3 } }, talkCollector, -2.2);
   addNPC("polisi", "Pak Polisi", "Town Guard", 4, -33, { shirt: "#5a4a2a", pants: "#4a3a22", hat: "peci", skin: "#9a6440", sash: "#1c1c1e", weapon: "stick", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, talkGuard, 0);
   addNPC("pakTua", "Mbah Karto", "Old Storyteller", 27.5, -6, { shirt: "#e8e0d0", pants: "#6a5a4a", hat: "blangkon", hatColor: "#5a3a22", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 5, face: 2 } }, talkElder, -1.6);
   addNPC("pemain", "Mas Gendhing", "Gamelan Player", -22, 17.5, { shirt: "#2a2a2a", pants: "#2a2a2a", hat: "blangkon", hatColor: "#6b4a2a", skin: "#b07a52", sash: "#b8322a", look: { gender: "m", hair: 0, hairColor: 0, face: 3 } }, talkGamelan, 0);
@@ -2733,7 +2740,7 @@ if (existing) {
 } else $("newBtn").style.display = "none";
 
 function begin(data) {
-  P = data;
+  P = migrateSave(data);
   P.job = P.job || "novice";
   if (preview) { scene.remove(preview); preview = null; }
   document.body.classList.remove("titling");
@@ -3336,7 +3343,7 @@ const REFINABLE = ["weapon", "armor", "shield", "garment", "shoes", "head"];
 function refineInfo(key) {
   const it = ITEMS[key], { r } = parseKey(key);
   const cls = it.type === "weapon" ? it.wlv || 1 : "armor";
-  const juragan = P.job === "juragan";
+  const juragan = P.job === "blacksmith";
   const rate = Math.min(1, (RATE[cls][r] ?? 0) + (juragan ? (P.skills.penguasaan_palu || 0) / 100 : 0));
   return { cls, r, rate, fee: juragan ? 0 : FEE[cls], mat: MAT[cls], safe: (RATE[cls][r] ?? 0) >= 1 };
 }
@@ -3356,7 +3363,7 @@ function smeltMenu(name) {
   dialog(name, "Mau melebur apa? (Smelt what?)", opts.concat([["Tutup (Close)", null]]));
 }
 function smelt(ore, out, fee, name) {
-  const cost = P.job === "juragan" ? 0 : fee;
+  const cost = P.job === "blacksmith" ? 0 : fee;
   if (P.zeny < cost) return say(name, "Uangnya kurang. (Not enough money.)");
   P.zeny -= cost; removeItem(ore, 5); addItem(out);
   log(`Melebur: +1 ${ITEMS[out].name}.`, "loot"); updateHud(); renderOpenWindows(); smeltMenu(name);

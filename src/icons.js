@@ -13,12 +13,12 @@ const BG = {
   heal: ["#e9f7e1", "#a9d79a"], etc: ["#f6ecd8", "#d2b98a"], weapon: ["#e7eef6", "#9fb2c9"],
   head: ["#f7e4dc", "#d79a85"], armor: ["#efe6dc", "#b79c80"], empty: ["#eef0f3", "#c9ced6"], use: ["#ede4fb", "#b39be0"],
   shield: ["#efe6dc", "#b79c80"], garment: ["#efe6dc", "#b79c80"], shoes: ["#efe6dc", "#b79c80"], mid: ["#f7e4dc", "#d79a85"], low: ["#f7e4dc", "#d79a85"], acc: ["#fbf3d8", "#e0c47a"],
-  novice: ["#eef2f8", "#b8c4d8"], pendekar: ["#fbe3d8", "#e08a6a"], dukun: ["#ece0fb", "#a487d6"],
-  pemburu: ["#e6f4dc", "#93c27a"], maling: ["#e3e6ee", "#8890a6"], tabib: ["#fdf6dc", "#e8cf7a"], saudagar: ["#f7ead8", "#cfa36e"],
+  novice: ["#eef2f8", "#b8c4d8"], swordsman: ["#fbe3d8", "#e08a6a"], mage: ["#ece0fb", "#a487d6"],
+  archer: ["#e6f4dc", "#93c27a"], thief: ["#e3e6ee", "#8890a6"], acolyte: ["#fdf6dc", "#e8cf7a"], merchant: ["#f7ead8", "#cfa36e"],
   card: ["#fdf3d0", "#e8c25a"], egg: ["#fbeee0", "#e2b98e"],
-  jagal: ["#ead8f2", "#9a6ab8"], penyamun: ["#ece2d6", "#a8865e"], jawara: ["#f6e0c8", "#d0905a"], ksatria: ["#e4ecfa", "#8aa6d8"],
-  pemburu2: ["#e2efd2", "#86b064"], pengelana: ["#f8e0ee", "#d68ab4"], juragan: ["#f0e2d2", "#b8875a"], apoteker: ["#dcf2ea", "#6ab89a"],
-  penyihir: ["#dfe2fb", "#7a84d6"], peramal: ["#f4dcec", "#b86aa0"], tabib2: ["#fffbe6", "#efd98a"], pesilat: ["#fbe4d8", "#d8805a"],
+  assassin: ["#ead8f2", "#9a6ab8"], rogue: ["#ece2d6", "#a8865e"], hero: ["#f6e0c8", "#d0905a"], knight: ["#e4ecfa", "#8aa6d8"],
+  hunter: ["#e2efd2", "#86b064"], bard: ["#f8e0ee", "#d68ab4"], blacksmith: ["#f0e2d2", "#b8875a"], alchemist: ["#dcf2ea", "#6ab89a"],
+  wizard: ["#dfe2fb", "#7a84d6"], seer: ["#f4dcec", "#b86aa0"], priest: ["#fffbe6", "#efd98a"], monk: ["#fbe4d8", "#d8805a"],
 };
 // ---------- second-job skill glyphs: one picture per effect ----------
 const SG = {

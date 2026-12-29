@@ -13,10 +13,10 @@ SAME_ID = {"Bulu Ayam": "bulu_ayam", "Kaos Oblong": "kaos_oblong", "Rompi Kulit"
            "Pisau Dapur": "pisau_dapur", "Blangkon": "blangkon", "Ikat Kepala": "ikat_kepala"}
 def item_id(name): return SAME_ID.get(name, slug(name))
 
-JOBMAP = {"Pengangguran": "novice", "Maling": "maling", "Pendekar": "pendekar", "Pemanah": "pemburu", "Makelar": "saudagar",
-          "Pawang": "dukun", "Pertapa": "tabib",
-          "Jagal": "jagal", "Penyamun": "penyamun", "Jawara": "jawara", "Ksatria": "ksatria", "Pemburu": "pemburu2", "Pengelana": "pengelana",
-          "Juragan": "juragan", "Apoteker": "apoteker", "Penyihir": "penyihir", "Peramal": "peramal", "Tabib": "tabib2", "Pesilat": "pesilat"}
+JOBMAP = {"Pengangguran": "novice", "Maling": "thief", "Pendekar": "swordsman", "Pemanah": "archer", "Makelar": "merchant",
+          "Pawang": "mage", "Pertapa": "acolyte",
+          "Jagal": "assassin", "Penyamun": "rogue", "Jawara": "hero", "Ksatria": "knight", "Pemburu": "hunter", "Pengelana": "bard",
+          "Juragan": "blacksmith", "Apoteker": "alchemist", "Penyihir": "wizard", "Peramal": "seer", "Tabib": "priest", "Pesilat": "monk"}
 def jobs_of(text):
     if not text or text.startswith("All"): return None
     js = []
@@ -192,6 +192,11 @@ for r in d["Drops"][1:]:
         monsters[mid]["drops"].append([iid, float(rate)])
 
 exec(open('/home/claude/ln/tools/extras.py').read())
+# two-handed weapons: held with both hands; great swords get the giant blade
+for it in items.values():
+    if it.get("type") == "weapon" and it.get("wtype") in ("Golok Besar", "Palu", "Tombak"):
+        it["hand"] = "two"
+        if it["wtype"] == "Golok Besar": it["mesh"] = "golok_besar"
 
 # elements table
 el = d["Elements"]

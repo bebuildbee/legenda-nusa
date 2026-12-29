@@ -142,7 +142,7 @@ export function character(o = {}) {
 
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
-  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", pemburu: "#6b4a2a", maling: "#2a3346", jagal: "#2a1f33", penyamun: "#4a3420", pemburu2: "#4a3a26", pengelana: "#7a2a5a", pesilat: "#1d1d1d" }[outfit || "novice"];
+  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
   const legMat = tuyul ? skin : female && (outfit || "novice") === "novice" && !o.robe ? skin : pants;
   if (skirtJob) {
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
@@ -156,7 +156,7 @@ export function character(o = {}) {
     const sk = part(g, toon(skirtJob, { side: THREE.DoubleSide }), 0, 0, 0, 0);
     sk.scale.z = 0.88;
     J.hips.add(sk);
-    const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon({ maling: "#6e2626", jagal: "#7a1f2a", penyamun: "#b8322a", pengelana: "#e0b04a", pesilat: "#b8322a" }[outfit] || "#f2efe6"), 0, -0.26, 0, 0);
+    const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon({ thief: "#6e2626", assassin: "#7a1f2a", rogue: "#b8322a", bard: "#e0b04a", monk: "#b8322a" }[outfit] || "#f2efe6"), 0, -0.26, 0, 0);
     hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1);
     J.hips.add(hem);
   }
@@ -202,9 +202,22 @@ export function character(o = {}) {
   });
   // weapon in hand
   if (o.weapon) {
-    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); h.add(w); };
+    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); h.add(w); return w; };
     if (o.hand === "left") put(J.lHand);
-    else { put(J.rHand); if (o.hand === "both") put(J.lHand); }
+    else {
+      const w = put(J.rHand);
+      if (o.hand === "both") put(J.lHand);
+      if (o.hand === "two") {                     // both hands on one weapon: the left hand is placed by IK
+        J.weapon = w; J.twoGrip = TWO_GRIP[o.weapon] ?? -0.16;
+        if (BACK_CARRY[o.weapon]) {               // out of combat it rides on the back, RO style
+          const b = BACK_CARRY[o.weapon], anchor = new THREE.Group();
+          anchor.position.set(b.pos[0], top + b.pos[1], b.pos[2]);
+          const z = new THREE.Vector3(...b.dir).normalize(), x = new THREE.Vector3(0, 0, 1), y = new THREE.Vector3().crossVectors(z, x);
+          anchor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+          J.spine.add(anchor); J.back = anchor;
+        }
+      }
+    }
   }
 
   const sizeK = (o.scale || 1) * (female && !tuyul ? 0.9 : 1);   // women are 10% shorter
@@ -214,9 +227,43 @@ export function character(o = {}) {
   root.userData.height = (tuyul ? 1.45 : 1.95) * sizeK;
   root.userData.anim = { t: Math.random() * 10, rest: {} };
   // remember the rest rotation of each joint so poses add on top of it
-  for (const k of Object.keys(J)) root.userData.anim.rest[k] = J[k].rotation.clone();
+  for (const k of Object.keys(J)) if (J[k]?.rotation) root.userData.anim.rest[k] = J[k].rotation.clone();
   root.userData.anim.hipsY = J.hips.position.y;
   return root;
+}
+
+// two-handed weapons: where the left hand grips (along the weapon, from the right hand) and how it rides on the back
+const TWO_GRIP = { golok_besar: -0.17, palu: 0.26, tombak: 0.5 };
+const BACK_CARRY = {
+  golok_besar: { pos: [0.2, 0.3, -0.24], dir: [-0.72, -0.69, 0] },   // hilt over the right shoulder, blade down to the left hip
+  palu: { pos: [0.12, 0.0, -0.22], dir: [-0.55, 0.83, 0] },
+  tombak: { pos: [0.1, -0.15, -0.22], dir: [-0.45, 0.89, 0] },
+};
+const NO_GRIP = new Set(["cast", "pray", "bless", "throw", "cardthrow", "draw", "draw2", "punch", "punch3", "hook", "kick", "thrust", "shieldbash", "strum", "hit"]);
+const _T = new THREE.Vector3(), _D = new THREE.Vector3(), _H = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(),
+      _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), POLE = new THREE.Vector3(-0.55, -1, -0.25).normalize();
+// two-bone IK: put the left hand on the weapon's grip point
+function gripIK(J) {
+  J.spine.updateMatrixWorld(true);
+  J.weapon.localToWorld(_T.set(0, 0, J.twoGrip));
+  J.spine.worldToLocal(_T);
+  const a = 0.25, b = 0.22;
+  _D.copy(_T).sub(J.lSh.position);
+  const d = Math.min(a + b - 0.004, Math.max(0.09, _D.length()));
+  const inner = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
+  const th = -(Math.PI - inner);
+  J.lEl.rotation.set(th, 0, 0);
+  _H.set(0, -a - b * Math.cos(th), -b * Math.sin(th)).normalize();
+  _D.normalize();
+  _q.setFromUnitVectors(_H, _D);
+  // twist about the arm line so the elbow points down and out instead of anywhere
+  _E.set(0, -a, 0).applyQuaternion(_q);
+  _E.addScaledVector(_D, -_E.dot(_D)).normalize();
+  _P.copy(POLE).addScaledVector(_D, -POLE.dot(_D)).normalize();
+  let ang = Math.acos(Math.min(1, Math.max(-1, _E.dot(_P))));
+  if (_E.clone().cross(_P).dot(_D) < 0) ang = -ang;
+  _q2.setFromAxisAngle(_D, ang);
+  J.lSh.quaternion.copy(_q2.multiply(_q));
 }
 
 // ---------------------------------------------------------------------
@@ -417,7 +464,7 @@ function hat(head, o, r) {
 // =====================================================================
 // animation
 // =====================================================================
-const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "lHip", "lKn", "rHip", "rKn"];
+const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHip", "lKn", "rHip", "rKn"];
 const ease = k => 0.5 - Math.cos(Math.PI * k) / 2;
 const bell = k => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -481,9 +528,13 @@ function combatIdle(style, t) {
       hips: [0, -0.2, 0], spine: [0.45, 0, 0], head: [-0.4, 0.15 * slow, 0], neck: [0, 0, 0],
       lSh: [-0.6, 0, -0.75], lEl: [-1.0, 0, 0], rSh: [-0.6, 0, 0.75], rEl: [-1.0, 0, 0],
       lHip: [-0.8, 0, -0.35], lKn: [1.25, 0, 0], rHip: [-0.2, 0, 0.35], rKn: [1.05, 0, 0], y: -0.26 + 0.03 * Math.abs(b) };
+    case "great": return {   // Hero / Swordsman with a great sword: both hands low, the huge blade angled up at the enemy
+      hips: [0, -0.45, 0], spine: [0.08, -0.15, 0], head: [0, 0.55, 0], neck: [0, 0, 0],
+      rSh: [-0.5 + 0.03 * slow, 0, -0.05], rEl: [-0.6, 0, 0], rHand: [0.35, 0, 0], lSh: [-0.6, 0, -0.1], lEl: [-0.8, 0, 0],
+      lHip: [-0.5, 0, -0.32], lKn: [0.75, 0, 0], rHip: [0.35, 0, 0.32], rKn: [0.6, 0, 0], y: -0.14 + 0.012 * slow };
     case "spear": return {   // Jawara: spear levelled at the enemy, side stance
       hips: [0, -0.6, 0], spine: [0.08, -0.3, 0], head: [0, 0.8, 0], neck: [0, 0, 0],
-      rSh: [-0.9, 0, 0.5], rEl: [-0.9, 0, 0], lSh: [-1.2, 0, -0.2], lEl: [-0.6, 0, 0],
+      rSh: [-0.35, 0, 0.15], rEl: [-1.15, 0, 0], rHand: [1.25, 0, 0], lSh: [-1.2, 0, -0.2], lEl: [-0.6, 0, 0],
       lHip: [-0.5, 0, -0.3], lKn: [0.7, 0, 0], rHip: [0.35, 0, 0.3], rKn: [0.55, 0, 0], y: -0.12 + 0.012 * slow };
     case "knight": return {  // Ksatria: shield up in front, sword ready behind it
       hips: [0, -0.25, 0], spine: [0.06, -0.15, 0], head: [0, 0.3, 0], neck: [0, 0, 0],
@@ -495,7 +546,7 @@ function combatIdle(style, t) {
       lHip: [-0.15, 0, -0.1], rHip: [0.12, 0, 0.1], lKn: [0.18 + 0.1 * Math.max(0, slow), 0, 0], rKn: [0.15, 0, 0], y: 0.01 * slow };
     case "hammer": return {  // Juragan: hammer resting on the shoulder, wide stance
       hips: [0, 0.15, 0], spine: [-0.05, 0.1, 0], head: [0, -0.1, 0], neck: [0, 0, 0],
-      rSh: [-2.7, 0, 0.35], rEl: [-1.6, 0, 0], lSh: [-2.2, 0, -0.1], lEl: [-1.4, 0, 0],
+      rSh: [-0.9, 0, -0.1], rEl: [-1.9, 0, 0], rHand: [-0.3, 0, 0], lSh: [-2.2, 0, -0.1], lEl: [-1.4, 0, 0],
       lHip: [-0.25, 0, -0.28], rHip: [0.2, 0, 0.28], lKn: [0.3, 0, 0], rKn: [0.3, 0, 0], y: -0.06 + 0.01 * slow };
     case "cards": return {   // Peramal: fan of cards at the face, other palm open
       hips: [0, -0.3, 0], spine: [0.02, -0.15, 0], head: [0.05, 0.3, 0], neck: [0, 0, 0],
@@ -582,6 +633,14 @@ export const ACTIONS = {
   heavy: k => ({ rSh: [strike(k, 0.5, -3.1, -0.6), 0, 0.15], lSh: [strike(k, 0.5, -2.9, -0.7), 0, -0.15], rEl: [strike(k, 0.5, -1.2, -0.1), 0, 0],
                  lEl: [strike(k, 0.5, -1.2, -0.2), 0, 0], spine: [strike(k, 0.5, -0.3, 0.55), 0, 0], head: [strike(k, 0.5, -0.2, 0.2), 0, 0],
                  lHip: [strike(k, 0.5, 0, -0.6), 0, -0.2], lKn: [0.5, 0, 0], rHip: [0.3, 0, 0.2], rKn: [0.35, 0, 0], y: strike(k, 0.5, 0.02, -0.15) }),
+  // great sword: a huge overhead diagonal cleave, then a full horizontal sweep
+  greatslash: k => ({ ...KUDA, rSh: [strike(k, 0.42, -2.9, -0.45), 0, strike(k, 0.42, 0.25, -0.55)], rEl: [strike(k, 0.42, -0.9, -0.2), 0, 0],
+                      rHand: [strike(k, 0.42, -0.3, 0.15), 0, 0], spine: [strike(k, 0.42, -0.25, 0.45), strike(k, 0.42, 0.45, -0.45), 0],
+                      head: [strike(k, 0.42, -0.2, 0.25), strike(k, 0.42, -0.3, 0.3), 0], lHip: [strike(k, 0.42, -0.3, -0.85), 0, -0.35], lKn: [strike(k, 0.42, 0.6, 0.95), 0, 0],
+                      y: strike(k, 0.42, -0.08, -0.24), z: strike(k, 0.42, -0.1, 0.35) }),
+  greatsweep: k => ({ ...KUDA, rSh: [-1.25, 0, strike(k, 0.38, 1.1, -1.25)], rEl: [-0.25, 0, 0], rHand: [1.15, 0, 0],
+                      spine: [0.12, strike(k, 0.38, 0.9, -0.95), 0], head: [0, strike(k, 0.38, -0.5, 0.5), 0],
+                      hips: [0, strike(k, 0.38, 0.35, -0.5), 0], y: -0.2, z: strike(k, 0.38, 0, 0.2) }),
   spin: k => ({ rSh: [-0.4, 0, 1.4 * bell(k)], lSh: [-0.4, 0, -1.4 * bell(k)], rEl: [-0.2, 0, 0], lEl: [-0.2, 0, 0], spine: [0.1, 0, 0],
                 lHip: [-0.2, 0, -0.2], rHip: [0.2, 0, 0.2], lKn: [0.4, 0, 0], rKn: [0.4, 0, 0], y: -0.08 }),
   // ---------- second jobs ----------
@@ -595,7 +654,8 @@ export const ACTIONS = {
   clawswipe: k => ({ lSh: [strike(k, 0.3, -1.6, 0.2), 0, strike(k, 0.3, -1.0, 0.3)], rSh: [strike(k, 0.3, -1.6, 0.2), 0, strike(k, 0.3, 1.0, -0.3)],
                      lEl: [-0.5, 0, 0], rEl: [-0.5, 0, 0], spine: [strike(k, 0.3, 0.1, 0.6), 0, 0], head: [-0.3, 0, 0],
                      lHip: [-0.75, 0, -0.3], lKn: [1.1, 0, 0], rHip: [-0.2, 0, 0.3], rKn: [1.0, 0, 0], y: -0.22, z: strike(k, 0.3, -0.1, 0.35) }),
-  spearthrust: k => ({ rSh: [strike(k, 0.35, -0.5, -1.45), 0, strike(k, 0.35, 0.6, 0.1)], rEl: [strike(k, 0.35, -1.5, -0.05), 0, 0],
+  spearthrust: k => ({ rSh: [strike(k, 0.35, -0.2, -1.2), 0, strike(k, 0.35, 0.3, 0.05)], rEl: [strike(k, 0.35, -1.3, -0.3), 0, 0],
+                       rHand: [strike(k, 0.35, 1.3, 1.45), 0, 0],
                        lSh: [strike(k, 0.35, -1.0, -1.5), 0, -0.15], lEl: [strike(k, 0.35, -1.0, -0.2), 0, 0],
                        spine: [strike(k, 0.35, -0.1, 0.25), strike(k, 0.35, -0.4, 0.1), 0], head: [0, 0.5, 0], hips: [0, -0.5, 0],
                        lHip: [strike(k, 0.35, -0.3, -1.0), 0, -0.3], lKn: [strike(k, 0.35, 0.5, 0.9), 0, 0], rHip: [0.45, 0, 0.3], rKn: [0.3, 0, 0],
@@ -631,6 +691,12 @@ export const ACTIONS = {
   // being hit
   hit: k => ({ spine: [-0.35 * bell(k), 0, 0], head: [-0.3 * bell(k), 0, 0], lSh: [0.3 * bell(k), 0, -0.4], rSh: [0.3 * bell(k), 0, 0.4], z: -0.12 * bell(k) }),
 };
+// arms while running with a two-handed weapon (legs come from the walk cycle)
+const CARRY = {
+  great: { rSh: [-0.6, 0, -0.1], rEl: [-0.7, 0, 0], rHand: [0.5, 0, 0] },
+  spear: { rSh: [-0.35, 0, 0.15], rEl: [-1.15, 0, 0], rHand: [1.25, 0, 0] },
+  hammer: { rSh: [-0.9, 0, -0.1], rEl: [-1.9, 0, 0], rHand: [-0.3, 0, 0] },
+};
 const KUDA = { hips: [0, -0.3, 0], lHip: [-0.45, 0, -0.35], lKn: [0.75, 0, 0], rHip: [0.3, 0, 0.35], rKn: [0.7, 0, 0], y: -0.14 };
 
 // ---------------------------------------------------------------------
@@ -648,6 +714,9 @@ export function animateRig(obj, dt, s) {
   else if (s.combat) target = combatIdle(s.style, A.t);
   else target = idle(A.t);
   target = { ...target };
+  // two-handed weapon while running into a fight: keep it raised in both hands
+  const inHand = !J.back || s.combat || !!s.action;
+  if (J.weapon && inHand && s.moving && !s.sit && !s.action) Object.assign(target, CARRY[s.style] || CARRY.great);
   // actions override the joints they use
   if (s.action && ACTIONS[s.action.name]) Object.assign(target, ACTIONS[s.action.name](s.action.k));
   if (s.flinch > 0) {
@@ -672,4 +741,13 @@ export function animateRig(obj, dt, s) {
   J.hips.position.y += (ty - J.hips.position.y) * f;
   J.hips.position.z += (tz - J.hips.position.z) * f;
   J.hips.position.x += (tx - J.hips.position.x) * (1 - Math.exp(-30 * dt));
+  if (J.weapon) {
+    const holder = inHand && !s.sit ? J.rHand : J.back || J.rHand;
+    if (J.weapon.parent !== holder) {
+      holder.add(J.weapon);
+      if (holder === J.rHand) J.weapon.position.set(0, -0.03, 0.02); else J.weapon.position.set(0, 0, 0);
+      J.weapon.rotation.set(0, 0, 0);
+    }
+    if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
+  }
 }
