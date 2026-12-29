@@ -63,7 +63,7 @@ export function character(o = {}) {
   J.hips = grp(0, tuyul ? 0.5 : 0.97, 0);
   root.add(J.hips);
   const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : pants, 0, 0, 0);
-  pelvis.scale.set(female ? 1.3 : 1.2, 0.85, 0.95);
+  pelvis.scale.set(TALL ? (female ? 1.42 : 1.45) : (female ? 1.3 : 1.2), TALL ? 0.92 : 0.85, TALL ? 1.08 : 0.95);   // RO: the clothes balloon out below the waist
   J.hips.add(pelvis);
 
   // spine + torso (lathe gives a smooth tapered body)
@@ -147,7 +147,7 @@ export function character(o = {}) {
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
   const skirtJob = female && !tuyul && !o.robe && !o.noSkirt && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
-  const legMat = tuyul ? skin : female && (outfit || "novice") === "novice" && !o.robe ? skin : pants;
+  const legMat = tuyul ? skin : pants;               // RO: everyone wears puffy trousers to the knee, girls included
   if (skirtJob) {
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
     const pp = g.attributes.position;                 // pleats
@@ -165,24 +165,25 @@ export function character(o = {}) {
     J.hips.add(hem);
   }
   const leg = side => {
-    const hip = grp(side * 0.095, -0.04, 0);
+    const hip = grp(side * (TALL ? 0.1 : 0.095), -0.04, 0);
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
     const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
     const baggy = TALL && legMat === pants, bare = legMat === skin;
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
-    hip.add(part(limb(tw * (baggy ? 1.22 : 1.02), tw * (baggy ? 1.08 : 0.8), thighLen + 0.11, baggy ? 0.08 : 0.06, 0.3), legMat, 0, 0.02, 0, 1.035));
+    // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
+    hip.add(part(limb(tw * (baggy ? 1.62 : 1.02), tw * (baggy ? 1.42 : 0.8), thighLen + (baggy ? 0.14 : 0.11), baggy ? 0.1 : 0.06, 0.4), legMat, 0, baggy ? 0.04 : 0.02, 0, 1.035));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(limb(tw * (baggy ? 1.06 : 0.8), baggy ? sw * 1.12 : sw * 0.62, shinLen + 0.08, baggy ? 0.18 : 0.22, baggy ? 0.45 : 0.28), legMat, 0, 0.03, 0, 1.035));
+    kn.add(part(limb(tw * (baggy ? 1.4 : 0.8), baggy ? sw * 1.42 : sw * 0.62, shinLen + (baggy ? 0.02 : 0.08), baggy ? 0.08 : 0.22, baggy ? 0.2 : 0.28), legMat, 0, 0.03, 0, 1.035));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
-      const rb = female ? 0.062 : 0.07;
-      foot.add(part(smoothLathe([[rb * 1.42, 0.21], [rb * 1.38, 0.175], [rb * 1.1, 0.15], [rb * 1.0, 0.08], [rb * 0.98, 0.0], [rb * 1.02, -0.04]], 22), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
-      foot.add(part(bootFoot(rb), shoes, 0, -0.012, 0.035, 1.03));
-      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.02, 0.035, 0); foot.add(sole);
+      const rb = female ? 0.084 : 0.094;           // RO footwear is big: about 1.4x the old boot, the shaft nearly to the knee
+      foot.add(part(smoothLathe([[rb * 1.36, 0.3], [rb * 1.33, 0.265], [rb * 1.1, 0.235], [rb * 1.0, 0.13], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
+      const bf = part(bootFoot(rb), shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.2, 1.3, 1.25); foot.add(bf);      // big round RO boot
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.2, 1.3, 1.25); foot.add(sole);
     }
     return { hip, kn };
   };
@@ -502,21 +503,29 @@ function idle(t) {
 // each job line stands its own way when relaxed
 const IDLE_KINDS = new Set(["novice", "warrior", "mage", "pray", "squat", "lean", "sprawl"]);
 function jobIdle(t, kind) {
-  // relaxed stances only (no hands in front, none raised), but each job line has its own silhouette:
-  // hands behind the back, fists on the hips, one hand on the hip, weight on one leg, slouch or upright
-  const b = idle(t), br = Math.sin(t * 1.7) * 0.025, look = Math.sin(t * 0.37);
-  const L = { hang: (z = 0.2, e = 0.22) => ({ lSh: [0.03 + br, 0, -z], lEl: [-e, 0, 0] }), hip: () => ({ lSh: [0.3 + br * 0.5, 0, -0.7], lEl: [-1.6, 1.4, 0] }), back: () => ({ lSh: [0.5 + br * 0.5, 0, -0.15], lEl: [-1.4, 1.5, 0] }) };
-  const R = { hang: (z = 0.2, e = 0.28) => ({ rSh: [0.02 + br, 0, z], rEl: [-e, 0, 0] }), hip: () => ({ rSh: [0.3 + br * 0.5, 0, 0.7], rEl: [-1.6, -1.4, 0] }), back: () => ({ rSh: [0.5 + br * 0.5, 0, 0.15], rEl: [-1.4, -1.5, 0] }) };
+  // Ragnarok idles: standing upright, legs straight, feet planted close together with the toes turned out,
+  // arms hanging at the sides (held a little off the body by the puffy clothes), loose fists at hip height.
+  // Jobs differ only a little: width of the arms and feet, one foot forward, bent knees, head tilt.
+  const br = Math.sin(t * 1.7), look = Math.sin(t * 0.37);
+  const pose = (o = {}) => {
+    const aw = o.arms ?? 0.16, el = o.elbow ?? 0.16, ft = o.feet ?? 0.03, toe = o.toe ?? 0.22;
+    return {
+      spine: [(o.lean ?? 0) + 0.015 * br, 0, 0], neck: [-0.01 * br, 0, 0], head: [o.head ?? 0.02, look * (o.look ?? 0.12), 0],
+      hips: [0, 0, 0], y: (o.y ?? 0) + 0.004 * br - 0.004,
+      lSh: [(o.shx ?? 0.02) + 0.02 * br, 0, -aw], rSh: [(o.shx ?? 0.02) + 0.02 * br, 0, aw], lEl: [-el, 0, 0], rEl: [-el, 0, 0],
+      lHip: [o.lFwd ?? 0, -toe, -ft], rHip: [o.rFwd ?? 0, toe, ft], lKn: [o.lKn ?? 0.02, 0, 0], rKn: [o.rKn ?? 0.02, 0, 0],
+    };
+  };
   const P = {
-    novice:  { ...L.back(), ...R.back(), spine: [-0.04, 0, 0], head: [0.02, look * 0.25, 0.03] },                                                         // hands clasped behind the back, looking around
-    warrior: { ...L.hip(), ...R.hip(), spine: [-0.07, -0.08, 0], hips: [0, 0.1, 0.02], head: [-0.06, 0.12 + look * 0.1, 0], lHip: [-0.04, 0.25, -0.17], rHip: [0, -0.2, 0.15] },   // fists on the hips, chest out, wide stance
-    mage:    { ...L.back(), ...R.hang(0.16, 0.35), spine: [0.07, 0.1, 0], head: [0.12, -0.12 + look * 0.08, 0.05], hips: [0, -0.08, -0.03], rHip: [-0.06, -0.1, 0.06], rKn: [0.12, 0, 0] },   // one hand behind the back, staff hanging, a little stooped
-    pray:    { ...L.hang(0.12, 0.12), ...R.hang(0.12, 0.12), spine: [0.03, 0, 0], head: [0.2, look * 0.05, 0], lHip: [-0.01, 0, -0.03], rHip: [0, 0, 0.03], hips: [0, 0, 0], lKn: [0.02, 0, 0], rKn: [0.02, 0, 0] },   // straight and serene, arms close, feet together, head bowed
-    squat:   { ...L.hang(0.28, 0.45), ...R.hang(0.3, 0.5), spine: [0.16, -0.18, 0], neck: [-0.08, 0, 0], head: [-0.08, 0.3 + Math.sin(t * 0.6) * 0.25, 0.08], lKn: [0.24, 0, 0], rKn: [0.12, 0, 0], lHip: [-0.16, 0.25, -0.1], rHip: [-0.06, -0.05, 0.1], y: -0.025 },   // slouched, loose arms, glancing around
-    lean:    { ...L.hang(0.18, 0.25), ...R.hip(), hips: [0, -0.1, -0.08], spine: [-0.04, 0.05, 0.05], head: [0, -0.3 + look * 0.08, -0.04], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.22, 0, 0] },   // weight on one leg, hip out, one hand on it
-    sprawl:  { ...L.hip(), ...R.hang(0.24, 0.25), spine: [-0.12, 0.1, 0], neck: [0.05, 0, 0], head: [-0.05, look * 0.15, 0], lHip: [0, 0.2, -0.14], rHip: [0, -0.2, 0.14] },   // leaning back, one hand on the hip, feet apart
-  }[kind];
-  return P ? { ...b, ...P } : { ...b, ...L.hang(), ...R.hang() };
+    novice:  pose({ arms: 0.14, elbow: 0.12 }),                                                                       // straight, feet together, arms down
+    warrior: pose({ arms: 0.3, elbow: 0.22, feet: 0.07, lean: -0.04, head: -0.02, look: 0.08 }),                      // armour holds the arms wide, firm stance
+    lean:    pose({ arms: 0.26, elbow: 0.42, feet: 0.06, head: 0.0 }),                                                // archer: elbows a little bent, hands curled out
+    mage:    pose({ arms: 0.15, elbow: 0.2, lFwd: -0.16, lKn: 0.14, rFwd: 0.04, head: 0.06, toe: 0.18 }),             // one foot forward
+    sprawl:  pose({ arms: 0.22, elbow: 0.32, shx: -0.1, feet: 0.09, toe: 0.28, lean: -0.03 }),                        // merchant: sturdy, arms a little forward
+    squat:   pose({ arms: 0.24, elbow: 0.38, feet: 0.07, lKn: 0.14, rKn: 0.12, lFwd: -0.08, rFwd: -0.08, y: -0.015, lean: 0.06, head: 0.06, look: 0.25 }),   // thief: knees soft, ready
+    pray:    pose({ arms: 0.1, elbow: 0.14, feet: 0.0, toe: 0.14, head: 0.12, look: 0.05 }),                          // acolyte: feet together, calm, head bowed a little
+  };
+  return P[kind] || P.novice;
 }
 function walk(t, amt = 1) {
   const s = Math.sin(t), c = Math.cos(t);

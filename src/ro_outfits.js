@@ -61,6 +61,8 @@ export function dressRO(job, J, h, c) {
   const leather = (col, ds = true) => toon(col, { kind: "leather", ...(ds ? { side: THREE.DoubleSide } : {}) });
   const metal = (col, ds = true) => toon(col, { kind: "metal", ...(ds ? { side: THREE.DoubleSide } : {}) });
   const Q = palette(job, c.o.dye || 0);
+  // the lower body is wider in the RO proportions: skirts, flaps and belts hung on the hips widen with it
+  const HIPS = new THREE.Group(); HIPS.scale.set(1.16, 1, 1.16); J.hips.add(HIPS);
   const GOLD = metal(Q.trim, false), STEEL = metal("#b8c0c8"), STEEL1 = metal("#b8c0c8", false);
   const P = c.prof, [sx, sy, sz] = c.tsc, F = c.female;
   // torso radius at height y (torso space, unscaled)
@@ -89,11 +91,11 @@ export function dressRO(job, J, h, c) {
       const r = lerp(r0, r1, ease(vv)), y = lerp(y0, y1, vv);
       return [Math.sin(phi) * r, y, Math.cos(phi) * r * zs];
     }, 56, 12), mat, 0, 0, 0, 1.03);
-    J.hips.add(m); return m;
+    HIPS.add(m); return m;
   };
   const hipTrim = (y, r, mat, gap = 0, zs = 0.84, w = 0.013) => {
     const m = part(band((u, v) => { const phi = gap + u * (TAU - 2 * gap), rr = r + Math.sin(v * Math.PI) * w * 0.6; return [Math.sin(phi) * rr, y + (v - 0.5) * w * 2, Math.cos(phi) * rr * zs]; }, 56, 4), mat, 0, 0, 0, 0);
-    J.hips.add(m); return m;
+    HIPS.add(m); return m;
   };
   const belt = (y, mat, buckle = GOLD, w = 0.03) => {
     torsoTrim(y, 0.012, mat, 0, w);
@@ -137,7 +139,7 @@ export function dressRO(job, J, h, c) {
   const pouch = (x, z, mat, flap) => {
     const p = part(new THREE.SphereGeometry(0.055, 18, 14), mat, x, -0.05, z, 1.04); p.scale.set(0.9, 1.05, 0.6);
     const f = part(new THREE.SphereGeometry(0.057, 18, 10, 0, TAU, 0, Math.PI * 0.45), flap, 0, 0.012, 0, 0); p.add(f);
-    J.hips.add(p); return p;
+    HIPS.add(p); return p;
   };
   const scarf = (mat, tails = true) => {
     const s = part(new THREE.TorusGeometry(0.088, 0.04, 14, 28), mat, 0, 0.0, 0.005, 1.03); s.rotation.x = Math.PI / 2 - 0.2; s.scale.set(1, 1, 0.8); J.neck.add(s);
@@ -164,9 +166,9 @@ export function dressRO(job, J, h, c) {
           const phi = a + (u - 0.5) * w, round = 1 - 0.25 * ((u - 0.5) * 2) ** 2, r = lerp(0.225, 0.27, v) + 0.004, y = lerp(0.02, -0.2 * round, v);
           return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84];
         }, 12, 8), leather(Q.leather), 0, 0, 0, 1.03);
-        J.hips.add(fl);
+        HIPS.add(fl);
         const rim = part(band((u, v) => { const phi = a + (u - 0.5) * w, round = 1 - 0.25 * ((u - 0.5) * 2) ** 2, r = 0.275, y = -0.2 * round + (v - 0.5) * 0.026; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 12, 2), STEEL, 0, 0, 0, 0);
-        J.hips.add(rim);
+        HIPS.add(rim);
       });
       cuffs(STEEL, 0.088, 0.066, -0.05, -0.2, GOLD);
       greaves(STEEL, GOLD);
@@ -179,7 +181,7 @@ export function dressRO(job, J, h, c) {
       skirt(0.04, -0.74, 0.215, 0.37, coat, 0.62, 0.95);
       // gold trim along both front edges of the coat
       [1, -1].forEach(sd => {
-        J.hips.add(part(band((u, v) => { const phi = sd * (lerp(0.62, 0.95, v) + u * 0.06), r = lerp(0.218, 0.373, ease(v)), y = lerp(0.04, -0.74, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0));
+        HIPS.add(part(band((u, v) => { const phi = sd * (lerp(0.62, 0.95, v) + u * 0.06), r = lerp(0.218, 0.373, ease(v)), y = lerp(0.04, -0.74, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0));
         onTorso(part(band((u, v) => { const y = lerp(0.53, 0.02, v), phi = sd * (lerp(0.38, 0.62, v) + u * 0.07), r = torsoR(y) + 0.022; let x = Math.sin(phi) * r, z = Math.cos(phi) * r; if (F && z > 0) z += 0.085 * bustK(x, y) * 1.1; return [x, y, z]; }, 2, 14), GOLD, 0, 0, 0, 0));
       });
       hipTrim(-0.74, 0.373, GOLD, 0.95);
@@ -194,8 +196,8 @@ export function dressRO(job, J, h, c) {
       // crimson cassock to the ankles with a white front panel, white capelet with gold trim, gold cross, rope belt
       const red = cloth(Q.main), white = cloth(Q.light);
       skirt(0.04, -0.78, 0.21, 0.33, red);
-      J.hips.add(part(band((u, v) => { const phi = (u - 0.5) * 0.42, r = lerp(0.214, 0.335, ease(v)), y = lerp(0.03, -0.78, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 8, 14), white, 0, 0, 0, 0));
-      [1, -1].forEach(sd => J.hips.add(part(band((u, v) => { const phi = sd * (0.21 + u * 0.03), r = lerp(0.216, 0.337, ease(v)), y = lerp(0.03, -0.78, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0)));
+      HIPS.add(part(band((u, v) => { const phi = (u - 0.5) * 0.42, r = lerp(0.214, 0.335, ease(v)), y = lerp(0.03, -0.78, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 8, 14), white, 0, 0, 0, 0));
+      [1, -1].forEach(sd => HIPS.add(part(band((u, v) => { const phi = sd * (0.21 + u * 0.03), r = lerp(0.216, 0.337, ease(v)), y = lerp(0.03, -0.78, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0)));
       hipTrim(-0.78, 0.334, GOLD);
       capelet(white, GOLD, 0.21, 0.345);
       J.neck.add(part(smoothLathe([[0.1, 0.0], [0.088, 0.035], [0.082, 0.06]], 24, 8), white, 0, -0.02, 0, 1.03));   // white collar
@@ -204,7 +206,7 @@ export function dressRO(job, J, h, c) {
       onTorso(part(limb(0.016, 0.016, 0.13, 0, 0.5, 12), GOLD, 0, 0.36, cz, 0));
       { const arm = onTorso(part(limb(0.014, 0.014, 0.09, 0, 0.5, 12), GOLD, -0.045, 0.31, cz, 0)); arm.rotation.z = Math.PI / 2; }
       belt(0.05, cloth(Q.accent, false), cloth(Q.accent, false), 0.022);
-      [0.06, 0.1].forEach((x, i) => { const t = part(limb(0.014, 0.01, 0.22 - i * 0.04, 0, 0.5, 10), cloth(Q.accent), x, 0.02, 0.17, 0); t.rotation.z = 0.08; J.hips.add(t); });
+      [0.06, 0.1].forEach((x, i) => { const t = part(limb(0.014, 0.01, 0.22 - i * 0.04, 0, 0.5, 10), cloth(Q.accent), x, 0.02, 0.17, 0); t.rotation.z = 0.08; HIPS.add(t); });
       cuffs(white, 0.09, 0.075, -0.12, -0.2, GOLD);
       break;
     }
@@ -217,8 +219,8 @@ export function dressRO(job, J, h, c) {
       scarf(cloth(Q.accent));
       // slung belt, tilted, with a sheathed dagger at the back and two pouches
       const belt2 = part(new THREE.TorusGeometry(0.225, 0.02, 10, 40), leather("#2a1d17", false), 0, -0.02, 0, 0);
-      belt2.rotation.set(Math.PI / 2 + 0.12, 0, 0.15); belt2.scale.set(1, 0.84, 1); J.hips.add(belt2);
-      const sheath = part(limb(0.03, 0.016, 0.22, 0, 0.5, 12), leather("#1e1612", false), -0.12, -0.02, -0.17, 1.03); sheath.rotation.set(0.3, 0, 1.2); J.hips.add(sheath);
+      belt2.rotation.set(Math.PI / 2 + 0.12, 0, 0.15); belt2.scale.set(1, 0.84, 1); HIPS.add(belt2);
+      const sheath = part(limb(0.03, 0.016, 0.22, 0, 0.5, 12), leather("#1e1612", false), -0.12, -0.02, -0.17, 1.03); sheath.rotation.set(0.3, 0, 1.2); HIPS.add(sheath);
       pouch(0.2, 0.08, leather("#4a3424", false), leather("#2a1d17", false)); pouch(-0.2, 0.06, leather("#4a3424", false), leather("#2a1d17", false));
       // bandages on the forearms, a band on the upper arm, fingerless gloves
       const wrap = cloth("#d8cfbc");
@@ -268,8 +270,8 @@ export function dressRO(job, J, h, c) {
       shell(0.1, 0.52, 0.02, vest, 0.42, 0.55);
       [0.18, 0.28, 0.38].forEach(y => [1, -1].forEach(sd => onTorso(part(new THREE.SphereGeometry(0.012, 10, 8), GOLD, Math.sin(sd * 0.58) * (torsoR(y) + 0.024), y, Math.cos(0.58) * (torsoR(y) + 0.024), 0))));
       // apron: a long front panel from the waist to the knees, with a pocket
-      J.hips.add(part(band((u, v) => { const phi = (u - 0.5) * 1.6, r = lerp(0.222, 0.25, v) + 0.006, y = lerp(0.06, -0.5, v) - 0.04 * ((u - 0.5) * 2) ** 2 * v; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.86]; }, 20, 12), leather(Q.leather), 0, 0, 0, 1.03));
-      J.hips.add(part(band((u, v) => { const phi = (u - 0.5) * 0.7, r = lerp(0.235, 0.245, v) + 0.016, y = lerp(-0.12, -0.26, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.86]; }, 10, 6), leather("#5a3c22"), 0, 0, 0, 1.02));
+      HIPS.add(part(band((u, v) => { const phi = (u - 0.5) * 1.6, r = lerp(0.222, 0.25, v) + 0.006, y = lerp(0.06, -0.5, v) - 0.04 * ((u - 0.5) * 2) ** 2 * v; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.86]; }, 20, 12), leather(Q.leather), 0, 0, 0, 1.03));
+      HIPS.add(part(band((u, v) => { const phi = (u - 0.5) * 0.7, r = lerp(0.235, 0.245, v) + 0.016, y = lerp(-0.12, -0.26, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.86]; }, 10, 6), leather("#5a3c22"), 0, 0, 0, 1.02));
       scarf(cloth(Q.accent), false);
       { const knot = part(new THREE.ConeGeometry(0.05, 0.09, 16), cloth(Q.accent), 0, -0.06, 0.1, 1.03); knot.rotation.x = Math.PI; knot.scale.z = 0.4; J.neck.add(knot); }
       belt(0.04, leather("#3a2414", false), GOLD, 0.034);
