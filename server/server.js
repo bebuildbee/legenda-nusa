@@ -43,6 +43,12 @@ const server = http.createServer((req, res) => {
     const f = path.join(path.dirname(GAME_PAGE || DIR), url.slice(1));
     if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": files[url], "Cache-Control": "max-age=3600" }); return fs.createReadStream(f).pipe(res); }
   }
+  // painted art (weapon textures and later icons): only plain file names inside the art folder
+  const art = url.match(/^\/art\/(weapons|icons)\/([a-z0-9_]+)\.png$/);
+  if (art) {
+    const f = path.join(path.dirname(GAME_PAGE || DIR), "art", art[1], art[2] + ".png");
+    if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" }); return fs.createReadStream(f).pipe(res); }
+  }
   if (url === "/status") {
     res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
     return res.end(JSON.stringify({ name: "Legenda Nusa", online: clients.size }));

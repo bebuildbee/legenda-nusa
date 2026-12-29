@@ -1,5 +1,6 @@
 // Low-poly, rounded models built from primitives (no blocky characters)
 import * as THREE from "./lib/three.min.js";
+import { artWeapon } from "./art_weapons.js";
 
 const matCache = new Map();
 export function mat(color, opts = {}) {
@@ -110,6 +111,7 @@ export function humanoid(o = {}) {
 }
 
 export function weaponMesh(kind) {
+  if (kind && kind.startsWith("art:")) return artWeapon(kind.slice(4));
   const w = new THREE.Group();
   if (kind === "pisau_dapur") {
     w.add(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), mat("#5a3a24"), 0, 0, 0));

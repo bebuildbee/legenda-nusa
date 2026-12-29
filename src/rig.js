@@ -141,11 +141,12 @@ export function character(o = {}) {
     if (TALL) {
       const k = female ? 0.9 : 1, inn = -side;                       // inn: towards the body
       const op = part(sph(0.05 * k, 16, 12), skin, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
-      [[-0.026, 0.05, 0.18], [-0.009, 0.058, 0.12], [0.009, 0.056, 0.1], [0.026, 0.046, 0.16]].forEach(([z, len, splay]) => {   // four fingers, gently curled
-        const f = part(limb(0.0125 * k, 0.0105 * k, len * k, 0.05, 0.4, 10), skin, inn * 0.006, -0.048 * k, z * k, 1.025);
-        f.rotation.set(-splay * Math.sign(z) * 0.6, 0, inn * -0.32); open.add(f);
+      // fingers held together, pointing down and curling gently towards the thigh (a relaxed hand, like RO)
+      [[-0.02, 0.04], [-0.007, 0.046], [0.007, 0.045], [0.02, 0.038]].forEach(([z, len]) => {
+        const f = part(limb(0.0128 * k, 0.0108 * k, len * k, 0.05, 0.4, 10), skin, inn * 0.002, -0.046 * k, z * k, 1.02);
+        f.rotation.set(0, 0, inn * 0.3); open.add(f);
       });
-      const th = part(limb(0.015 * k, 0.012 * k, 0.042 * k, 0, 0.5, 10), skin, inn * 0.012, -0.012, 0.036 * k, 1.025); th.rotation.set(-0.55, 0, inn * -0.45); open.add(th);
+      const th = part(limb(0.015 * k, 0.012 * k, 0.036 * k, 0, 0.5, 10), skin, inn * 0.012, -0.018, 0.03 * k, 1.02); th.rotation.set(-0.25, 0, inn * 0.35); open.add(th);
       hand.add(open);
     }
     hand.add(fist);
@@ -238,9 +239,10 @@ export function character(o = {}) {
       const w = put(J.rHand);
       if (o.hand === "both") put(J.lHand);
       if (o.hand === "two") {                     // both hands on one weapon: the left hand is placed by IK
-        J.weapon = w; J.twoGrip = TWO_GRIP[o.weapon] ?? -0.16;
-        if (BACK_CARRY[o.weapon]) {               // out of combat it rides on the back, RO style
-          const b = BACK_CARRY[o.weapon], anchor = new THREE.Group();
+        const wk = o.weaponKind || o.weapon;
+        J.weapon = w; J.twoGrip = TWO_GRIP[wk] ?? -0.16;
+        if (BACK_CARRY[wk]) {               // out of combat it rides on the back, RO style
+          const b = BACK_CARRY[wk], anchor = new THREE.Group();
           anchor.position.set(b.pos[0], top + b.pos[1], b.pos[2]);
           const z = new THREE.Vector3(...b.dir).normalize(), x = new THREE.Vector3(0, 0, 1), y = new THREE.Vector3().crossVectors(z, x);
           anchor.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));

@@ -65,6 +65,7 @@ const icI = id => `<span class="sq">${iconSVG(baseOf(id), itemKind(id), ITEMS[ba
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
 import { DYES, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
+import { ART as WEAPON_ART } from "./art_weapons.js";
 import * as M from "./models.js";
 
 const $ = id => document.getElementById(id);
@@ -593,7 +594,7 @@ function charFromApp(app) {
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
                                                    tameng_garuda: "#e0b04a", tameng_ksatria: "#2f5aa0", tameng_tempurung: "#4a7a5a" }[baseOf(eq.shield)] || "#7a828a") : null,
                           cape: garment && garment !== "sayap_garuda" ? CAPE[garment] || "#6a4a3a" : null, wings: garment === "sayap_garuda",
-                          sash: L.sash, mask: L.mask, weapon: wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), hand: wItem?.hand || "right",
+                          sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   return obj;
@@ -1411,8 +1412,19 @@ function die() {
     log(`-${fmt(loss)} Base EXP`, "dmg");
   }
   updateHud();
-  dialog("Legenda Nusa", `Kamu pingsan...\nYou fainted. Return to Kota Nusa?\n${lossTxt}`,
-    [["Kembali ke kota (Return to town)", () => {
+  reviveAt = 0;
+  deathDialog(lossTxt);
+}
+// after fainting: go back to town now, or wait 90 seconds and get up on the same spot
+const REVIVE_WAIT = 90;
+let reviveAt = 0, reviveTimer = null;
+function deathDialog(lossTxt) {
+  if (!player.dead) return;
+  const left = reviveAt ? Math.max(0, Math.ceil((reviveAt - performance.now()) / 1000)) : 0;
+  const text = `Kamu pingsan...\nYou fainted.\n${lossTxt}` + (reviveAt ? `\n\nBangkit di sini dalam ${left} detik...\n(Getting up here in ${left} s...)` : "");
+  dialog("Legenda Nusa", text, [
+    ["Kembali ke kota (Return to town)", () => {
+      stopRevive();
       player.dead = false;
       const D = derived();
       P.hp = Math.ceil(D.maxHp / 2); P.sp = Math.ceil(D.maxSp / 2);
@@ -1420,7 +1432,32 @@ function die() {
       if (P.run) { log("Run gagal. (Run failed.)", "dmg"); P.run = null; renderRunHud(); }
       loadMap("kota", [0, 6]);
       updateHud();
-    }]]);
+    }],
+    reviveAt ? [`Menunggu ${left} detik... (Waiting ${left} s)`, () => deathDialog(lossTxt)]
+             : [`Bangkit di sini, tunggu ${REVIVE_WAIT} detik (Get up here, wait ${REVIVE_WAIT} s)`, () => {
+                 reviveAt = performance.now() + REVIVE_WAIT * 1000;
+                 clearInterval(reviveTimer);
+                 reviveTimer = setInterval(() => {
+                   if (!player.dead) return stopRevive();
+                   if (performance.now() >= reviveAt) { stopRevive(); reviveHere(); return; }
+                   deathDialog(lossTxt);
+                 }, 1000);
+                 deathDialog(lossTxt);
+               }],
+  ]);
+}
+function stopRevive() { clearInterval(reviveTimer); reviveTimer = null; reviveAt = 0; }
+function reviveHere() {
+  closeDialog();
+  player.dead = false;
+  const D = derived();
+  P.hp = Math.ceil(D.maxHp / 2); P.sp = Math.ceil(D.maxSp / 2);
+  player.obj.rotation.x = 0;
+  player.safeT = 5;                                   // a few seconds before monsters notice you again
+  entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; } });
+  log("Kamu bangkit kembali di sini. (You got back up.)", "sys");
+  fx.sparkles(player.obj, "#fff2a8", 18, 1.2);
+  updateHud(); save();
 }
 
 function learnedLv(id) { const sk = SKILLS[id], lv = P.skills[id] || 0; return lv && sk && (sk.job === P.job || sk.job === P.job1) ? lv : 0; }
@@ -2373,7 +2410,7 @@ function updateMonster(m, dt) {
     m.target = m.combat ? "player" : null;
   } else {
   // aggressive monsters notice the player
-  if (!m.target && d.aggressive && !player.dead && distTo(o, me) < d.sight) { m.target = "player"; m.state = "chase"; }
+  if (!m.target && d.aggressive && !player.dead && !(player.safeT > 0) && distTo(o, me) < d.sight) { m.target = "player"; m.state = "chase"; }
   const scared = d.coward && m.hp < m.maxHp * 0.3;            // cowards run away when hurt
   if (m.target === "player" && scared) {
     const ax = o.position.x - me.position.x, az = o.position.z - me.position.z, al = Math.hypot(ax, az) || 1;
@@ -3557,6 +3594,7 @@ function endBuff(id, quiet) {
 }
 let regenT = 0;
 function tickBuffs(dt) {
+  if (player.safeT > 0) player.safeT -= dt;
   for (const [id, b] of Object.entries(player.buffs)) {
     if (id === "berkah") continue;
     b.t -= dt;
