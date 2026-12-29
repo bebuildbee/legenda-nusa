@@ -5,14 +5,16 @@ let gid = 0;
 const frame = (bg1, bg2, body, id = "ig" + gid++) =>
   `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">` +
   `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg1}"/><stop offset="1" stop-color="${bg2}"/></linearGradient></defs>` +
-  `<rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="url(#${id})" stroke="#2b3446" stroke-width="3"/>` +
+  `<rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="url(#${id})" stroke="#493022" stroke-width="3"/>` +
   `<rect x="5" y="5" width="54" height="54" rx="6" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="1.5"/>` +
   `<g stroke="#1e2330" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${body}</g></svg>`;
 
+// item frames: warm parchment tints from the brand palette (muted; the painting stays the hero)
+const PARCH = ["#f6ecd6", "#dcc59a"];
 const BG = {
-  heal: ["#e9f7e1", "#a9d79a"], etc: ["#f6ecd8", "#d2b98a"], weapon: ["#e7eef6", "#9fb2c9"],
-  head: ["#f7e4dc", "#d79a85"], armor: ["#efe6dc", "#b79c80"], empty: ["#eef0f3", "#c9ced6"], use: ["#ede4fb", "#b39be0"],
-  shield: ["#efe6dc", "#b79c80"], garment: ["#efe6dc", "#b79c80"], shoes: ["#efe6dc", "#b79c80"], mid: ["#f7e4dc", "#d79a85"], low: ["#f7e4dc", "#d79a85"], acc: ["#fbf3d8", "#e0c47a"],
+  heal: ["#eef0dc", "#b9c48e"], etc: PARCH, weapon: ["#efe9dc", "#c0b29a"],
+  head: PARCH, armor: PARCH, empty: ["#f1e7d2", "#d9c7a2"], use: ["#eee6d8", "#c4b08c"],
+  shield: PARCH, garment: PARCH, shoes: PARCH, mid: PARCH, low: PARCH, acc: ["#f6ecd2", "#d9bf82"],
   novice: ["#eef2f8", "#b8c4d8"], swordsman: ["#fbe3d8", "#e08a6a"], mage: ["#ece0fb", "#a487d6"],
   archer: ["#e6f4dc", "#93c27a"], thief: ["#e3e6ee", "#8890a6"], acolyte: ["#fdf6dc", "#e8cf7a"], merchant: ["#f7ead8", "#cfa36e"],
   card: ["#fdf3d0", "#e8c25a"], egg: ["#fbeee0", "#e2b98e"],

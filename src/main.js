@@ -61,7 +61,15 @@ const ACTION_SFX = { slash1: "swing", slash2: "swing", stab: "swing", swing: "sw
   spearthrust: "swing", punch: "swing", hook: "swing", kick: "swing", punch3: "swing", dash: "swing", shieldbash: "heavy", heavy: "heavy", hammer: "heavy", overhead: "heavy",
   jumpslash: "heavy", spin: "heavy", cast: "cast", strum: "note", throw: "throw", cardthrow: "throw", thrust: "throw" };
 const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
-const icI = id => `<span class="sq">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
+// rarity (Brand Guidelines 06): Common grey, Uncommon green, Rare blue, Epic purple, Legendary gold; shown on the frame only
+function rarityOf(id) {
+  const it = BASE_ITEMS[baseOf(id)] || ITEMS[id]; if (!it || it.type === "card") return "common";
+  if (/boss|Boss/.test(it.desc || "") || (it.dropOnly && !it.price && it.sell >= 20000)) return "legendary";
+  const lv = Math.max(it.reqLv || 0, Math.max(0, (it.wlv || 1) - 1) * 20);
+  return lv >= 70 ? "epic" : lv >= 40 ? "rare" : lv >= 20 ? "uncommon" : "common";
+}
+const RARITY_NAME = { common: ["Biasa", "Common"], uncommon: ["Tidak biasa", "Uncommon"], rare: ["Langka", "Rare"], epic: ["Epik", "Epic"], legendary: ["Legendaris", "Legendary"] };
+const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
 import { DYES, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
@@ -1628,6 +1636,14 @@ function useSkillOn(id, m) {
   player.pendingSkill = { id, lv };
 }
 
+// find an item by its id, Indonesian name or English name: exact match first, then "starts with", then "contains"
+function findItem(q) {
+  const norm = t => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const k = norm(q); if (!k) return null;
+  const all = Object.entries(BASE_ITEMS);
+  const keys = ([id, it]) => [norm(id), norm(it.name), norm(it.en)];
+  return (all.find(e => keys(e).includes(k)) || all.find(e => keys(e).some(x => x.startsWith(k))) || all.find(e => keys(e).some(x => x.includes(k))) || [])[0] || null;
+}
 function addItem(id, n = 1) { P.inv[id] = (P.inv[id] || 0) + n; }
 function removeItem(id, n = 1) { P.inv[id] -= n; if (P.inv[id] <= 0) delete P.inv[id]; }
 function equipItem(id) {
@@ -1803,7 +1819,7 @@ function renderWin(id) {
   if (id === "setWin") return renderSettings();
   if (id === "tradeWin") return renderTrade();
   if (id === "helpWin") {
-    if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button><div id="findBox"></div>`); bindClose(w); renderFind(); }
+    if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button><a class="wiki-link" href="wiki/" target="_blank" rel="noopener">📖 Legenda Nusa Wiki</a><div id="findBox"></div>`); bindClose(w); renderFind(); }
     return;
   }
   let html = `<button class="x" data-close>✕</button>`;
@@ -2070,6 +2086,16 @@ function runSecretCommand(text) {
     if (!id) return true;                                    // unknown job: stay silent
     switchJob(id);
     const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp;
+    updateHud(); renderOpenWindows(); save();
+    return true;
+  }
+  const ai = text.match(/^\/additem_spe\s+(.+?)(?:\s+(\d+))?\s*$/i);
+  if (ai) {                                                  // /additem_spe <item id, name or English name> [amount]
+    const id = findItem(ai[1]);
+    if (!id) { log(`Barang "${ai[1]}" tidak ditemukan. (No item called "${ai[1]}".)`, "sys"); return true; }
+    const n = Math.max(1, Math.min(9999, +(ai[2] || 1)));
+    addItem(id, n);
+    log(`+${n} ${ITEMS[id].name}`, "sys");
     updateHud(); renderOpenWindows(); save();
     return true;
   }

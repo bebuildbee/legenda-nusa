@@ -19,3 +19,9 @@ A single-player 3D browser RPG in the style of Ragnarok Online, set in Indonesia
   Rebuild the single file with esbuild:
   `npx esbuild src/main.js --bundle --minify --format=iife --outfile=bundle.js`,
   then inline `style.css` and `bundle.js` into `src/index.html`.
+
+
+## Wiki
+
+The Legenda Nusa Wiki: https://bebuildbee.github.io/legenda-nusa/wiki/ (also at /wiki/ on your own server).
+Rebuild its data after changing game data: `sh tools/wiki/build.sh`, then copy `wiki/data.js`.
