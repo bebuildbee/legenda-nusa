@@ -1,6 +1,7 @@
 // Job outfits: batik and embroidered textures (drawn on canvas) plus extra 3D pieces
 // such as vests, sarongs, mantles, quivers, bracers, belts, pouches and necklaces.
 import * as THREE from "./lib/three.min.js";
+import { RO_JOBS, dressRO } from "./ro_outfits.js";
 
 // ---------------------------------------------------------------------
 // canvas textures. For lathe pieces the canvas top is the far end of the profile
@@ -307,11 +308,12 @@ const texMat = (toon, t, extra = {}) => {
 // ---------------------------------------------------------------------
 // materials for the torso and robe, then extra pieces
 // ---------------------------------------------------------------------
-export function outfitTorsoMat(job, toon) { const t = shirtTex(job); return t ? texMat(toon, t) : null; }
-export function outfitRobeMat(job, toon) { const t = lowerTex(job); return t ? texMat(toon, t, { side: THREE.DoubleSide }) : null; }
+export function outfitTorsoMat(job, toon) { if (RO_JOBS.has(job)) return null; const t = shirtTex(job); return t ? texMat(toon, t) : null; }
+export function outfitRobeMat(job, toon) { if (RO_JOBS.has(job)) return null; const t = lowerTex(job); return t ? texMat(toon, t, { side: THREE.DoubleSide }) : null; }
 
 // h: helpers from rig.js { part, toon, sph, cap, grp }, J: joints, c: { top, prof, female, robe }
 export function dressUp(job, J, h, c) {
+  if (RO_JOBS.has(job)) return dressRO(job, J, h, c);
   const { part, toon, sph, cap } = h;
   const add = (parent, mesh, rx = 0, ry = 0, rz = 0) => { mesh.rotation.set(rx, ry, rz); parent.add(mesh); return mesh; };
   const gold = toon("#d9b25a"), brass = toon("#e0b04a"), leather = toon("#7a4a26"), leatherDark = toon("#4e2e16");

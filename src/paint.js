@@ -136,10 +136,23 @@ export function limb(r0, r1, len, bulge = 0, at = 0.4, seg = 18) {
   return g;
 }
 // an open lathe from a list of [radius, y] (top to bottom), resampled smoothly; for sleeves, cuffs, trousers
-export function smoothLathe(prof, seg = 20, steps = 16) {
+export function smoothLathe(prof, seg = 20, steps = 16, phiStart = 0, phiLen = Math.PI * 2) {
   const curve = new THREE.SplineCurve(prof.map(([r, y]) => new THREE.Vector2(r, y)));
   const pts = curve.getPoints(steps).reverse();
-  const g = new THREE.LatheGeometry(pts, seg);
+  const g = new THREE.LatheGeometry(pts, seg, phiStart, phiLen);
+  g.computeVertexNormals();
+  return g;
+}
+
+// the female chest: two soft lobes pushing the front of anything wrapped round the torso (torso space, before scaling)
+export function bustK(x, y) { return Math.exp(-(((y - 0.35) / 0.075) ** 2)) * Math.exp(-(((Math.abs(x) - 0.075) / 0.07) ** 2)); }
+// a surface from a function f(u, v) -> [x, y, z]; u around, v top to bottom
+export function band(f, us = 32, vs = 12) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= us; i++) for (let j = 0; j <= vs; j++) { const p = f(i / us, j / vs); pos.push(p[0], p[1], p[2]); uv.push(i / us * 2, 1 - j / vs); }
+  for (let i = 0; i < us; i++) for (let j = 0; j < vs; j++) { const a = i * (vs + 1) + j, b = a + vs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }

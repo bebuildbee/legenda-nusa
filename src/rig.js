@@ -6,6 +6,7 @@ import { paint, outlineMat, inflate, limb, smoothLathe } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
+import { RO_BASE, palette } from "./ro_outfits.js";
 
 // ---------------------------------------------------------------------
 // materials: cel shading + dark outline (inverted hull)
@@ -48,6 +49,7 @@ export const defaultLook = gender => ({ gender, hair: gender === "f" ? 3 : 0, ha
 export function character(o = {}) {
   const look = { ...defaultLook("m"), ...(o.look || {}) };
   const female = look.gender === "f";
+  if (o.outfit && RO_BASE[o.outfit] && !o.tuyul) o = { ...o, ...RO_BASE[o.outfit](female, palette(o.outfit, o.dye || 0)) };    // Ragnarok-style 1st-job outfits set their own base colours
   const skinC = o.skinColor || SKINS[look.skin];
   const skin = toon(skinC, { kind: "skin" }), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
   const shoes = toon(o.shoes || "#3b2a20", { kind: "leather" });
@@ -107,7 +109,7 @@ export function character(o = {}) {
   const headR = tuyul ? 0.34 : 0.27;
   const HK = TALL ? 0.9 : 1;                          // head scale (face, hair and hats scale with it)
   J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
-  J.head.scale.setScalar(HK);
+  if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
   if (tuyul) headM.scale.set(1, 1.04, 0.97);
@@ -124,9 +126,9 @@ export function character(o = {}) {
     J.spine.add(sh);
     sh.rotation.z = side * 0.12;
     const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15, aw = TALL ? (female ? 0.058 : 0.066) : 0.052;
-    const sleeveM = tuyul ? skin : shirt;
-    const puff = part(sph(aw * (TALL ? 1.55 : 1.3), 18, 14), sleeveM, 0, -0.005, 0, TALL ? 1.04 : 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff);   // round shoulder
-    sh.add(part(limb(aw * (TALL ? 1.28 : 1), aw * (TALL ? 1.2 : 0.9), UA + 0.06, TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
+    const sleeveM = tuyul || o.bareArms ? skin : o.sleeve ? toon(o.sleeve) : shirt;
+    if (!o.bareArms) { const puff = part(sph(aw * (TALL ? 1.55 : 1.3), 18, 14), sleeveM, 0, -0.005, 0, TALL ? 1.04 : 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff); }   // round shoulder
+    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 : 1.02), aw * (TALL && !o.bareArms ? 1.2 : 0.9), UA + 0.06, TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
     el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
@@ -144,7 +146,7 @@ export function character(o = {}) {
 
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
-  const skirtJob = female && !tuyul && !o.robe && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
+  const skirtJob = female && !tuyul && !o.robe && !o.noSkirt && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
   const legMat = tuyul ? skin : female && (outfit || "novice") === "novice" && !o.robe ? skin : pants;
   if (skirtJob) {
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
@@ -187,7 +189,7 @@ export function character(o = {}) {
   const LL = leg(-1), RL = leg(1);
   J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn;
 
-  if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female });
+  if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female, tsc: [torsoScale, torsoScale * torsoY, torsoScale * 0.78], legMat, pants, o });
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {

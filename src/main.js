@@ -64,6 +64,7 @@ const itemKind = id => (ITEMS[id].type === "heal" ? "heal" : ITEMS[id].type);
 const icI = id => `<span class="sq">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
+import { DYES, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import * as M from "./models.js";
 
 const $ = id => document.getElementById(id);
@@ -572,7 +573,7 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
-const appearance = () => ({ look: P.look, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const appearance = () => ({ look: P.look, dye: P.dye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
 function charFromApp(app) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
@@ -586,7 +587,7 @@ function charFromApp(app) {
   const garment = eq.garment && baseOf(eq.garment);
   const CAPE = { selendang_katun: "#c9b892", selendang_batik: "#8a3a2a", jubah_pendekar: "#2a2a2e", selendang_bidadari: "#f2d0e0", selendang_gajah: "#7a7a80",
                  rambut_rangda: "#f2efe6", bulu_raja_mawas: "#8a4a22", sarung_lusuh: "#8a7a5a" };
-  const obj = character({ outfit: job, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
+  const obj = character({ outfit: job, dye: app.dye || 0, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
                           mid: hatOf(eq.mid), low: hatOf(eq.low),
                           shield: shield ? (/rotan|panci|tempurung/.test(baseOf(eq.shield)) ? "round" : "kite") : null,
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
@@ -1734,7 +1735,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 const openWin = id => { sfx("open"); $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
-const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin", "setWin", "tradeWin"];
+const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "dyeWin", "helpWin", "smithWin", "setWin", "tradeWin"];
 function placeWin(w) {
   const r = w.getBoundingClientRect();
   const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
@@ -1742,6 +1743,10 @@ function placeWin(w) {
     const i = Math.max(0, WIN_ORDER.indexOf(w.id));
     const small = innerHeight < 520;
     w.style.right = "auto";
+    if (w.id === "salonWin" || w.id === "dyeWin") {       // preview windows sit at the side so the character stays in view
+      w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, innerWidth * 0.5 + 90)) + "px";
+      w.style.top = (small ? 8 : 70) + "px"; return;
+    }
     w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, (innerWidth - r.width) / 2 + (small ? 0 : (i % 4 - 1.5) * 26))) + "px";
     w.style.top = (small ? 8 : Math.max(8, Math.min(innerHeight - r.height - 8, 70 + (i % 4) * 18))) + "px";
   }
@@ -1756,6 +1761,7 @@ function renderWin(id) {
   const w = $(id);
   if (id === "shopWin") return renderShop();
   if (id === "salonWin") return renderSalon();
+  if (id === "dyeWin") return renderDye();
   if (id === "smithWin") return renderSmithy();
   if (id === "setWin") return renderSettings();
   if (id === "tradeWin") return renderTrade();
@@ -2469,7 +2475,7 @@ function talkKusir() {
     }]).concat([["Tidak jadi (Never mind)", null]]));
 }
 function talkKue() { dialog("Nenek Kue", "Kue lapis, pisang, es dawet... semua buatan Nenek!\nCakes and drinks, all homemade.", [["Beli / Jual (Buy / Sell)", () => openShop("kue")], ["Tutup (Close)", null]]); }
-function talkTailor() { dialog("Bu Penjahit", "Blangkon, baju lurik, rompi... Mau yang mana?\nHeadgear and clothes, sewn by hand.", [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Tutup (Close)", null]]); }
+function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeBackup = P.dye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
 function talkCollector() {
   const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
   const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
@@ -3201,6 +3207,40 @@ function renderSalon() {
     log("Gaya baru! (New look saved.)", "sys"); fx.sparkles(player.obj, "#ff9bd2", 20, 1.2); updateHud(); save();
   };
   $("salonCancel").onclick = restore;
+  w.querySelector("[data-close]").onclick = restore;
+}
+// ---- tailor: dye the job clothes, like RO's cloth dyes. Colourway #0 is the job line's own theme.
+const DYE_PRICE = 20000;
+let dyeBackup = null;
+const LINE_NAME = { swordsman: "Swordsman · Hero · Knight", thief: "Thief · Assassin · Rogue", archer: "Archer · Hunter · Bard",
+  mage: "Mage · Wizard · Seer", acolyte: "Acolyte · Priest · Monk", merchant: "Merchant · Blacksmith · Alchemist" };
+function renderDye() {
+  const w = $("dyeWin"), job = P.job, line = LINE_OF[job], n = DYES.length;
+  const cur = P.dye || 0, D = DYES[cur], q = line ? palette(job, cur) : null;
+  const chip = i => { const pq = palette(line ? job : "swordsman", i); return `<button class="dye-chip ${i === cur ? "on" : ""}" data-dye="${i}" title="#${i} ${DYES[i].en}"><i style="background:${pq.main}"></i><i style="background:${pq.accent}"></i><i style="background:${pq.light}"></i><b>${i}</b></button>`; };
+  w.innerHTML = `<button class="x" data-close>✕</button>
+    ${line ? `<div class="muted" style="margin-bottom:6px">${LINE_NAME[line]}</div>` : `<div class="muted" style="margin-bottom:6px">Novice belum punya warna baju. (Novice clothes can't be dyed.)</div>`}
+    <div class="cr-row"><span>Warna<br><small class="muted">Colour</small></span>
+      <div class="cr-pick"><button data-dprev>‹</button><b>#${cur} ${D.name}<br><small class="muted">${D.en}</small></b><button data-dnext>›</button></div></div>
+    <div class="cr-row"><span>Kode<br><small class="muted">Code</small></span>
+      <div class="cr-pick"><input id="dyeCode" type="number" min="0" max="${n - 1}" value="${cur}" style="width:56px"><button id="dyeGo">Go</button></div></div>
+    <div class="dye-grid">${DYES.map((_, i) => chip(i)).join("")}</div>
+    ${line && !RO_JOBS.has(job) ? `<div class="muted" style="margin-top:6px">Baju 2nd job versi baru menyusul; warna tersimpan. (New 2nd-job clothes are coming; your colour is kept.)</div>` : ""}
+    <div class="sep"></div>
+    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < DYE_PRICE || cur === dyeBackup || !line ? "disabled" : ""}>Simpan (${fmt(DYE_PRICE)} Ruple)</button><button id="dyeCancel">Batal</button></div>`;
+  const set = i => { P.dye = ((i % n) + n) % n; rebuildPlayerKeepPos(); renderDye(); };
+  w.querySelector("[data-dprev]").onclick = () => set(cur - 1);
+  w.querySelector("[data-dnext]").onclick = () => set(cur + 1);
+  w.querySelectorAll("[data-dye]").forEach(b => b.onclick = () => set(+b.dataset.dye));
+  $("dyeGo").onclick = () => { const v = parseInt($("dyeCode").value, 10); if (!isNaN(v)) set(Math.max(0, Math.min(n - 1, v))); };
+  $("dyeCode").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("dyeGo").click(); };
+  const restore = () => { if (dyeBackup !== null) { P.dye = dyeBackup; dyeBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
+  $("dyeOk").onclick = () => {
+    if (P.zeny < DYE_PRICE || !line) return;
+    P.zeny -= DYE_PRICE; dyeBackup = null; w.classList.remove("open");
+    log(`Baju dicelup: #${P.dye} ${DYES[P.dye].name}. (Clothes dyed: ${DYES[P.dye].en}.)`, "sys"); fx.sparkles(player.obj, q?.trim || "#e0b04a", 20, 1.2); updateHud(); save();
+  };
+  $("dyeCancel").onclick = restore;
   w.querySelector("[data-close]").onclick = restore;
 }
 function rebuildPlayerKeepPos() {
