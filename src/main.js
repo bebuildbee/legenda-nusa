@@ -537,7 +537,7 @@ function blocked(x, z, r) {
 
 let lastMusicMap = null, stepT = 0, bossMusicT = 0;
 function loadMap(id, pos) {
-  player.selected = null; selRing = null;
+  player.selected = null; selRing = null; fightRing = null;
   entities.forEach(e => e.label.remove());
   entities = [];
   obstacles = [];
@@ -731,10 +731,10 @@ function targetCandidates() {
 // picking a monster only selects it (a ring under its feet); attacking it is a second step:
 // tap it again, press Attack, or use a skill (skills go straight to the selected or fought monster)
 const aliveMon = e => (e && e.type === "monster" && e.hp > 0 && entities.includes(e) ? e : null);
-function selectTarget(e) {
-  standUp(); player.support = null; player.cast = null; player.pendingSkill = null;
-  if (player.target !== e) player.target = null;
-  player.selected = e; player.dest = null;
+function selectTarget(e) {                         // a fight in progress goes on; only the ring moves
+  standUp(); player.support = null; player.cast = null;
+  player.selected = e;
+  if (!aliveMon(player.target)) player.dest = null;
   sfx("open", { gap: 0.1 });
 }
 function setTarget(e) {                            // attack this monster
@@ -1171,25 +1171,33 @@ const handPos = () => player.obj.position.clone().add(new THREE.Vector3(0, 1.4, 
   .add(new THREE.Vector3(Math.sin(player.obj.rotation.y), 0, Math.cos(player.obj.rotation.y)).multiplyScalar(0.6));
 
 // the selection ring under the picked monster: gold when only selected, red while you fight it
-let selRing = null;
+let selRing = null, fightRing = null;
+function makeRing() {
+  const g = new THREE.Group();
+  const m1 = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.9, depthWrite: false }));
+  const m2 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.55, depthWrite: false }));
+  for (const m of [m1, m2]) { m.rotation.x = -Math.PI / 2; m.userData.noFlash = true; g.add(m); }
+  g.renderOrder = 2;
+  return g;
+}
+function placeRing(r, e, color) {
+  if (!e) { if (r) r.visible = false; return r; }
+  r ||= makeRing();
+  if (r.parent !== world) world.add(r);
+  const size = Math.max(0.8, Math.min(2.6, (e.height || 1.4) * 0.55 * (e.def?.boss ? 1.4 : 1)));
+  r.children.forEach(m => m.material.color.set(color));
+  r.visible = true;
+  r.position.set(e.obj.position.x, 0.05, e.obj.position.z);
+  r.scale.setScalar(size * (1 + Math.sin(performance.now() / 260) * 0.05));
+  r.rotation.y += 0.01;
+  return r;
+}
+// gold ring: the monster you picked. Red ring: the one you are fighting (one red ring when they are the same)
 function selRingTick() {
-  const e = aliveMon(player.selected) || aliveMon(player.target);
   if (!aliveMon(player.selected)) player.selected = null;
-  if (!e) { if (selRing) selRing.visible = false; return; }
-  if (!selRing) {
-    selRing = new THREE.Group();
-    const m1 = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.9, depthWrite: false }));
-    const m2 = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 40), new THREE.MeshBasicMaterial({ color: "#ffd86b", transparent: true, opacity: 0.55, depthWrite: false }));
-    for (const m of [m1, m2]) { m.rotation.x = -Math.PI / 2; m.userData.noFlash = true; selRing.add(m); }
-    selRing.renderOrder = 2;
-  }
-  if (selRing.parent !== world) world.add(selRing);
-  const fight = e === player.target, size = Math.max(0.8, Math.min(2.6, (e.height || 1.4) * 0.55 * (e.def?.boss ? 1.4 : 1)));
-  selRing.children.forEach(m => m.material.color.set(fight ? "#ff5a4a" : "#ffd86b"));
-  selRing.visible = true;
-  selRing.position.set(e.obj.position.x, 0.05, e.obj.position.z);
-  selRing.scale.setScalar(size * (1 + Math.sin(performance.now() / 260) * 0.05));
-  selRing.rotation.y += 0.01;
+  const sel = aliveMon(player.selected), fight = aliveMon(player.target);
+  selRing = placeRing(selRing, sel && sel !== fight ? sel : null, "#ffd86b");
+  fightRing = placeRing(fightRing, fight || null, "#ff5a4a");
 }
 
 // normal attack, different for each job
@@ -1602,7 +1610,7 @@ function useSkill(id) {
     return;
   }
   if (sk.target) {
-    const cur = aliveMon(player.target) || aliveMon(player.selected);   // in a fight or a monster is selected: use it on that one
+    const cur = aliveMon(player.selected) || aliveMon(player.target);   // the selected monster first, else the one you are fighting
     if (cur) { player.cast = null; renderHotbar(); return useSkillOn(id, cur); }
     player.cast = id; renderHotbar();
     log(`${sk.name}: klik monster. (Click a monster.)`, "sys");
