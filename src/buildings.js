@@ -541,3 +541,20 @@ export function ghoibGate() {
   const l = new THREE.PointLight("#b87aff", 4, 10, 1.6); l.position.set(0, 2.2, 0.6); g.add(l);
   return g;
 }
+// ---------- jembatan: a small arched footbridge, length along z ----------
+export function bridge(len = 7, w = 3.4, wood2 = "#8a6440", rail = "#5a3c22") {
+  const b = new Builder();
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, z = -len / 2 + t * len, y = 0.12 + Math.sin(t * Math.PI) * 0.45;
+    b.add(box(w, 0.16, len / n + 0.06), wood2, M4(0, y, z, -Math.cos(t * Math.PI) * 0.22, 0, 0), jitter(0.08));
+    for (const s of [-1, 1]) b.add(cyl(0.06, 0.07, 0.8, 6), rail, M4(s * (w / 2 - 0.1), y + 0.45, z));
+  }
+  for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+    const t0 = i / 2, t1 = (i + 1) / 2, z0 = -len / 2 + t0 * len, z1 = -len / 2 + t1 * len;
+    const y0 = 0.9 + Math.sin(t0 * Math.PI) * 0.45, y1 = 0.9 + Math.sin(t1 * Math.PI) * 0.45;
+    const l = Math.hypot(z1 - z0, y1 - y0);
+    b.add(box(0.1, 0.1, l), rail, M4(s * (w / 2 - 0.1), (y0 + y1) / 2, (z0 + z1) / 2, -Math.atan2(y1 - y0, z1 - z0), 0, 0));
+  }
+  return one(b);
+}

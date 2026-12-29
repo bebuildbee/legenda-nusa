@@ -84,6 +84,13 @@ export function createMaps(A) {
     A.petNpc(-11, -12);
     // the blue shop on the north road is the weapon and clothing store
     A.portal(6.2, -19, "toko", [0, 4], "Toko Senjata & Baju", "Weapon & Clothing Shop", "#ffcf6a");
+    // more houses in the gaps between the old ones (never on the roads)
+    const KH = [() => B.joglo(5.4, 4.6, "#efe2c4", "#9c4a2a"), () => B.limasan(5, 4.2, "#e8d8b8", "#7a3c22"), () => B.joglo(5, 4.4, "#f3e6cf", "#7a3c22"), () => B.lumbung()];
+    for (let i = 0, n = 0; i < 160 && n < 10; i++) {
+      const a = rand(0, R * 2), rr = rand(19, 36), x = Math.cos(a) * rr, z = Math.sin(a) * rr, big = n % 4 !== 3, rad = big ? 4.3 : 2;
+      if (Math.abs(x) < 7 || Math.abs(z) < 7 || A.blocked(x, z, rad)) continue;
+      A.solid(KH[n % 4](), x, z, big ? 6 : 2.6, big ? 6 : 2.2, Math.abs(x) > Math.abs(z) ? (x > 0 ? -R / 2 : R / 2) : (z > 0 ? R : 0)); n++;
+    }
     A.decorate({ x: 42, z: 42 }, townFree, { bush: 22, stump: 3, moss: 12, grass: 3000 });
   }
 
@@ -415,9 +422,40 @@ export function createMaps(A) {
 
 
   // ================================================================ the other cities
-  // Every city: a plaza with the inn, warehouse, Ghoib Gate and shops around it (A.cityNPCs), roads to its
-  // linked sides, and its own regional houses and trees. 88 x 88 like Kota Nusa.
-  const cityFree = (x, z) => Math.hypot(x, z) > 16 && Math.abs(x) > 4 && Math.abs(z) > 4;
+  // Every city: a plaza with the inn, warehouse, Ghoib Gate and shops (A.cityNPCs). Unlike Kota Nusa's straight cross,
+  // the roads wind in from the gates, side lanes branch off between the houses, and some cities have canals or
+  // streams with bridges (Izlude, Payon and Alberta rather than Prontera). Houses line the roads and lanes.
+  const segDist = (x, z, a, b) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2));
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+  };
+  const polyDist = (x, z, pts) => { let m = 1e9; for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(x, z, pts[i - 1], pts[i])); return m; };
+  // a smooth line through control points (Catmull-Rom), about one point per 1.5 units
+  function smooth(cp) {
+    const out = [];
+    for (let i = 0; i < cp.length - 1; i++) {
+      const p0 = cp[Math.max(0, i - 1)], p1 = cp[i], p2 = cp[i + 1], p3 = cp[Math.min(cp.length - 1, i + 2)];
+      const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 1.5));
+      for (let k = 0; k < n; k++) {
+        const t = k / n, t2 = t * t, t3 = t2 * t;
+        const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+        out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    out.push(cp[cp.length - 1]);
+    return out;
+  }
+  // the road in from a gate: straight through the gate, then an S-bend before it reaches the plaza
+  function gateRoad(sd, amp) {
+    const [ux, uz] = UNIT[sd], px = -uz, pz = ux, pts = [];
+    for (let i = 0; i <= 32; i++) {
+      const s = i / 32, r = 45 - s * 32, u = Math.max(0, (s - 0.3) / 0.7);
+      const off = amp * (Math.sin(u * Math.PI * 2) * 0.8 + Math.sin(u * Math.PI) * 0.25);
+      pts.push([ux * r + px * off, uz * r + pz * off]);
+    }
+    return pts;
+  }
   function cityBuilder(id, cfg) {
     return () => {
       E.reseed(cfg.seed);
@@ -425,93 +463,161 @@ export function createMaps(A) {
       A.ground(100, 100, cfg.ground, 7);
       if (cfg.under) cfg.under();
       A.patch(E.texturedPatch(30, 30, cfg.plaza, 3.2, 0.025, "circle"));
-      for (const sd of townSides(id)) {
-        const [ux, uz] = UNIT[sd];
-        A.patch(E.texturedPatch(ux ? 46 : 6, ux ? 6 : 46, cfg.road, 5, 0.02), ux * 22, uz * 22);
+      // roads, lanes and water
+      const sides = townSides(id);
+      const roads = sides.map((sd, i) => ({ pts: gateRoad(sd, cfg.wiggle * (i % 2 ? -1 : 1) * (cfg.flip?.[sd] ?? 1)), w: 5, tex: cfg.road, main: true }));
+      const lanes = (cfg.lanes || []).map(cp => ({ pts: smooth(cp), w: cfg.laneW || 3.4, tex: cfg.lane || cfg.road }));
+      const water = (cfg.canals || []).map(cp => ({ pts: smooth(cp), w: cfg.canalW || 4 }));
+      const ways = [...roads, ...lanes];
+      for (const c of water) { A.add(E.pathRibbon(c.pts, c.w + 1.6, cfg.bank || "cobble", 4, 0.019)); A.add(E.pathRibbon(c.pts, c.w, "water", 6, 0.03)); }
+      for (const r of ways) A.add(E.pathRibbon(r.pts, r.w, r.tex, 5, r.main ? 0.023 : 0.021));
+      const clearOf = (x, z, r) => ways.every(p => polyDist(x, z, p.pts) > p.w / 2 + r) && water.every(c => polyDist(x, z, c.pts) > c.w / 2 + 0.8 + r);
+      const free = (x, z) => Math.hypot(x, z) > 16.5 && clearOf(x, z, 0.6);
+      // water you cannot walk through, except where a road or lane crosses it on a bridge
+      for (const c of water) {
+        const cross = [];
+        c.pts.forEach(([x, z], i) => {
+          const way = ways.find(p => polyDist(x, z, p.pts) < p.w / 2 + 0.4);
+          if (!way) { if (Math.abs(x) < 46 && Math.abs(z) < 46) A.obstacleCircle(x, z, c.w / 2 + 0.2); return; }
+          cross.push([i, way]);
+        });
+        const done = [];
+        for (const [i, way] of cross) {                     // one bridge per crossing, along the way that crosses
+          const [x, z] = c.pts[i];
+          if (done.some(([dx, dz]) => Math.hypot(dx - x, dz - z) < 6)) continue;
+          done.push([x, z]);
+          let best = 0, bd = 1e9; way.pts.forEach(([wx, wz], k) => { const d = Math.hypot(wx - x, wz - z); if (d < bd) { bd = d; best = k; } });
+          const a = way.pts[Math.max(0, best - 1)], b = way.pts[Math.min(way.pts.length - 1, best + 1)];
+          const br = B.bridge(c.w + 3, way.w + 0.6); br.position.set(x, 0, z); br.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); A.add(br);
+        }
       }
       cfg.center();
       townExits(id);
-      cfg.decor();
-      for (const d of [18, 27]) for (const sd of townSides(id)) { const [ux, uz] = UNIT[sd]; A.obstacle(cfg.lamp ? cfg.lamp() : B.lamp(), ux * d + uz * 4, uz * d + ux * 4, 0.25); }
-      for (let i = 0; i < 40; i++) {                      // a ring of the region's trees, roads left open
-        const a = (i / 40) * R * 2, rr = 41 + Math.sin(i * 3.1) * 1.5, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-        if (Math.abs(z) < 6 || Math.abs(x) < 6) continue;
+      // landmarks: put each on the nearest spot clear of roads, water and other buildings
+      const site = (x, z, rad) => {
+        for (let r = 0; r < 14; r += 1.5) for (let a = 0; a < Math.PI * 2; a += r ? 0.5 / Math.max(1, r / 3) : 7) {
+          const sx = x + Math.cos(a) * r, sz = z + Math.sin(a) * r;
+          if (Math.abs(sx) < 40 - rad * 0.5 && Math.abs(sz) < 40 - rad * 0.5 && Math.hypot(sx, sz) > 16 + rad && clearOf(sx, sz, rad) && !A.blocked(sx, sz, rad)) return [sx, sz];
+        }
+        return null;
+      };
+      const facing = (x, z) => {                             // turn a building to the nearest road
+        let best = null, bd = 1e9;
+        for (const p of ways) for (const q of p.pts) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } }
+        return best ? Math.atan2(best[0] - x, best[1] - z) : 0;
+      };
+      const land = (make, x, z, w, d, rot) => { const at = site(x, z, Math.max(w, d) / 2 + 0.4); if (at) A.solid(make(), at[0], at[1], w, d, rot ?? facing(...at)); return at; };
+      cfg.landmarks(land, site, facing);
+      // houses along every road and lane, facing it
+      let n = 0;
+      for (const p of [...lanes, ...roads]) {
+        const P2 = p.pts;
+        for (let i = 2; i < P2.length - 2; i += cfg.every || 6) {
+          const [x, z] = P2[i], [ax, az] = P2[i - 2], [bx, bz] = P2[i + 2];
+          const l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
+          for (const sgn of [-1, 1]) {
+            if (A.rand(0, 1) > (cfg.density || 0.7)) continue;
+            const [mk, w, d] = cfg.house(n++);
+            const off = p.w / 2 + d / 2 + 1.2, hx = x + nx * sgn * off, hz = z + nz * sgn * off, rad = Math.max(w, d) / 2;
+            if (Math.abs(hx) > 39 - rad || Math.abs(hz) > 39 - rad || Math.hypot(hx, hz) < 17 + rad) continue;
+            if (!clearOf(hx, hz, Math.min(w, d) / 2 + 0.3) || A.blocked(hx, hz, rad + 0.2)) continue;
+            A.solid(mk(), hx, hz, w, d, Math.atan2(x - hx, z - hz));
+          }
+        }
+      }
+      // lamps and props along the ways
+      for (const p of ways) for (let i = 4; i < p.pts.length - 2; i += p.main ? 7 : 9) {
+        const [x, z] = p.pts[i], [bx, bz] = p.pts[i + 1], l = Math.hypot(bx - x, bz - z) || 1, s2 = i % 2 ? 1 : -1;
+        const lx = x - (bz - z) / l * s2 * (p.w / 2 + 0.7), lz = z + (bx - x) / l * s2 * (p.w / 2 + 0.7);
+        if (Math.hypot(lx, lz) > 15 && !A.blocked(lx, lz, 0.6)) A.obstacle(cfg.prop && i % 3 === 1 ? cfg.prop() : (cfg.lamp ? cfg.lamp() : B.lamp()), lx, lz, 0.25, Math.atan2(x - lx, z - lz));
+      }
+      for (let i = 0; i < 44; i++) {                      // a ring of the region's trees, gates left open
+        const a = (i / 44) * R * 2, rr = 41 + Math.sin(i * 3.1) * 1.5, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+        if (Math.abs(z) < 6 || Math.abs(x) < 6 || !clearOf(x, z, 1) || A.blocked(x, z, 1)) continue;
         A.obstacle(cfg.tree(i), x, z, 0.9);
       }
+      for (let i = 0; i < (cfg.trees || 10); i++) { const [x, z] = A.freeSpot({ x: 38, z: 38 }, free, 1.6); if (Math.hypot(x, z) > 18) A.obstacle(cfg.tree(i), x, z, 0.9); }
       A.cityNPCs(id);
-      A.decorate({ x: 42, z: 42 }, cityFree, cfg.cover);
+      A.decorate({ x: 42, z: 42 }, free, cfg.cover);
     };
   }
-  const Q = (fn, spots) => spots.forEach(([x, z, rot = 0, w = 6, d = 5]) => A.solid(fn(), x, z, w, d, rot));
+  const H = (mk, w, d) => [mk, w, d];
   const CITY_CFG = {
-    kotaraja: { seed: 21, ground: "grass", plaza: "cobble", road: "cobble", sky: "#a8d4ee", cover: { bush: 18, stump: 2, moss: 6, grass: 2400 },
+    // the capital: gentle curves, a ring road round the plaza, the palace court
+    kotaraja: { seed: 21, ground: "grass", plaza: "cobble", road: "cobble", lane: "cobble", sky: "#a8d4ee", wiggle: 4, every: 5, density: 0.8,
+      cover: { bush: 18, stump: 2, moss: 6, grass: 2400 }, trees: 6,
+      lanes: [Array.from({ length: 17 }, (_, i) => [Math.cos(i / 16 * R * 2 + 0.4) * 25, Math.sin(i / 16 * R * 2 + 0.4) * 25]),
+              [[-25, 6], [-33, 10], [-36, 24]], [[25, -6], [34, -12], [37, -26]], [[8, 25], [14, 33], [26, 36]]],
       tree: i => (i % 4 ? E.tree(rand(1.2, 1.5)) : E.palm(rand(5, 6.5))),
+      house: i => [H(() => B.joglo(6, 5, "#f4efe2", "#5a3a2e"), 6.6, 5.6), H(() => B.limasan(5.6, 4.4, "#efe6d2", "#6a3a26"), 6, 6.6), H(() => B.toko("#2e5a3a", "#f4efe2"), 5.4, 4.4), H(() => B.joglo(5, 4.4, "#e8dcc0", "#7a3c22"), 5.6, 5)][i % 4],
       center: () => A.obstacle(B.benchTree(), 0, 0, 2.6),
-      decor: () => {
-        A.solid(B.keraton(12, 9), -25, -26, 14, 11, 0);                    // the palace and its walled court
-        for (const [x, z, r, l] of [[-25, -18, 0, 6], [-33, -26, R / 2, 14], [-17, -30, R / 2, 6]]) A.solid(B.brickWall(l), x, z, l, 0.8, r);
-        A.solid(B.pendopo(8), 25, -25, 8.5, 8.5, 0);
-        Q(() => B.joglo(6, 5, "#f4efe2", "#5a3a2e"), [[-20, 22, R], [-32, 30, R], [21, 30, R]]);
-        Q(() => B.limasan(6, 4.6, "#efe6d2", "#6a3a26"), [[-33, 18, 0, 6, 6.5], [33, 22, R, 6, 6.5]]);
-        Q(() => B.toko("#2e5a3a", "#f4efe2"), [[17, 12, -R / 2, 5, 4], [17, -12, -R / 2, 5, 4]]);
-        for (const [x, z] of [[-14, 18], [14, 18], [-14, -18], [14, -18]]) A.obstacle(B.benchTree(), x, z, 2.4);
-        A.solid(B.gerobak(), 20, 6, 1.7, 1.1, 0.2);
+      landmarks: (land, site) => {
+        const k = land(() => B.keraton(12, 9), -29, -29, 14, 11, R / 4);
+        if (k) for (const [dx, dz, r] of [[-7, 8, R / 4], [8, -7, R / 4]]) A.solid(B.brickWall(6), k[0] + dx, k[1] + dz, 6, 0.8, r);
+        land(() => B.pendopo(8), 29, -29, 8.5, 8.5);
+        for (const [x, z] of [[-17, 17], [17, 17], [17, -17]]) { const at = site(x, z, 2.4); if (at) A.obstacle(B.benchTree(), at[0], at[1], 2.4); }
       } },
-    bandar: { seed: 23, ground: "sand", plaza: "cobble", road: "dirt", sky: "#9fd8f4", cover: { bush: 8, stump: 2, moss: 2, grass: 700 },
+    // the harbour (Alberta / Izlude): a canal through town, a boardwalk along the shore, lanes up to the houses
+    bandar: { seed: 23, ground: "sand", plaza: "cobble", road: "dirt", lane: "dirt", sky: "#9fd8f4", wiggle: 9, every: 5, density: 0.8, bank: "wood",
+      cover: { bush: 8, stump: 2, moss: 2, grass: 700 }, trees: 10, flip: { E: -1 },
       under: () => { A.sea(0, 66, 200, 44); A.patch(E.texturedPatch(26, 100, "water", 6, 0.03), 58, 0); },
+      canals: [[[-46, -20], [-30, -25], [-14, -21], [4, -27], [22, -22], [46, -27]]],
+      lanes: [[[-38, 33], [-20, 30], [-6, 34]], [[6, 34], [20, 30], [38, 33]],
+              [[-15, -9], [-27, -5], [-35, -14], [-33, -36]], [[15, 9], [27, 15], [33, 27]], [[12, -14], [20, -32], [34, -36]], [[-14, 14], [-28, 18], [-30, 28]]],
       tree: i => (i % 5 ? E.palm(rand(5, 7.5)) : E.rock(rand(1.2, 1.8), false)),
+      house: i => [H(() => B.rumahPanggung(6, 4.4), 7.2, 6.2), H(() => B.rumahPanggung(5.4, 4.2, "#c9a26a", "#5a3a2e"), 6.6, 6), H(() => B.toko("#2f7fbf"), 5.4, 4.4), H(() => B.rumahPanggung(6, 4.4, "#d8c8a0", "#2f6a8a"), 7.2, 6.2)][i % 4],
+      prop: () => B.fishRack(),
       center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
-      decor: () => {
-        Q(() => B.rumahPanggung(6, 4.4), [[-20, -22, 0], [-32, -18, 0], [-22, -33, 0], [22, -22, R], [32, -30, R]]);
-        Q(() => B.rumahPanggung(6, 4.4, "#c9a26a", "#5a3a2e"), [[-20, 22, R], [-32, 28, R], [24, 30, R]]);
-        for (const [x, z] of [[-12, 30], [12, 22], [30, 14], [-28, 10]]) A.solid(B.fishRack(), x, z, 3, 0.6, rand(0, 3));
-        for (const [x, z, r] of [[-30, 36, 0.3], [-18, 38, -0.2], [32, 38, 0.2]]) A.solid(B.boat(), x, z, 4.6, 1.2, r);
-        Q(() => B.toko("#2f7fbf"), [[17, 12, -R / 2, 5, 4], [17, -12, -R / 2, 5, 4]]);
-        for (let i = 0; i < 3; i++) A.obstacle(M.warung(["#d6453a", "#2f7fbf", "#3b9a4f"][i]), -18 + i * 5, 14, 1.7, 0);
+      landmarks: (land, site) => {
+        for (const [x, z, r] of [[-30, 38, 0.3], [-14, 39, -0.2], [30, 38, 0.2]]) A.solid(B.boat(), x, z, 4.6, 1.2, r);
+        land(() => B.pendopo(6), 30, -8, 6.5, 6.5);
+        for (let i = 0; i < 3; i++) { const at = site(-20 + i * 6, 14, 1.8); if (at) A.obstacle(M.warung(["#d6453a", "#2f7fbf", "#3b9a4f"][i]), at[0], at[1], 1.7, 0); }
       } },
-    barisan: { seed: 25, ground: "grass", plaza: "dirt", road: "dirt", sky: "#b4c8d0", light: { hemi: 1.05, sun: 1.7, fog: [26, 70] }, cover: { bush: 26, stump: 6, moss: 16, grass: 3000 },
+    // the highland village (Payon): paths that twist between the houses, a stream from the lake
+    barisan: { seed: 25, ground: "grass", plaza: "dirt", road: "dirt", lane: "dirt", sky: "#b4c8d0", light: { hemi: 1.05, sun: 1.7, fog: [26, 70] }, wiggle: 12, every: 6, density: 0.75,
+      cover: { bush: 26, stump: 6, moss: 16, grass: 3000 }, trees: 18, laneW: 3,
+      canals: [[[22, -15], [30, -4], [22, 8], [33, 20], [46, 27]]], canalW: 3,
+      lanes: [[[-15, -12], [-24, -5], [-34, -12], [-30, -27], [-17, -34], [-5, -30]], [[12, 14], [22, 9], [32, 17], [29, 32], [15, 34]], [[-12, 16], [-23, 22], [-17, 35]], [[10, -15], [14, -30], [4, -38]]],
       tree: i => E.tree(rand(1.3, 1.7), { tall: 1.15, greens: ["#2f6a34", "#3a7a3a", "#2a5a2e"] }),
+      house: i => [H(() => B.rumahGadang(7, 4.4), 7.6, 5), H(() => B.rumahGadang(6, 4.2, "#2a221e"), 6.6, 4.8), H(() => B.lumbung(), 2.8, 2.4), H(() => B.rumahGadang(8, 4.6), 8.6, 5.2)][i % 4],
       center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
-      decor: () => {
-        Q(() => B.rumahGadang(9, 4.8), [[-24, -22, 0, 9.5, 5], [-24, 24, R, 9.5, 5], [24, 24, R, 9.5, 5]]);
-        Q(() => B.rumahGadang(7, 4.4, "#2a221e"), [[-34, -32, 0, 7.5, 5], [34, 34, R, 7.5, 5]]);
-        for (const [x, z] of [[-14, -30], [-34, 14], [14, 32], [33, 14]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));   // rangkiang
-        A.add(A.pool(26, -24, 8, "#3a7f9a")); A.obstacleCircle(26, -24, 7.5);                                                  // the highland lake
-        for (let i = 0; i < 8; i++) { const a = i * 0.8; A.obstacle(B.reeds(), 26 + Math.cos(a) * 8.5, -24 + Math.sin(a) * 8.5, 0.3); }
-        Q(() => B.toko("#8a3a2a", "#e8dcc8"), [[17, 12, -R / 2, 5, 4]]);
+      landmarks: () => {
+        A.add(A.pool(26, -25, 8, "#3a7f9a")); A.obstacleCircle(26, -25, 7.5);
+        for (let i = 0; i < 9; i++) { const a = i * 0.7; A.obstacle(B.reeds(), 26 + Math.cos(a) * 8.6, -25 + Math.sin(a) * 8.6, 0.3); }
       } },
-    betang: { seed: 27, ground: "forest", plaza: "dirt", road: "dirt", sky: "#a0c0a8", light: { hemi: 0.95, sun: 1.4, fog: [24, 66] }, cover: { bush: 32, stump: 8, moss: 30, grass: 2400 },
+    // the longhouse village (Payon in the jungle): forest trails, a river with log bridges along the west
+    betang: { seed: 27, ground: "forest", plaza: "dirt", road: "dirt", lane: "dirt", sky: "#a0c0a8", light: { hemi: 0.95, sun: 1.4, fog: [24, 66] }, wiggle: 13, every: 7, density: 0.7,
+      cover: { bush: 32, stump: 8, moss: 30, grass: 2400 }, trees: 24, laneW: 3, bank: "dirt",
+      canals: [[[-30, -46], [-34, -30], [-27, -14], [-35, 4], [-26, 22], [-36, 40], [-30, 46]]],
+      lanes: [[[-13, -14], [-18, -24], [-6, -33], [10, -31], [19, -21], [14, -13]], [[-14, 14], [-22, 18], [-22, 32]], [[16, 15], [26, 28], [12, 36]], [[17, -8], [30, -16], [34, -30]]],
       tree: i => E.tree(rand(1.5, 1.9), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] }),
+      house: i => [H(() => B.betang(10, 4.4), 11, 7), H(() => B.rumahPanggung(5, 4, "#8a6a44", "#5a4632"), 6.2, 5.8), H(() => B.lumbung(), 2.8, 2.4), H(() => B.betang(8, 4.2), 9, 6.8)][i % 4],
+      prop: () => B.totem(rand(3, 4.2)),
       center: () => A.obstacle(B.totem(5), 0, 0, 0.8),
-      decor: () => {
-        A.solid(B.betang(22, 5), -18, -25, 23, 8, 0);
-        A.solid(B.betang(18, 5), 18, 27, 19, 8, R);
-        A.solid(B.betang(14, 4.6), -24, 28, 15, 7.5, R);
-        for (const [x, z] of [[-6, -14], [6, -14], [-14, 10], [14, -6], [26, -14], [-30, 10]]) A.obstacle(B.totem(rand(3, 4.5)), x, z, 0.6);
-        for (const [x, z] of [[28, -28], [34, -18]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));
-        for (let i = 0; i < 30; i++) { const [x, z] = A.freeSpot({ x: 40, z: 40 }, cityFree, 1); A.obstacle(B.fern(), x, z, 0.4); }
-      } },
-    puri: { seed: 29, ground: "grass", plaza: "temple", road: "cobble", sky: "#a8d8ee", cover: { bush: 22, stump: 2, moss: 10, grass: 2600 },
+      landmarks: land => { land(() => B.betang(22, 5), -4, -38, 23, 8, 0); land(() => B.betang(18, 5), 20, 36, 19, 8, R); } },
+    // the temple town: a straight holy road north to the pura, garden paths and subak channels either side
+    puri: { seed: 29, ground: "grass", plaza: "temple", road: "cobble", lane: "dirt", sky: "#a8d8ee", wiggle: 0, every: 6, density: 0.75, laneW: 3,
+      cover: { bush: 22, stump: 2, moss: 10, grass: 2600 }, trees: 10, canalW: 2.6,
       under: () => { A.patch(E.texturedPatch(100, 26, "water", 6, 0.03), 0, 58); },
+      canals: [[[-46, 14], [-32, 12], [-19, 16]], [[19, -14], [32, -10], [46, -13]], [[-46, -30], [-30, -34], [-12, -38]]],
+      lanes: [[[-14, -16], [-24, -10], [-34, -2], [-36, 26]], [[14, 16], [26, 22], [34, 32], [22, 38]], [[14, -16], [22, -30], [36, -34]], [[-14, 16], [-20, 30], [-8, 36]], [[-14, -16], [-20, -26], [-34, -26]]],
       tree: i => (i % 3 ? E.palm(rand(5, 6.5)) : E.tree(rand(1.1, 1.3), { flowers: "#f8f0e0", greens: ["#3f7f34", "#4c8f3c"] })),
+      house: i => [H(() => B.bale(4), 4.8, 4.8), H(() => B.limasan(5, 4.2, "#d8c0a0", "#2e2620"), 5.6, 6.2), H(() => B.meru(3), 2.4, 2.4), H(() => B.bale(4.5), 5.3, 5.3)][i % 4],
+      prop: () => B.penjor(6),
       center: () => A.obstacle(B.meru(5), 0, 0, 1.6),
-      decor: () => {
-        for (const [x, z, t] of [[-26, -24, 7], [-18, -32, 5], [-34, -18, 3]]) A.solid(B.meru(t), x, z, 2.4, 2.4, 0);
-        for (const [x, z, r, l] of [[-26, -15, 0, 18], [-17, -24, R / 2, 18]]) A.solid(B.brickWall(l, 1.4, "#8a6a52"), x, z, l, 0.8, r);
-        Q(() => B.bale(4.5), [[24, -24, 0, 5.3, 5.3], [32, -32, 0, 5.3, 5.3], [-24, 24, 0, 5.3, 5.3], [24, 24, 0, 5.3, 5.3], [33, 18, 0, 5.3, 5.3]]);
-        for (let i = 0; i < 10; i++) { const [x, z] = A.freeSpot({ x: 40, z: 40 }, (x, z) => cityFree(x, z) && x < -16 && z > 12, 4); A.patch(E.texturedPatch(7, 7, "paddy", 4, 0.022), x, z); }
-        for (const d of [10, 22, 32]) for (const sd of townSides("puri")) { const [ux, uz] = UNIT[sd]; for (const s2 of [-1, 1]) A.obstacle(B.penjor(6), ux * d + uz * 4.6 * s2, uz * d + ux * 4.6 * s2, 0.2, s2 > 0 ? 0 : R); }
-        Q(() => B.toko("#b8322a", "#efe2c4"), [[17, 12, -R / 2, 5, 4]]);
+      landmarks: (land, site) => {
+        for (const [x, z, t] of [[-26, -24, 7], [-20, -36, 5], [-36, -16, 3], [26, -24, 5]]) { const at = site(x, z, 1.6); if (at) A.solid(B.meru(t), at[0], at[1], 2.4, 2.4, 0); }
+        for (let i = 0; i < 10; i++) { const at = site(-28 + (i % 4) * 7, 22 + Math.floor(i / 4) * 7, 3.6); if (at) A.patch(E.texturedPatch(7, 7, "paddy", 4, 0.022), at[0], at[1]); }
       } },
-    sumba: { seed: 31, ground: "savanna", plaza: "dirt", road: "dirt", sky: "#c8dcf0", light: { hemi: 1.2, sun: 2.3, fog: [40, 95] }, cover: { bush: 8, stump: 4, moss: 0, grass: 1600 },
+    // the savanna outpost: dirt trails between the tall houses and the stone graves
+    sumba: { seed: 31, ground: "savanna", plaza: "dirt", road: "dirt", lane: "dirt", sky: "#c8dcf0", light: { hemi: 1.2, sun: 2.3, fog: [40, 95] }, wiggle: 11, every: 7, density: 0.7, laneW: 3,
+      cover: { bush: 8, stump: 4, moss: 0, grass: 1600 }, trees: 14,
       under: () => { A.patch(E.texturedPatch(26, 100, "water", 6, 0.03), -58, 0); },
+      lanes: [[[-14, -14], [-26, -10], [-32, -26], [-20, -36]], [[14, 14], [30, 10], [36, 26]], [[-14, 14], [-30, 24], [-26, 36]], [[14, -14], [24, -28], [12, -36]]],
       tree: i => (i % 3 ? E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }) : E.rock(rand(1.4, 2.2), false)),
+      house: i => [H(() => B.umaSumba(5), 6, 6), H(() => B.megalith(), 3, 2), H(() => B.umaSumba(4.4), 5.4, 5.4), H(() => B.lumbung(), 2.8, 2.4)][i % 4],
       center: () => A.obstacle(B.megalith(), 0, 0, 1.8),
-      decor: () => {
-        Q(() => B.umaSumba(5), [[-22, -22, 0, 6, 6], [22, -22, 0, 6, 6], [-22, 24, R, 6, 6], [24, 24, R, 6, 6], [33, -33, 0, 6, 6]]);
-        for (const [x, z] of [[-12, -20], [12, -30], [-30, 12], [30, 12], [-12, 30], [14, 34]]) A.solid(B.megalith(), x, z, 3, 2, rand(0, 3));
-        for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.8, 1.5), false), ...A.freeSpot({ x: 40, z: 40 }, cityFree, 1.4), 0.8);
-      } },
+      landmarks: () => { for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.8, 1.5), false), ...A.freeSpot({ x: 38, z: 38 }, (x, z) => Math.hypot(x, z) > 18, 1.4), 0.8); } },
   };
   const CITY_MAPS = {};
   for (const [id, cfg] of Object.entries(CITY_CFG))

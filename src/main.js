@@ -336,6 +336,7 @@ const MA = {
   fence: addFence,
   freeSpot,
   decorate,
+  blocked: (x, z, r) => blocked(x, z, r),
   gate: (x, z, rot) => {
     const g = B.gapura(6); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
     const c = Math.cos(rot), sn = Math.sin(rot);
