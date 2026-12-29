@@ -472,3 +472,12 @@ input, select, textarea { font-family: var(--font-ui); }
 .rar-legendary::after { box-shadow: inset 0 0 0 2px var(--royal-gold), 0 0 7px rgba(217, 164, 65, .85); }
 .title-box a, .title-box a:visited { color: #f0d28a !important; }
 .wiki-link { display: block; margin: 0 0 8px; padding: 7px 10px; border-radius: 6px; text-align: center; font-family: var(--font-title); font-weight: 700; color: #f0d28a; background: linear-gradient(#22405a, var(--midnight)); border: 1px solid var(--antique-gold); text-decoration: none; }
+/* inventory tabs and sorting */
+.inv-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.inv-tabs button { flex: 1; padding: 4px 4px; font-size: 11px; }
+.inv-tabs button small { color: #7a6650; }
+.inv-tabs button.on, .inv-sort button.on, [data-etab].on { background: linear-gradient(#22405a, var(--midnight)); color: #f0d28a; border-color: var(--antique-gold); }
+.inv-tabs button.on small { color: #d9c49a; }
+.inv-sort { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.inv-sort button { padding: 2px 7px; font-size: 11px; }
+.tabs button.on { background: linear-gradient(#22405a, var(--midnight)) !important; color: #f0d28a !important; border-color: var(--antique-gold) !important; }

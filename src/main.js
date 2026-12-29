@@ -249,6 +249,23 @@ const EQUIP_SLOTS = [["head", "Kepala Atas (Head)"], ["mid", "Kepala Tengah (Fac
   ["weapon", "Senjata (Weapon)"], ["shield", "Tameng (Shield)"], ["garment", "Selendang (Garment)"], ["shoes", "Alas Kaki (Shoes)"],
   ["acc", "Aksesoris 1"], ["acc2", "Aksesoris 2"]];
 const WEARABLE = ["weapon", "head", "mid", "low", "armor", "shield", "garment", "shoes", "acc"];
+// costumes: worn over the equipment for looks only. Top / Mid / Low replace the headgear you see, Body replaces the job outfit.
+const COSTUME_SLOTS = [["head", "Kostum Atas", "Costume Top"], ["mid", "Kostum Tengah", "Costume Mid"], ["low", "Kostum Bawah", "Costume Low"], ["body", "Kostum Badan", "Costume Body"]];
+// inventory tabs and sorting
+const INV_TABS = [["use", "Habis Pakai", "Consumables"], ["equip", "Perlengkapan", "Equipment"], ["misc", "Lain-lain", "Misc"]];
+const INV_TAB_OF = it => ["heal", "use"].includes(it.type) ? "use" : [...WEARABLE, "costume"].includes(it.type) ? "equip" : "misc";
+const INV_SORTS = [["none", "Urutan masuk", "As picked up"], ["type", "Jenis", "Type"], ["rarity", "Kelangkaan", "Rarity"]];
+const TYPE_ORDER = ["heal", "use", "weapon", "shield", "armor", "garment", "shoes", "head", "mid", "low", "acc", "costume", "card", "egg", "etc"];
+const RARITY_ORDER = ["legendary", "epic", "rare", "uncommon", "common"];
+let invTab = "use", eqTab = "equip";
+function sortInv(ids) {
+  const by = P.invSort || "none";
+  if (by === "none") return ids;
+  const name = i => ITEMS[i].name, t = i => { const k = TYPE_ORDER.indexOf(ITEMS[i].type); return k < 0 ? 99 : k; }, r = i => RARITY_ORDER.indexOf(rarityOf(i));
+  const lv = i => -(ITEMS[i].reqLv || 0);
+  return [...ids].sort((a, b) => by === "type" ? t(a) - t(b) || lv(a) - lv(b) || name(a).localeCompare(name(b))
+                                               : r(a) - r(b) || t(a) - t(b) || name(a).localeCompare(name(b)));
+}
 
 // =====================================================================
 // world: maps, entities
@@ -582,13 +599,14 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
-const appearance = () => ({ look: P.look, dye: P.dye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const appearance = () => ({ look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
 function charFromApp(app) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
   const HAT = { ikat_kepala: "bandana", caping: "caping", topi_caping: "caping", blangkon: "blangkon", peci: "peci" };
   const hatOf = k => k && (ITEMS[k]?.hat || HAT[baseOf(k)]);
-  const head = hatOf(eq.head) || L.hat;
+  const C = app.costume || {}, cBody = C.body && ITEMS[C.body];          // costumes are only looks: they cover what is worn
+  const head = hatOf(C.head) || hatOf(eq.head) || L.hat;
   const hatColor = baseOf(eq.head || "") === "ikat_kepala" ? "#c0392b" : baseOf(eq.head || "") === "blangkon" ? "#6b4a2a" : L.hatColor || "#c0392b";
   const shirt = eq.armor === "rompi_kulit" ? "#7a5232" : L.shirt;
   const wItem = eq.weapon ? ITEMS[eq.weapon] : null;
@@ -596,8 +614,8 @@ function charFromApp(app) {
   const garment = eq.garment && baseOf(eq.garment);
   const CAPE = { selendang_katun: "#c9b892", selendang_batik: "#8a3a2a", jubah_pendekar: "#2a2a2e", selendang_bidadari: "#f2d0e0", selendang_gajah: "#7a7a80",
                  rambut_rangda: "#f2efe6", bulu_raja_mawas: "#8a4a22", sarung_lusuh: "#8a7a5a" };
-  const obj = character({ outfit: job, dye: app.dye || 0, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
-                          mid: hatOf(eq.mid), low: hatOf(eq.low),
+  const obj = character({ outfit: cBody?.outfit || job, dye: cBody ? app.cdye || 0 : app.dye || 0, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
+                          mid: hatOf(C.mid) || hatOf(eq.mid), low: hatOf(C.low) || hatOf(eq.low),
                           shield: shield ? (/rotan|panci|tempurung/.test(baseOf(eq.shield)) ? "round" : "kite") : null,
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
                                                    tameng_garuda: "#e0b04a", tameng_ksatria: "#2f5aa0", tameng_tempurung: "#4a7a5a" }[baseOf(eq.shield)] || "#7a828a") : null,
@@ -1835,8 +1853,13 @@ function renderWin(id) {
       <div class="stat-line"><span>ASPD</span><b>${(200 - D.delay * 50).toFixed(0)}</b></div><div class="stat-line"><span>Status Pts</span><b>${P.statPts}</b></div>
     </div><p class="muted small">STR: damage · AGI: attack speed, FLEE · VIT: HP, DEF · INT: SP · DEX: HIT · LUK: critical</p>`;
   } else if (id === "invWin") {
-    const ids = Object.keys(P.inv);
-    html += `<div class="inv-grid">` + ids.map(i => `<div class="inv-cell ${invSel === i ? "sel" : ""} ${Object.values(P.equip).includes(i) ? "eq" : ""}" data-it="${i}" title="${ITEMS[i].name}">${icI(i)}<span class="q">${P.inv[i]}</span></div>`).join("") +
+    const all = Object.keys(P.inv).filter(i => P.inv[i] > 0 && ITEMS[i]);
+    const tabOf = i => INV_TAB_OF(ITEMS[i]);
+    const ids = sortInv(all.filter(i => tabOf(i) === invTab));
+    const count = t => all.filter(i => tabOf(i) === t).length;
+    html += `<div class="tabs inv-tabs">${INV_TABS.map(([t, a, b]) => `<button data-itab="${t}" class="${invTab === t ? "on" : ""}">${bi(a, b, " (", ")")} <small>${count(t)}</small></button>`).join("")}</div>
+      <div class="inv-sort"><span class="muted small">${bi("Urutkan", "Sort", " · ")}:</span>${INV_SORTS.map(([k, a, b]) => `<button data-isort="${k}" class="${(P.invSort || "none") === k ? "on" : ""}">${bi(a, b, " · ")}</button>`).join("")}</div>`;
+    html += `<div class="inv-grid">` + ids.map(i => `<div class="inv-cell ${invSel === i ? "sel" : ""} ${Object.values(P.equip).includes(i) || Object.values(P.costume || {}).includes(i) ? "eq" : ""}" data-it="${i}" title="${ITEMS[i].name}">${icI(i)}<span class="q">${P.inv[i]}</span></div>`).join("") +
       Array(Math.max(0, 18 - ids.length)).fill(`<div class="inv-cell"></div>`).join("") + `</div>`;
     if (invSel && P.inv[invSel]) {
       const it = ITEMS[invSel];
@@ -1848,8 +1871,16 @@ function renderWin(id) {
   } else if (id === "equipWin") {
     const row = (slot, label) => { const e = P.equip[slot];
       return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}">Lepas</button>` : ""}</div>`; };
-    html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
-    html += `<p class="muted small">Klik dua kali untuk melepas, pakai dari jendela Barang. (Double-click to take off; equip from Items.)</p>`;
+    html += `<div class="tabs">${[["equip", "Perlengkapan", "Equipment"], ["costume", "Kostum", "Costumes"]].map(([t, a, b]) => `<button data-etab="${t}" class="${eqTab === t ? "on" : ""}">${bi(a, b, " (", ")")}</button>`).join("")}</div>`;
+    if (eqTab === "equip") {
+      html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
+      html += `<p class="muted small">Klik dua kali untuk melepas, pakai dari jendela Barang. (Double-click to take off; equip from Items.)</p>`;
+    } else {
+      const C = P.costume || {};
+      html += COSTUME_SLOTS.map(([k, a, b]) => { const e = C[k];
+        return `<div class="list-row" ${e ? `data-cosrow="${k}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${bi(a, b, " (", ")")}<small>${e ? ITEMS[e].name : "-"}</small></span>${e ? `<button data-uncos="${k}">Lepas</button>` : ""}</div>`; }).join("");
+      html += `<p class="muted small">Kostum hanya mengubah tampilan: Atas, Tengah dan Bawah menggantikan topi yang terlihat, Badan menggantikan baju job. Belum ada kostum, segera hadir! (Costumes only change your look: Top, Mid and Low replace the headgear you see, Body replaces your job outfit. No costumes yet, coming soon!)</p>`;
+    }
   } else if (id === "skillWin") {
     // tabs like RO: Pengangguran, first job, second job. Skills learned in earlier jobs stay.
     const tiers = [["novice", "novice"]];
@@ -1877,13 +1908,19 @@ function renderWin(id) {
   w.innerHTML = html;
   bindClose(w);
   w.querySelectorAll("[data-stab]").forEach(b => b.onclick = () => { skillTab = b.dataset.stab; renderWin(id); });
+  w.querySelectorAll("[data-itab]").forEach(b => b.onclick = () => { invTab = b.dataset.itab; invSel = null; renderWin(id); });
+  w.querySelectorAll("[data-isort]").forEach(b => b.onclick = () => { P.invSort = b.dataset.isort; renderWin(id); save(); });
+  w.querySelectorAll("[data-etab]").forEach(b => b.onclick = () => { eqTab = b.dataset.etab; renderWin(id); });
+  w.querySelectorAll("[data-uncos]").forEach(b => b.onclick = () => { wearCostume(P.costume[b.dataset.uncos]); });
+  w.querySelectorAll("[data-cosrow]").forEach(b => b.onclick = ev => { if (ev.target.tagName !== "BUTTON" && doubleTap("cos:" + b.dataset.cosrow)) wearCostume(P.costume[b.dataset.cosrow]); });
   w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
     const s = b.dataset.up, c = statCost(P[s]); if (P.statPts < c) return;
     P.statPts -= c; P[s]++; updateHud(); renderWin(id); });
   w.querySelectorAll("[data-it]").forEach(b => b.onclick = () => {
     const it = b.dataset.it;
     if (doubleTap("inv:" + it)) {                       // double-click: use or wear (or take off)
-      if (["heal", "use", "egg", "card", ...WEARABLE].includes(ITEMS[it].type)) useItem(it);
+      if (ITEMS[it].type === "costume") wearCostume(it);
+      else if (["heal", "use", "egg", "card", ...WEARABLE].includes(ITEMS[it].type)) useItem(it);
       else log(`${ITEMS[it].name} tidak bisa dipakai. (Can't be used.)`, "sys");
       invSel = it; renderOpenWindows(); return;
     }
@@ -2538,7 +2575,7 @@ function talkKusir() {
     }]).concat([["Tidak jadi (Never mind)", null]]));
 }
 function talkKue() { dialog("Nenek Kue", "Kue lapis, pisang, es dawet... semua buatan Nenek!\nCakes and drinks, all homemade.", [["Beli / Jual (Buy / Sell)", () => openShop("kue")], ["Tutup (Close)", null]]); }
-function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeBackup = P.dye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
+function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }], [`Celup warna kostum (Dye costume) · ${fmt(COSTUME_DYE_PRICE)} Ruple`, () => { if (!P.costume?.body) return say("Bu Penjahit", "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
 function talkCollector() {
   const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
   const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
@@ -3273,16 +3310,18 @@ function renderSalon() {
   w.querySelector("[data-close]").onclick = restore;
 }
 // ---- tailor: dye the job clothes, like RO's cloth dyes. Colourway #0 is the job line's own theme.
-const DYE_PRICE = 20000;
-let dyeBackup = null;
+const DYE_PRICE = 20000, COSTUME_DYE_PRICE = 150000;
+let dyeBackup = null, dyeMode = "job";
 const LINE_NAME = { swordsman: "Swordsman · Hero · Knight", thief: "Thief · Assassin · Rogue", archer: "Archer · Hunter · Bard",
   mage: "Mage · Wizard · Seer", acolyte: "Acolyte · Priest · Monk", merchant: "Merchant · Blacksmith · Alchemist" };
+const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function renderDye() {
-  const w = $("dyeWin"), job = P.job, line = LINE_OF[job], n = DYES.length;
-  const cur = P.dye || 0, D = DYES[cur], q = line ? palette(job, cur) : null;
+  const cos = dyeMode === "costume", key = cos ? "cdye" : "dye", price = cos ? COSTUME_DYE_PRICE : DYE_PRICE;
+  const w = $("dyeWin"), job = cos ? ITEMS[P.costume?.body]?.outfit || P.job : P.job, line = LINE_OF[job], n = DYES.length;
+  const cur = P[key] || 0, D = DYES[cur], q = line ? palette(job, cur) : null;
   const chip = i => { const pq = palette(line ? job : "swordsman", i); return `<button class="dye-chip ${i === cur ? "on" : ""}" data-dye="${i}" title="#${i} ${DYES[i].en}"><i style="background:${pq.main}"></i><i style="background:${pq.accent}"></i><i style="background:${pq.light}"></i><b>${i}</b></button>`; };
   w.innerHTML = `<button class="x" data-close>✕</button>
-    ${line ? `<div class="muted" style="margin-bottom:6px">${LINE_NAME[line]}</div>` : `<div class="muted" style="margin-bottom:6px">Novice belum punya warna baju. (Novice clothes can't be dyed.)</div>`}
+    ${line ? `<div class="muted" style="margin-bottom:6px">${cos ? bi("Kostum badan", "Body costume", " · ") + ": " + esc(ITEMS[P.costume.body].name) : LINE_NAME[line]}</div>` : `<div class="muted" style="margin-bottom:6px">Novice belum punya warna baju. (Novice clothes can't be dyed.)</div>`}
     <div class="cr-row"><span>Warna<br><small class="muted">Colour</small></span>
       <div class="cr-pick"><button data-dprev>‹</button><b>#${cur} ${D.name}<br><small class="muted">${D.en}</small></b><button data-dnext>›</button></div></div>
     <div class="cr-row"><span>Kode<br><small class="muted">Code</small></span>
@@ -3290,21 +3329,28 @@ function renderDye() {
     <div class="dye-grid">${DYES.map((_, i) => chip(i)).join("")}</div>
     ${line && !RO_JOBS.has(job) ? `<div class="muted" style="margin-top:6px">Baju 2nd job versi baru menyusul; warna tersimpan. (New 2nd-job clothes are coming; your colour is kept.)</div>` : ""}
     <div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < DYE_PRICE || cur === dyeBackup || !line ? "disabled" : ""}>Simpan (${fmt(DYE_PRICE)} Ruple)</button><button id="dyeCancel">Batal</button></div>`;
-  const set = i => { P.dye = ((i % n) + n) % n; rebuildPlayerKeepPos(); renderDye(); };
+    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < price || cur === dyeBackup || !line ? "disabled" : ""}>Simpan (${fmt(price)} Ruple)</button><button id="dyeCancel">Batal</button></div>`;
+  const set = i => { P[key] = ((i % n) + n) % n; rebuildPlayerKeepPos(); renderDye(); };
   w.querySelector("[data-dprev]").onclick = () => set(cur - 1);
   w.querySelector("[data-dnext]").onclick = () => set(cur + 1);
   w.querySelectorAll("[data-dye]").forEach(b => b.onclick = () => set(+b.dataset.dye));
   $("dyeGo").onclick = () => { const v = parseInt($("dyeCode").value, 10); if (!isNaN(v)) set(Math.max(0, Math.min(n - 1, v))); };
   $("dyeCode").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("dyeGo").click(); };
-  const restore = () => { if (dyeBackup !== null) { P.dye = dyeBackup; dyeBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
+  const restore = () => { if (dyeBackup !== null) { P[key] = dyeBackup; dyeBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
   $("dyeOk").onclick = () => {
-    if (P.zeny < DYE_PRICE || !line) return;
-    P.zeny -= DYE_PRICE; dyeBackup = null; w.classList.remove("open");
-    log(`Baju dicelup: #${P.dye} ${DYES[P.dye].name}. (Clothes dyed: ${DYES[P.dye].en}.)`, "sys"); fx.sparkles(player.obj, q?.trim || "#e0b04a", 20, 1.2); updateHud(); save();
+    if (P.zeny < price || !line) return;
+    P.zeny -= price; dyeBackup = null; w.classList.remove("open");
+    log(`${cos ? "Kostum" : "Baju"} dicelup: #${P[key]} ${DYES[P[key]].name}. (${cos ? "Costume" : "Clothes"} dyed: ${DYES[P[key]].en}.)`, "sys"); fx.sparkles(player.obj, q?.trim || "#e0b04a", 20, 1.2); updateHud(); save();
   };
   $("dyeCancel").onclick = restore;
   w.querySelector("[data-close]").onclick = restore;
+}
+function wearCostume(id) {
+  const it = ITEMS[id]; if (!it || it.type !== "costume") return;
+  P.costume = P.costume || {};
+  const slot = it.cslot || "body";
+  if (P.costume[slot] === id) delete P.costume[slot]; else P.costume[slot] = id;
+  rebuildPlayerKeepPos(); renderOpenWindows(); save();
 }
 function rebuildPlayerKeepPos() {
   const pos = player.obj.position.clone(), rot = player.obj.rotation.y;
