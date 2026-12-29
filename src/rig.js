@@ -134,8 +134,22 @@ export function character(o = {}) {
     el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
     const hand = grp(0, -(FA + 0.07), 0);
     el.add(hand);
-    const palm = part(sph(0.058, 16, 12), skin, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); hand.add(palm);
-    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), skin, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); hand.add(thumb);
+    // two hand shapes: a closed fist (holding a weapon, punching) and an open, relaxed hand (everything else)
+    const fist = new THREE.Group(), open = new THREE.Group();
+    const palm = part(sph(0.058, 16, 12), skin, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
+    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), skin, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
+    if (TALL) {
+      const k = female ? 0.9 : 1, inn = -side;                       // inn: towards the body
+      const op = part(sph(0.05 * k, 16, 12), skin, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
+      [[-0.026, 0.05, 0.18], [-0.009, 0.058, 0.12], [0.009, 0.056, 0.1], [0.026, 0.046, 0.16]].forEach(([z, len, splay]) => {   // four fingers, gently curled
+        const f = part(limb(0.0125 * k, 0.0105 * k, len * k, 0.05, 0.4, 10), skin, inn * 0.006, -0.048 * k, z * k, 1.025);
+        f.rotation.set(-splay * Math.sign(z) * 0.6, 0, inn * -0.32); open.add(f);
+      });
+      const th = part(limb(0.015 * k, 0.012 * k, 0.042 * k, 0, 0.5, 10), skin, inn * 0.012, -0.012, 0.036 * k, 1.025); th.rotation.set(-0.55, 0, inn * -0.45); open.add(th);
+      hand.add(open);
+    }
+    hand.add(fist);
+    hand.userData.fist = fist; hand.userData.open = TALL ? open : null;
     return { sh, el, hand };
   };
   const L = arm(-1), R = arm(1);
@@ -218,7 +232,7 @@ export function character(o = {}) {
   });
   // weapon in hand
   if (o.weapon) {
-    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); h.add(w); return w; };
+    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w; };
     if (o.hand === "left") put(J.lHand);
     else {
       const w = put(J.rHand);
@@ -776,7 +790,18 @@ const KUDA = { hips: [0, -0.3, 0], lHip: [-0.45, 0, -0.35], lKn: [0.75, 0, 0], r
 // ---------------------------------------------------------------------
 // drive a rig each frame. s = { moving, speed(0..1.5), combat, style, sit, dead, action:{name,k}, flinch(0..1), dodge(-1..1) }
 // ---------------------------------------------------------------------
+function handShapes(J, s) {
+  const holds = h => h.children.some(c => c.userData.isWeapon);
+  const r = holds(J.rHand), l = holds(J.lHand) || (!!J.twoGrip && r);
+  const bare = !J.weapon && !r && !l && (s.combat || !!s.action);        // fighting with bare hands: make fists
+  for (const [h, hold] of [[J.rHand, r], [J.lHand, l]]) {
+    const o = h.userData.open; if (!o) continue;
+    const f = hold || bare || !!s.dead && false;
+    o.visible = !f; h.userData.fist.visible = f;
+  }
+}
 export function animateRig(obj, dt, s) {
+  if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
   if (!J) return;
   A.t += dt;
