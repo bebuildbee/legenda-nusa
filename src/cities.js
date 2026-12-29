@@ -20,10 +20,10 @@ export const CITY_FOLK = {
   kota:     { gudang: "Mas Darto", kuncen: "Mbah Seno" },
   bandar:   { gudang: "Daeng Tahir", kuncen: "Mbah Karang", inn: "Mak Ijah", alat: "Wak Usman", senjata: "Daeng Rasyid", baju: "Bang Somad", tailor: "Ci Lian", extra: ["Pak Nelayan Tua", "Old Fisherman", "Kapal ke Bali dan Pulau Timur berangkat dari dermaga timur dan selatan.\n(Boats to Bali and the eastern islands leave from the east and south piers.)"] },
   kotaraja: { gudang: "Pak Joyo", kuncen: "Ki Wiryo", inn: "Bu Lastri", alat: "Mbok Darmi", senjata: "Empu Sura", baju: "Raden Bagus", tailor: "Nyai Sekar", extra: ["Abdi Dalem", "Palace Servant", "Sugeng rawuh di Kotaraja. Utara ke Lereng Merapi, selatan ke Bandar Segara.\n(Welcome to the royal capital. North: Merapi Slopes. South: the harbour.)"] },
-  barisan:  { gudang: "Mak Uniang", kuncen: "Datuak Kuncen", inn: "Uni Rosna", alat: "Mak Etek", baju: "Sutan Malenggang", tailor: "Bundo Kanduang", extra: ["Si Bujang", "Village Lad", "Lembah Sumatra di barat desa. Hati-hati, Begu Ganjang suka mengintip dari kabut.\n(The Sumatra Valley is west of the village. Mind the Begu in the mist.)"] },
-  betang:   { gudang: "Apai Unggang", kuncen: "Bliant Tuha", inn: "Indai Lenta", alat: "Inai Rumpun", baju: "Apai Bujang", tailor: "Indu Sulam", extra: ["Pak Dayak Muda", "Young Hunter", "Rimba Kalimantan ada di timur. Kalau mendengar tawa kuyang di malam hari, jangan menoleh.\n(The Kalimantan Wilds lie east. If you hear a kuyang laugh at night, don't look back.)"] },
-  puri:     { gudang: "Pan Wayan", kuncen: "Jero Kuncen", inn: "Men Sari", alat: "Mbok Ketut", baju: "Pande Made", tailor: "Luh Ayu", extra: ["Pemangku", "Temple Keeper", "Pura Leak ada di utara. Bawa banyak jamu, Rangda tidak kenal ampun.\n(Pura Leak is north. Bring plenty of jamu, Rangda shows no mercy.)"] },
-  sumba:    { gudang: "Ama Bili", kuncen: "Rato Kuncen", inn: "Ina Rambu", alat: "Umbu Lika", extra: ["Umbu Ndilu", "Horse Rider", "Padang Sumba di timur, Lembah Komodo di selatannya. Komodo itu cepat, jangan lari lurus!\n(Sumba Grassland is east, Komodo Valley below it. Don't run in a straight line!)"] },
+  barisan:  { gudang: "Mak Uniang", kuncen: "Datuak Kuncen", inn: "Uni Rosna", alat: "Mak Etek", senjata: "Mamak Rajo Bilah", baju: "Sutan Malenggang", tailor: "Bundo Kanduang", extra: ["Si Bujang", "Village Lad", "Lembah Sumatra di barat desa. Hati-hati, Begu Ganjang suka mengintip dari kabut.\n(The Sumatra Valley is west of the village. Mind the Begu in the mist.)"] },
+  betang:   { gudang: "Apai Unggang", kuncen: "Bliant Tuha", inn: "Indai Lenta", alat: "Inai Rumpun", senjata: "Apai Mandau", baju: "Apai Bujang", tailor: "Indu Sulam", extra: ["Pak Dayak Muda", "Young Hunter", "Rimba Kalimantan ada di timur. Kalau mendengar tawa kuyang di malam hari, jangan menoleh.\n(The Kalimantan Wilds lie east. If you hear a kuyang laugh at night, don't look back.)"] },
+  puri:     { gudang: "Pan Wayan", kuncen: "Jero Kuncen", inn: "Men Sari", alat: "Mbok Ketut", senjata: "Pande Keris Nyoman", baju: "Pande Made", tailor: "Luh Ayu", extra: ["Pemangku", "Temple Keeper", "Pura Leak ada di utara. Bawa banyak jamu, Rangda tidak kenal ampun.\n(Pura Leak is north. Bring plenty of jamu, Rangda shows no mercy.)"] },
+  sumba:    { gudang: "Ama Bili", kuncen: "Rato Kuncen", inn: "Ina Rambu", alat: "Umbu Lika", senjata: "Umbu Parang", extra: ["Umbu Ndilu", "Horse Rider", "Padang Sumba di timur, Lembah Komodo di selatannya. Komodo itu cepat, jangan lari lurus!\n(Sumba Grassland is east, Komodo Valley below it. Don't run in a straight line!)"] },
 };
 
 // consumables: potions first (HP, then SP), then food and drinks, cures, buffs and travel items
@@ -57,9 +57,12 @@ export function buildShops(ITEMS, PETS) {
     if (cid === "kota") continue;
     const F = CITY_FOLK[cid];
     S["alat_" + cid] = { who: F.alat, where: C.name, items: cons([...POTIONS, ...SNACKS]) };
-    if (!C.tier) continue;
-    const w = byLv(db(it => WEAPON(it) && inTier(C.tier)(it))), a = byLv(db(it => ARMOR(it) && inTier(C.tier)(it))), h = byLv(db(it => HEAD(it) && inTier(C.tier)(it)));
+    // every city has a weapon dealer: the strongest weapons sold anywhere that fit its level band (the Lv 70 ones only drop)
+    const wTop = Math.max(...db(WEAPON).map(id => ITEMS[id].reqLv || 0).filter(l => l <= (C.tier || [0, 70])[1]));
+    const w = byLv(db(it => WEAPON(it) && (C.tier && inTier(C.tier)(it) || (it.reqLv || 0) === wTop)));
     if (w.length && F.senjata) S["senjata_" + cid] = { who: F.senjata, where: C.name, items: w };
+    if (!C.tier) continue;
+    const a = byLv(db(it => ARMOR(it) && inTier(C.tier)(it))), h = byLv(db(it => HEAD(it) && inTier(C.tier)(it)));
     if (a.length) S["baju_" + cid] = { who: F.baju, where: C.name, items: a };
     if (h.length) S["tailor_" + cid] = { who: F.tailor, where: C.name, items: h };
   }

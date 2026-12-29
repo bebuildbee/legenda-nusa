@@ -43,6 +43,7 @@ import { iconSVG, iconURL } from "./icons.js";
 import * as E from "./env.js";
 import * as B from "./buildings.js";
 import { monsterBody, rosterBody, animateExtras } from "./monsters.js";
+import { macanSiliwangi, kudaSembrani } from "./mounts.js";
 import { LOOKS } from "./monster_looks.js";
 import { createMaps, DUNGEONS } from "./maps.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
@@ -70,6 +71,8 @@ function rarityOf(id) {
   return lv >= 70 ? "epic" : lv >= 40 ? "rare" : lv >= 20 ? "uncommon" : "common";
 }
 const RARITY_NAME = { common: ["Biasa", "Common"], uncommon: ["Tidak biasa", "Uncommon"], rare: ["Langka", "Rare"], epic: ["Epik", "Epic"], legendary: ["Legendaris", "Legendary"] };
+var uiScale = 1;
+const uz = px => Math.round(px / (uiScale || 1));   // a screen position for an element drawn at the Display size zoom
 const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
@@ -607,7 +610,8 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
 const appearance = () => ({ mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
-const MOUNTS = { kuda_sembrani: { scale: 1.0, saddle: 0.78, z: -0.1 }, macan_siliwangi: { scale: 1.0, saddle: 0.5, z: -0.05 } };
+// seat: height of the saddle top; z: shift so the saddle sits under the rider's hips
+const MOUNTS = { kuda_sembrani: { make: kudaSembrani, scale: 1.15, seat: 1.3, z: -0.04 }, macan_siliwangi: { make: macanSiliwangi, scale: 1.35, seat: 1.1, z: -0.08 } };
 function charFromApp(app) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
@@ -632,10 +636,10 @@ function charFromApp(app) {
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   if (app.mount && MOUNTS[app.mount]) {                   // the rider sits on the mount; the rig lifts the hips (rig.js)
-    const MT = MOUNTS[app.mount], mob = rosterBody(app.mount, MONSTERS[app.mount]);
-    mob.scale.multiplyScalar(MT.scale / (obj.scale.x || 1)); mob.position.set(0, 0, MT.z || 0);
+    const MT = MOUNTS[app.mount], mob = MT.make({ saddle: true }), k = (MT.scale || 1) / (obj.scale.x || 1);
+    mob.scale.setScalar(k); mob.position.set(0, 0, (MT.z || 0) * k);
     mob.traverse(o => { o.userData.mountPart = true; });
-    obj.add(mob); obj.userData.mount = { obj: mob, saddle: MT.saddle };
+    obj.add(mob); obj.userData.mount = { obj: mob, seat: MT.seat * k };
   }
   return obj;
 }
@@ -1878,11 +1882,11 @@ function placeWin(w) {
     const small = innerHeight < 520;
     w.style.right = "auto";
     if (w.id === "salonWin" || w.id === "dyeWin") {       // preview windows sit at the side so the character stays in view
-      w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, innerWidth * 0.5 + 90)) + "px";
-      w.style.top = (small ? 8 : 70) + "px"; return;
+      w.style.left = uz(Math.max(4, Math.min(innerWidth - r.width - 4, innerWidth * 0.5 + 90))) + "px";
+      w.style.top = uz(small ? 8 : 70) + "px"; return;
     }
-    w.style.left = Math.max(4, Math.min(innerWidth - r.width - 4, (innerWidth - r.width) / 2 + (small ? 0 : (i % 4 - 1.5) * 26))) + "px";
-    w.style.top = (small ? 8 : Math.max(8, Math.min(innerHeight - r.height - 8, 70 + (i % 4) * 18))) + "px";
+    w.style.left = uz(Math.max(4, Math.min(innerWidth - r.width - 4, (innerWidth - r.width) / 2 + (small ? 0 : (i % 4 - 1.5) * 26)))) + "px";
+    w.style.top = uz(small ? 8 : Math.max(8, Math.min(innerHeight - r.height - 8, 70 + (i % 4) * 18))) + "px";
   }
 }
 addEventListener("resize", () => document.querySelectorAll(".panel.open").forEach(placeWin));
@@ -2024,7 +2028,7 @@ document.querySelectorAll(".panel").forEach(w => {
     const r = w.getBoundingClientRect();
     if (ev.clientY - r.top > 24 || ev.target.tagName === "BUTTON") return;
     const ox = ev.clientX - r.left, oy = ev.clientY - r.top;
-    const move = e => { w.style.left = e.clientX - ox + "px"; w.style.top = e.clientY - oy + "px"; w.style.right = "auto"; };
+    const move = e => { w.style.left = uz(e.clientX - ox) + "px"; w.style.top = uz(e.clientY - oy) + "px"; w.style.right = "auto"; };
     const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   });
@@ -2075,7 +2079,7 @@ function statusTick(dt) {
   statusBar.style.display = L.length ? "flex" : "none";
   if (!L.length) { statusTip.style.display = "none"; statusOpen = null; statusKey = ""; return; }
   const r = box.getBoundingClientRect();
-  statusBar.style.top = Math.round(r.bottom + 11) + "px"; statusBar.style.right = Math.round(innerWidth - r.right) + "px"; statusBar.style.maxWidth = Math.max(r.width, 150) + "px";
+  statusBar.style.top = uz(r.bottom + 11 * uiScale) + "px"; statusBar.style.right = uz(innerWidth - r.right) + "px"; statusBar.style.maxWidth = uz(Math.max(r.width, 150)) + "px";
   const key = L.map(x => x[0]).join("|");
   if (key !== statusKey) {
     statusKey = key;
@@ -2088,7 +2092,7 @@ function statusTick(dt) {
   const [, , t, title, text, bad] = open, ic = statusBar.querySelector(`[data-st="${statusOpen}"]`).getBoundingClientRect();
   statusTip.innerHTML = `<b class="${bad ? "bad" : ""}">${esc(title || "")}</b>${t != null ? ` <span class="muted">${Math.ceil(t)}s</span>` : ""}<div>${text || ""}</div>`;
   statusTip.style.display = "block";
-  statusTip.style.top = Math.round(ic.bottom + 6) + "px"; statusTip.style.right = Math.max(4, Math.round(innerWidth - ic.right - 8)) + "px";
+  statusTip.style.top = uz(ic.bottom + 6) + "px"; statusTip.style.right = uz(Math.max(4, innerWidth - ic.right - 8)) + "px";
 }
 addEventListener("pointerdown", () => { if (statusOpen) { statusOpen = null; statusTip.style.display = "none"; } });
 function updateHud() {
@@ -4336,6 +4340,17 @@ function insertCard(card, key) {
 const closeWin = id => $(id).classList.remove("open");
 // one text in both languages: the chosen language shows alone, Mixed shows both
 const bi = (id, en, a = " · ", b = "") => `<span data-id="${id}" data-en="${en}">${id}${a}${en}${b}</span>`;
+// display size: scales every window, button and text (tablets want bigger, small phones smaller); saved per device
+const UI_SIZES = [[75, "Kecil", "Small"], [100, "Normal", "Normal"], [125, "Besar", "Large"], [150, "Sangat besar", "Extra large"]];
+try { uiScale = Math.max(0.6, Math.min(1.6, +localStorage.getItem("ln-ui") || 1)); } catch {}
+function setUiScale(v) {
+  uiScale = Math.max(0.6, Math.min(1.6, v));
+  document.documentElement.style.setProperty("--ui", uiScale);
+  try { localStorage.setItem("ln-ui", uiScale); } catch {}
+  document.querySelectorAll(".panel.open").forEach(w => { w.style.left = ""; w.style.top = ""; placeWin(w); });
+  if (typeof applyAtkBtn === "function") applyAtkBtn();
+}
+document.documentElement.style.setProperty("--ui", uiScale);
 function renderSettings() {
   const w = $("setWin"), L = getLang();
   const opt = (v, t, sub) => `<label class="list-row nolang" style="cursor:pointer"><input type="radio" name="lang" value="${v}" ${L === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`;
@@ -4346,6 +4361,9 @@ function renderSettings() {
     `<div class="sep"></div><p><b>${bi("Suara", "Sound")}</b></p>` +
     `<label class="list-row"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
     `<label class="list-row"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
+    `<div class="sep"></div><p><b>${bi("Ukuran tampilan", "Display size", " · ")}</b> <small class="muted">${bi("besarnya jendela, tombol dan tulisan", "size of windows, buttons and text")}</small></p>` +
+    `<div class="ui-sizes">${UI_SIZES.map(([v, a, b]) => `<button data-ui="${v}" class="${Math.round(uiScale * 100) === v ? "on" : ""}">${bi(a, b, " · ")}<small>${v}%</small></button>`).join("")}</div>` +
+    `<label class="list-row"><span class="nm">${bi("Atur sendiri", "Custom", " · ")} <small id="uiSizeV">${Math.round(uiScale * 100)}%</small></span><input type="range" id="uiSize" min="60" max="160" step="5" value="${Math.round(uiScale * 100)}"></label>` +
     `<div class="sep"></div><p><b>${bi("Grafis", "Graphics")}</b></p>` +
     [["auto", bi("Otomatis", "Auto", " (", ")"), bi(`menyesuaikan perangkat · sekarang: ${({ high: "Tinggi", med: "Sedang", low: "Ringan" })[gfxLevel()]}`, `fits your device · now: ${({ high: "High", med: "Medium", low: "Low" })[gfxLevel()]}`)],
      ["high", bi("Tinggi", "High", " (", ")"), bi("bayangan dan layar paling tajam, untuk komputer", "sharpest shadows and screen, for computers")],
@@ -4370,6 +4388,9 @@ function renderSettings() {
   $("tgtSize").oninput = e => { BTN.tgt.cfg.size = +e.target.value; $("tgtSizeV").textContent = BTN.tgt.cfg.size + "%"; applyAtkBtn(); saveAtk(); };
   $("atkReset").onclick = () => { BTN.atk.cfg = atkCfg = {}; BTN.tgt.cfg = {}; saveAtk(); applyAtkBtn(); renderSettings(); };
   $("logoutBtn2").onclick = logout;
+  w.querySelectorAll("[data-ui]").forEach(b => b.onclick = () => { setUiScale(+b.dataset.ui / 100); renderSettings(); });
+  $("uiSize").oninput = e => { $("uiSizeV").textContent = e.target.value + "%"; };
+  $("uiSize").onchange = e => { setUiScale(+e.target.value / 100); renderSettings(); };
   $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
   $("volSfx").oninput = e => { setVolume("sfx", e.target.value / 100); sfx("pickup"); };
   bindClose(w);

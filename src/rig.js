@@ -7,6 +7,7 @@ import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
 import { RO_BASE, palette } from "./ro_outfits.js";
+import { animateMount } from "./mounts.js";
 
 // ---------------------------------------------------------------------
 // materials: cel shading + dark outline (inverted hull)
@@ -802,7 +803,8 @@ function handShapes(J, s) {
     o.visible = !f; h.userData.fist.visible = f;
   }
 }
-const RIDE = { lHip: [-1.3, 0, 0.42], rHip: [-1.3, 0, -0.42], lKn: [1.5, 0, 0], rKn: [1.5, 0, 0] };
+const RIDE = { lHip: [-0.75, 0, 0.62], rHip: [-0.75, 0, -0.62], lKn: [1.05, 0, 0], rKn: [1.05, 0, 0], spine: [0.08, 0, 0] };
+
 export function animateRig(obj, dt, s) {
   if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
@@ -842,17 +844,19 @@ export function animateRig(obj, dt, s) {
       else target[k] = (target[k] || 0) + h[k];
     }
   }
-  // riding: legs astride the mount, hips lifted to the saddle, a gentle gallop bob
+  // riding: astride the saddle, thighs hugging the sides, feet in the stirrups; the mount trots under you
   const MT = obj.userData.mount;
   if (MT) {
     MT.obj.visible = !s.dead;
     if (!s.dead) {
-      const bob = s.moving ? Math.abs(Math.sin(A.walkT * 0.8)) * 0.07 : Math.sin(A.t * 1.6) * 0.012;
+      const gait = s.moving ? A.walkT * 0.9 : 0, bob = s.moving ? Math.abs(Math.sin(gait)) * 0.06 : Math.sin(A.t * 1.6) * 0.01;
       Object.assign(target, RIDE);
-      target.y = (target.y || 0) + MT.saddle + bob;
-      MT.obj.position.y = bob * 0.6;
-      MT.obj.rotation.x = s.moving ? Math.sin(A.walkT * 0.8) * 0.05 : 0;
-      const head = MT.obj.userData.parts?.headG; if (head) { head.userData.r0 ??= head.rotation.x; head.rotation.x = head.userData.r0 + (s.moving ? Math.sin(A.walkT * 0.8 + 1) * 0.12 : Math.sin(A.t * 0.7) * 0.05); }
+      target.y = MT.seat - A.hipsY + bob;
+      MT.obj.position.y = bob * 0.4;
+      const P = MT.obj.userData.parts || {}, sw = s.moving ? Math.sin(gait) * 0.55 : 0;
+      if (P.legL) { P.legL.rotation.x = sw; P.legR.rotation.x = -sw; P.armL.rotation.x = -sw; P.armR.rotation.x = sw; }
+      if (P.headG) { P.headG.userData.r0 ??= P.headG.rotation.x; P.headG.rotation.x = P.headG.userData.r0 + (s.moving ? Math.sin(gait * 2 + 1) * 0.06 : Math.sin(A.t * 0.7) * 0.04); }
+      animateMount(MT.obj, A.t, s.moving);
     }
   }
   // blend toward the target pose (fast for attacks, soft otherwise)

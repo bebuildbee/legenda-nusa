@@ -2,6 +2,7 @@
 // animals, spirits and bosses are built here with the same cel look.
 import * as THREE from "./lib/three.min.js";
 import { character, toon } from "./rig.js";
+import { macanSiliwangi, kudaSembrani } from "./mounts.js";
 import * as M from "./models.js";
 import { LOOKS } from "./monster_looks.js";
 import { buildBody } from "./bodies.js";
@@ -561,8 +562,8 @@ const SPEC = {
   rusa_timor: () => horned(quadruped({ ears: "long", tail: "stub", hooves: true,  body: "#a0703a", belly: "#e8d0a0", len: 0.8, legH: 0.6, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, headUp: 1.4 }), "#d8c4a0", 0.45, "antler"),
   cendrawasih: () => bird({ body: "#6a3a1a", belly: "#f2c230", head: "#f2e23a", tailC: "#f2a23a", r: 0.26, tail: 2.2, tailW: 0.25, tailUp: 0.4, fly: true }),
   kuda_sumba: () => horse(),
-  kuda_sembrani: () => sembrani(),
-  macan_siliwangi: () => stripes(cat(quadruped({ body: "#f4f0e6", belly: "#ffffff", len: 1.2, legH: 0.5, wid: 0.35, head: 0.32, legR: 0.1, eye: "#7ad0ff" })), "#2a2a30"),
+  kuda_sembrani: () => kudaSembrani(),
+  macan_siliwangi: () => macanSiliwangi(),
   babirusa: () => { const q = quadruped({ ears: "point", tail: "thin", hooves: true,  body: "#7a6a62", len: 0.75, legH: 0.38, wid: 0.3, head: 0.25, snout: 0.15, legR: 0.07 }); K.addTusks(q, true); K.addTusks(q, false); return q; },
   anoa: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true,  body: "#2a2420", len: 0.7, legH: 0.38, wid: 0.3, head: 0.24, snout: 0.12, legR: 0.07, eye: "#ff5a3a" }), "#3a3020", 0.35, "straight"),
   kasuari: () => bird({ body: "#1a1a1a", head: "#3f6fbf", crest: "#8a6a45", beakC: "#2a2a2a", r: 0.5, legH: 0.9, neck: 2.6, tail: 0.6, legC: "#5a5a5a" }),
@@ -788,25 +789,6 @@ function elephant(eye) {
 }
 function horse() {
   const q = K.beast({ body: "#7a4420", belly: "#8a5430", len: 1.0, legH: 0.8, wid: 0.3, head: 0.24, snout: 0.22, legR: 0.06, headUp: 2.1, hooves: true, ears: "point", tail: "tuft", tuftC: "#1a1410", mane: "#1a1410", foot: "#f2efe6", prey: true });
-  return q;
-}
-// Kuda Sembrani: a white horse with golden hooves and big feathered wings
-function sembrani() {
-  const q = K.beast({ body: "#f4f2ec", belly: "#ffffff", len: 1.0, legH: 0.8, wid: 0.3, head: 0.24, snout: 0.22, legR: 0.06, headUp: 2.1, hooves: true, ears: "point", tail: "tuft", tuftC: "#e8e0c8", mane: "#e8dcb8", foot: "#d9b25a", prey: true });
-  const body = q.userData.parts?.body || q;
-  q.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(body), top = (bb.max.y - q.position.y) / (q.scale.y || 1);
-  [-1, 1].forEach(sd => {
-    const w = new THREE.Group();
-    for (let i = 0; i < 9; i++) {                         // feathers fanned back along the body, longest at the top
-      const L = 0.95 - i * 0.07, g = new THREE.ConeGeometry(0.07, L, 4); g.rotateX(Math.PI / 2); g.translate(0, 0, -L / 2); g.scale(1, 0.25, 1);
-      const f = new THREE.Mesh(g, toon(i % 3 === 2 ? "#efe6cc" : "#ffffff"));
-      f.position.set(sd * i * 0.012, -i * 0.045, 0.05 - i * 0.02); f.rotation.y = sd * (0.05 + i * 0.05); f.rotation.x = 0.2 + i * 0.05;
-      w.add(f);
-    }
-    w.position.set(sd * 0.2, top - 0.05, 0.25); w.rotation.z = sd * 0.75; w.rotation.x = -0.35;
-    body.add ? body.add(w) : q.add(w);
-  });
   return q;
 }
 function crab() { return K.crabby(); }
