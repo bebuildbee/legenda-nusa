@@ -455,7 +455,7 @@ function scooter(rider) {
   rider.add(b);
   const J = rider.userData.rig;
   J.hips.position.y += 0.15; J.lHip.rotation.x = J.rHip.rotation.x = -1.4; J.lKn.rotation.x = J.rKn.rotation.x = 1.4;
-  rider.userData.anim.rest = {}; for (const k of Object.keys(J)) rider.userData.anim.rest[k] = J[k].rotation.clone();
+  rider.userData.anim.rest = {}; for (const k of Object.keys(J)) if (J[k]?.rotation) rider.userData.anim.rest[k] = J[k].rotation.clone();
   rider.userData.seated = true;
   return rider;
 }

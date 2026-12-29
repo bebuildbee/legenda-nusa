@@ -5,6 +5,7 @@ import * as E from "./env.js";
 import * as B from "./buildings.js";
 import * as M from "./models.js";
 import { MONSTERS } from "./data.js";
+import { CITIES } from "./cities.js";
 
 // how many of each monster a map holds: normal monsters share ~44 spots, mini-bosses and bosses come alone
 function areaSpawns(area, xr, zr, normal = 44) {
@@ -31,7 +32,7 @@ export function createMaps(A) {
     A.patch(E.texturedPatch(5.5, 96, "dirt", 5, 0.021), 0, 0, R / 2, true);
     A.obstacle(M.tugu(), 0, 0, 3.4);
     // gates on the three roads that lead out of town
-    A.gate(37, 0, R / 2); A.gate(-37, 0, R / 2); A.gate(0, -37, 0); A.gate(0, 37, 0);
+    A.gate(0, -37, 0);
     // north-east: shops and joglo houses
     A.solid(B.toko("#2f7fbf"), 9.5, -19, 5, 4, -R / 2);
     A.solid(B.toko("#d6453a", "#f4ead8"), 9.5, -27, 5, 4, -R / 2);
@@ -74,10 +75,9 @@ export function createMaps(A) {
     A.fence(-27, -11, 8, 0); A.fence(27, -11.5, 6, 0); A.fence(-27, 12, 9, 0); A.fence(40, 15, 9, R / 2);
     for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.6, 1.1)), ...A.freeSpot({ x: 40, z: 40 }, townFree, 1.2), 0.7);
     A.townNPCs();
-    A.portal(42, 0, "sawah1", [-BX + 9, 0], "Ke Sawah Pinggir", "To Outskirt Paddies · Lv 1-5");
-    A.portal(-42, 0, "pantai1", [BX - 9, 0], "Ke Pantai Pasir Putih", "To White Sand Beach · Lv 25-32");
-    A.portal(0, -42, "hutan1", [0, BZ - 9], "Ke Tepi Hutan Jawa", "To Java Forest Edge · Lv 20-26");
-    A.portal(0, 42, "pasar1", [0, -BZ + 9], "Ke Gang Pasar", "To Market Alleys · Lv 10-16");
+    townExits("kota");
+    // the north road ends at the Ghoib Gate, whose master sends you to the other cities
+    A.ghoibGate("kota", 0, -30, 0);
     // the Balai Kota (Town Hall): masters of the second jobs
     A.solid(B.pendopo(5), 22, 33, 5.5, 5.5, 0);
     A.portal(22, 28.5, "balai", [0, 10], "Balai Kota", "Town Hall · job masters", "#ffcf6a");
@@ -106,26 +106,55 @@ export function createMaps(A) {
     ["savana", "Savana & Pulau Timur", "savana", [4, 4], [["Padang Sumba", "Sumba Grassland"], ["Lembah Komodo", "Komodo Valley"]]],
     ["merapi", "Gunung & Kawah", "merapi", [4, 3], [["Lereng Merapi", "Merapi Slopes"], ["Puncak Merapi", "Merapi Summit"]]],
   ];
-  const LINKS = [["kota", "E", "sawah1"], ["sawah1", "E", "sawah2"], ["sawah2", "E", "sawah3"],
-    ["kota", "S", "pasar1"], ["pasar1", "S", "pasar2"], ["pasar2", "S", "pasar3"],
-    ["kota", "N", "hutan1"], ["hutan1", "N", "hutan2"], ["hutan2", "N", "hutan3"], ["hutan3", "N", "merapi1"], ["merapi1", "N", "merapi2"],
-    ["kota", "W", "pantai1"], ["pantai1", "W", "pantai2"], ["pantai2", "W", "rawa1"], ["rawa1", "W", "rawa2"], ["rawa2", "W", "hujan1"],
-    ["hujan1", "W", "hujan2"], ["hujan2", "W", "savana1"], ["savana1", "W", "savana2"]];
-  // dungeon entrances: map, position, look
-  const ENTR = { kubur: ["hutan2", 32, -20, "house"], candi: ["hutan3", -32, -20, "temple"], segara: ["pantai2", -30, -20, "seacave"],
-                 pura: ["savana2", -32, -20, "pura"], rimba: ["hujan2", 32, -20, "jungle"], lembah: ["hujan2", -32, 20, "valley"], kawah: ["merapi2", 0, -27, "crater"] };
-  for (const [kind, [map, x, z]] of Object.entries(ENTR)) {
-    const l = Math.hypot(x, z), dx = -x / l, dz = -z / l;
-    DUNGEONS[kind].exit = [map, [Math.round(x + dx * 6), Math.round(z + dz * 6)]];
+  // The world grid (see the world map): which map lies on which side of which. [a, side of a, b, side of b, ferry]
+  // b's side defaults to the opposite one. Ferries join maps across the sea.
+  const LINKS = [
+    ["sawah3", "E", "sawah2"], ["sawah2", "E", "sawah1"], ["sawah1", "E", "kota"], ["kota", "E", "pasar1"], ["pasar1", "E", "pasar2"], ["pasar2", "E", "kotaraja"],
+    ["hutan3", "E", "hutan2"], ["hutan2", "E", "hutan1"], ["hutan1", "S", "sawah1"], ["pasar3", "S", "pasar1"], ["merapi2", "S", "merapi1"], ["merapi1", "S", "kotaraja"],
+    ["sawah1", "S", "rawa1"], ["rawa2", "E", "rawa1"], ["pasar1", "S", "pantai1"], ["pantai1", "E", "pantai2"], ["pantai2", "E", "bandar"], ["kotaraja", "S", "bandar"],
+    ["barisan", "S", "hujan1"], ["hujan2", "E", "betang"], ["sumba", "E", "savana1"], ["savana1", "S", "savana2"],
+    ["hutan2", "N", "hujan1", "S", true], ["pasar3", "N", "betang", "S", true], ["bandar", "E", "puri", "S", true], ["bandar", "S", "sumba", "W", true],
+  ];
+  // dungeon entrances: the map, the side of it the dungeon lies on, and the entrance look
+  const ENTR = { kubur: ["kota", "S", "house"], candi: ["pasar3", "E", "temple"], kawah: ["merapi2", "E", "crater"], segara: ["pantai2", "S", "seacave"],
+                 lembah: ["barisan", "W", "valley"], rimba: ["betang", "E", "jungle"], pura: ["puri", "N", "pura"] };
+  const isTown = id => !!CITIES[id];
+  const UNIT = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] };
+  const entrPos = (map, side) => { const d = isTown(map) ? 38 : (side === "E" || side === "W" ? BX : BZ) - 7; return [UNIT[side][0] * d, UNIT[side][1] * d]; };
+  for (const [kind, [map, side]] of Object.entries(ENTR)) {
+    const [x, z] = entrPos(map, side);
+    DUNGEONS[kind].exit = [map, [x - UNIT[side][0] * 6, z - UNIT[side][1] * 6]];
   }
   const exitsOf = id => {
-    const ex = {};
-    for (const [a, side, b] of LINKS) {
-      if (a === id) ex[side] = { to: b, pos: ARRIVE[OPP[side]] };
-      if (b === id) ex[OPP[side]] = { to: a, pos: a === "kota" ? TOWN_ARRIVE[side] : ARRIVE[side] };
+    const ex = {}, arrive = (map, side) => (isTown(map) ? TOWN_ARRIVE : ARRIVE)[side];
+    for (const [a, sa, b, sb0, ferry] of LINKS) {
+      const sb = sb0 || OPP[sa];
+      if (a === id) ex[sa] = { to: b, pos: arrive(b, sb), ferry };
+      if (b === id) ex[sb] = { to: a, pos: arrive(a, sa), ferry };
     }
     return ex;
   };
+  const mapLabel = (to, ferry) => {
+    const M2 = CITIES[to] || META[to];
+    return ferry ? [`Kapal ke ${M2.name}`, `Boat to ${M2.en}`] : [`Ke ${M2.name}`, `To ${M2.en}${FIELDS[to] ? " · Lv " + FIELDS[to].lv : ""}`];
+  };
+  // a town's gates and portals, one per linked side; a ferry side gets a pier and a boat instead of a gate
+  function townExits(id) {
+    for (const [sd, ex] of Object.entries(exitsOf(id))) {
+      const [ux, uz] = UNIT[sd], rot = ux ? R / 2 : 0;
+      const [nm, en] = mapLabel(ex.to, ex.ferry);
+      if (ex.ferry) {
+        A.solid(B.pier(12), ux * 40, uz * 40, ux ? 12 : 2.6, ux ? 2.6 : 12, rot);
+        A.solid(B.boat(), ux * 40 + (uz ? 4 : 0), uz * 40 + (ux ? 4 : 0), ux ? 1.2 : 4.6, ux ? 4.6 : 1.2, rot + R / 2);
+        A.portal(ux * 42, uz * 42, ex.to, ex.pos, nm, en, "#5ac8ff");
+      } else {
+        A.gate(ux * 37, uz * 37, ux ? R / 2 : 0);
+        A.portal(ux * 42, uz * 42, ex.to, ex.pos, nm, en);
+      }
+    }
+    for (const [kind, [map, side, style]] of Object.entries(ENTR)) if (map === id) A.entrance(kind, ...entrPos(map, side), style);
+  }
+  const townSides = id => [...Object.keys(exitsOf(id)), ...Object.values(ENTR).filter(e => e[0] === id).map(e => e[1])];
 
   // themes: ground, decoration, border, light
   const THEME = {
@@ -237,8 +266,8 @@ export function createMaps(A) {
       E.reseed(seed);
       A.setBounds(BX, BZ);
       A.ground(BX * 2 + 60, BZ * 2 + 60, T.ground, 7);
-      // roads from every exit to the middle
-      const segs = Object.keys(exits).map(sd => SIDE[sd]);
+      // roads from every exit and dungeon entrance to the middle
+      const segs = [...new Set([...Object.keys(exits), ...entrances.map(e => e[4])])].map(sd => SIDE[sd]);
       segs.forEach(([x, z]) => {
         const pts = []; for (let t = 0; t <= 1.001; t += 0.05) pts.push([x * (1 - t) + Math.sin(t * 6 + seed) * 3 * (1 - Math.abs(t - 0.5) * 2) * (z ? 1 : 0), z * (1 - t) + Math.sin(t * 6 + seed) * 3 * (1 - Math.abs(t - 0.5) * 2) * (x ? 1 : 0)]);
         A.add(E.pathRibbon(pts, 4.5, T.path, 5));
@@ -252,8 +281,12 @@ export function createMaps(A) {
       T.decor(free, k);
       border(T.border, segs);
       for (const [sd, ex] of Object.entries(exits)) {
-        const MM = ex.to === "kota" ? { name: "Kota Nusa", en: "Nusa Town" } : META[ex.to];
-        A.portal(SIDE[sd][0], SIDE[sd][1], ex.to, ex.pos, `Ke ${MM.name}`, `To ${MM.en}`);
+        const [nm, en] = mapLabel(ex.to, ex.ferry), [x, z] = SIDE[sd], [ux, uz] = UNIT[sd];
+        if (ex.ferry) {                                   // a little landing with water beyond the edge
+          A.patch(E.texturedPatch(ux ? 30 : BX * 2 + 60, ux ? BZ * 2 + 60 : 30, "water", 6, 0.03), x + ux * 16, z + uz * 16);
+          A.solid(B.boat(), x - ux * 2 + (uz ? 5 : 0), z - uz * 2 + (ux ? 5 : 0), ux ? 1.2 : 4.6, ux ? 4.6 : 1.2, ux ? 0 : R / 2);
+        }
+        A.portal(x, z, ex.to, ex.pos, nm, en, ex.ferry ? "#5ac8ff" : undefined);
       }
       entrances.forEach(([kind, x, z, style]) => A.entrance(kind, x, z, style));
       A.decorate({ x: BX - 1, z: BZ - 1 }, free, T.cover);
@@ -280,7 +313,7 @@ export function createMaps(A) {
   }
   for (const [id, F] of Object.entries(FIELDS)) {
     const T = THEME[F.theme];
-    const entr = Object.entries(ENTR).filter(([, e]) => e[0] === id).map(([kind, e]) => [kind, e[1], e[2], e[3]]);
+    const entr = Object.entries(ENTR).filter(([, e]) => e[0] === id).map(([kind, [map, side, style]]) => [kind, ...entrPos(map, side), style, side]);
     F.build = fieldBuilder(F.theme, F.k, 11 + id.length * 7 + F.k * 13 + F.theme.length, exitsOf(id), entr);
     F.sky = T.sky; F.light = T.light;
   }
@@ -380,9 +413,114 @@ export function createMaps(A) {
     };
   }
 
+
+  // ================================================================ the other cities
+  // Every city: a plaza with the inn, warehouse, Ghoib Gate and shops around it (A.cityNPCs), roads to its
+  // linked sides, and its own regional houses and trees. 88 x 88 like Kota Nusa.
+  const cityFree = (x, z) => Math.hypot(x, z) > 16 && Math.abs(x) > 4 && Math.abs(z) > 4;
+  function cityBuilder(id, cfg) {
+    return () => {
+      E.reseed(cfg.seed);
+      A.setBounds(44, 44);
+      A.ground(100, 100, cfg.ground, 7);
+      if (cfg.under) cfg.under();
+      A.patch(E.texturedPatch(30, 30, cfg.plaza, 3.2, 0.025, "circle"));
+      for (const sd of townSides(id)) {
+        const [ux, uz] = UNIT[sd];
+        A.patch(E.texturedPatch(ux ? 46 : 6, ux ? 6 : 46, cfg.road, 5, 0.02), ux * 22, uz * 22);
+      }
+      cfg.center();
+      townExits(id);
+      cfg.decor();
+      for (const d of [18, 27]) for (const sd of townSides(id)) { const [ux, uz] = UNIT[sd]; A.obstacle(cfg.lamp ? cfg.lamp() : B.lamp(), ux * d + uz * 4, uz * d + ux * 4, 0.25); }
+      for (let i = 0; i < 40; i++) {                      // a ring of the region's trees, roads left open
+        const a = (i / 40) * R * 2, rr = 41 + Math.sin(i * 3.1) * 1.5, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+        if (Math.abs(z) < 6 || Math.abs(x) < 6) continue;
+        A.obstacle(cfg.tree(i), x, z, 0.9);
+      }
+      A.cityNPCs(id);
+      A.decorate({ x: 42, z: 42 }, cityFree, cfg.cover);
+    };
+  }
+  const Q = (fn, spots) => spots.forEach(([x, z, rot = 0, w = 6, d = 5]) => A.solid(fn(), x, z, w, d, rot));
+  const CITY_CFG = {
+    kotaraja: { seed: 21, ground: "grass", plaza: "cobble", road: "cobble", sky: "#a8d4ee", cover: { bush: 18, stump: 2, moss: 6, grass: 2400 },
+      tree: i => (i % 4 ? E.tree(rand(1.2, 1.5)) : E.palm(rand(5, 6.5))),
+      center: () => A.obstacle(B.benchTree(), 0, 0, 2.6),
+      decor: () => {
+        A.solid(B.keraton(12, 9), -25, -26, 14, 11, 0);                    // the palace and its walled court
+        for (const [x, z, r, l] of [[-25, -18, 0, 6], [-33, -26, R / 2, 14], [-17, -30, R / 2, 6]]) A.solid(B.brickWall(l), x, z, l, 0.8, r);
+        A.solid(B.pendopo(8), 25, -25, 8.5, 8.5, 0);
+        Q(() => B.joglo(6, 5, "#f4efe2", "#5a3a2e"), [[-20, 22, R], [-32, 30, R], [21, 30, R]]);
+        Q(() => B.limasan(6, 4.6, "#efe6d2", "#6a3a26"), [[-33, 18, 0, 6, 6.5], [33, 22, R, 6, 6.5]]);
+        Q(() => B.toko("#2e5a3a", "#f4efe2"), [[17, 12, -R / 2, 5, 4], [17, -12, -R / 2, 5, 4]]);
+        for (const [x, z] of [[-14, 18], [14, 18], [-14, -18], [14, -18]]) A.obstacle(B.benchTree(), x, z, 2.4);
+        A.solid(B.gerobak(), 20, 6, 1.7, 1.1, 0.2);
+      } },
+    bandar: { seed: 23, ground: "sand", plaza: "cobble", road: "dirt", sky: "#9fd8f4", cover: { bush: 8, stump: 2, moss: 2, grass: 700 },
+      under: () => { A.sea(0, 66, 200, 44); A.patch(E.texturedPatch(26, 100, "water", 6, 0.03), 58, 0); },
+      tree: i => (i % 5 ? E.palm(rand(5, 7.5)) : E.rock(rand(1.2, 1.8), false)),
+      center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
+      decor: () => {
+        Q(() => B.rumahPanggung(6, 4.4), [[-20, -22, 0], [-32, -18, 0], [-22, -33, 0], [22, -22, R], [32, -30, R]]);
+        Q(() => B.rumahPanggung(6, 4.4, "#c9a26a", "#5a3a2e"), [[-20, 22, R], [-32, 28, R], [24, 30, R]]);
+        for (const [x, z] of [[-12, 30], [12, 22], [30, 14], [-28, 10]]) A.solid(B.fishRack(), x, z, 3, 0.6, rand(0, 3));
+        for (const [x, z, r] of [[-30, 36, 0.3], [-18, 38, -0.2], [32, 38, 0.2]]) A.solid(B.boat(), x, z, 4.6, 1.2, r);
+        Q(() => B.toko("#2f7fbf"), [[17, 12, -R / 2, 5, 4], [17, -12, -R / 2, 5, 4]]);
+        for (let i = 0; i < 3; i++) A.obstacle(M.warung(["#d6453a", "#2f7fbf", "#3b9a4f"][i]), -18 + i * 5, 14, 1.7, 0);
+      } },
+    barisan: { seed: 25, ground: "grass", plaza: "dirt", road: "dirt", sky: "#b4c8d0", light: { hemi: 1.05, sun: 1.7, fog: [26, 70] }, cover: { bush: 26, stump: 6, moss: 16, grass: 3000 },
+      tree: i => E.tree(rand(1.3, 1.7), { tall: 1.15, greens: ["#2f6a34", "#3a7a3a", "#2a5a2e"] }),
+      center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
+      decor: () => {
+        Q(() => B.rumahGadang(9, 4.8), [[-24, -22, 0, 9.5, 5], [-24, 24, R, 9.5, 5], [24, 24, R, 9.5, 5]]);
+        Q(() => B.rumahGadang(7, 4.4, "#2a221e"), [[-34, -32, 0, 7.5, 5], [34, 34, R, 7.5, 5]]);
+        for (const [x, z] of [[-14, -30], [-34, 14], [14, 32], [33, 14]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));   // rangkiang
+        A.add(A.pool(26, -24, 8, "#3a7f9a")); A.obstacleCircle(26, -24, 7.5);                                                  // the highland lake
+        for (let i = 0; i < 8; i++) { const a = i * 0.8; A.obstacle(B.reeds(), 26 + Math.cos(a) * 8.5, -24 + Math.sin(a) * 8.5, 0.3); }
+        Q(() => B.toko("#8a3a2a", "#e8dcc8"), [[17, 12, -R / 2, 5, 4]]);
+      } },
+    betang: { seed: 27, ground: "forest", plaza: "dirt", road: "dirt", sky: "#a0c0a8", light: { hemi: 0.95, sun: 1.4, fog: [24, 66] }, cover: { bush: 32, stump: 8, moss: 30, grass: 2400 },
+      tree: i => E.tree(rand(1.5, 1.9), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] }),
+      center: () => A.obstacle(B.totem(5), 0, 0, 0.8),
+      decor: () => {
+        A.solid(B.betang(22, 5), -18, -25, 23, 8, 0);
+        A.solid(B.betang(18, 5), 18, 27, 19, 8, R);
+        A.solid(B.betang(14, 4.6), -24, 28, 15, 7.5, R);
+        for (const [x, z] of [[-6, -14], [6, -14], [-14, 10], [14, -6], [26, -14], [-30, 10]]) A.obstacle(B.totem(rand(3, 4.5)), x, z, 0.6);
+        for (const [x, z] of [[28, -28], [34, -18]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));
+        for (let i = 0; i < 30; i++) { const [x, z] = A.freeSpot({ x: 40, z: 40 }, cityFree, 1); A.obstacle(B.fern(), x, z, 0.4); }
+      } },
+    puri: { seed: 29, ground: "grass", plaza: "temple", road: "cobble", sky: "#a8d8ee", cover: { bush: 22, stump: 2, moss: 10, grass: 2600 },
+      under: () => { A.patch(E.texturedPatch(100, 26, "water", 6, 0.03), 0, 58); },
+      tree: i => (i % 3 ? E.palm(rand(5, 6.5)) : E.tree(rand(1.1, 1.3), { flowers: "#f8f0e0", greens: ["#3f7f34", "#4c8f3c"] })),
+      center: () => A.obstacle(B.meru(5), 0, 0, 1.6),
+      decor: () => {
+        for (const [x, z, t] of [[-26, -24, 7], [-18, -32, 5], [-34, -18, 3]]) A.solid(B.meru(t), x, z, 2.4, 2.4, 0);
+        for (const [x, z, r, l] of [[-26, -15, 0, 18], [-17, -24, R / 2, 18]]) A.solid(B.brickWall(l, 1.4, "#8a6a52"), x, z, l, 0.8, r);
+        Q(() => B.bale(4.5), [[24, -24, 0, 5.3, 5.3], [32, -32, 0, 5.3, 5.3], [-24, 24, 0, 5.3, 5.3], [24, 24, 0, 5.3, 5.3], [33, 18, 0, 5.3, 5.3]]);
+        for (let i = 0; i < 10; i++) { const [x, z] = A.freeSpot({ x: 40, z: 40 }, (x, z) => cityFree(x, z) && x < -16 && z > 12, 4); A.patch(E.texturedPatch(7, 7, "paddy", 4, 0.022), x, z); }
+        for (const d of [10, 22, 32]) for (const sd of townSides("puri")) { const [ux, uz] = UNIT[sd]; for (const s2 of [-1, 1]) A.obstacle(B.penjor(6), ux * d + uz * 4.6 * s2, uz * d + ux * 4.6 * s2, 0.2, s2 > 0 ? 0 : R); }
+        Q(() => B.toko("#b8322a", "#efe2c4"), [[17, 12, -R / 2, 5, 4]]);
+      } },
+    sumba: { seed: 31, ground: "savanna", plaza: "dirt", road: "dirt", sky: "#c8dcf0", light: { hemi: 1.2, sun: 2.3, fog: [40, 95] }, cover: { bush: 8, stump: 4, moss: 0, grass: 1600 },
+      under: () => { A.patch(E.texturedPatch(26, 100, "water", 6, 0.03), -58, 0); },
+      tree: i => (i % 3 ? E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }) : E.rock(rand(1.4, 2.2), false)),
+      center: () => A.obstacle(B.megalith(), 0, 0, 1.8),
+      decor: () => {
+        Q(() => B.umaSumba(5), [[-22, -22, 0, 6, 6], [22, -22, 0, 6, 6], [-22, 24, R, 6, 6], [24, 24, R, 6, 6], [33, -33, 0, 6, 6]]);
+        for (const [x, z] of [[-12, -20], [12, -30], [-30, 12], [30, 12], [-12, 30], [14, 34]]) A.solid(B.megalith(), x, z, 3, 2, rand(0, 3));
+        for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.8, 1.5), false), ...A.freeSpot({ x: 40, z: 40 }, cityFree, 1.4), 0.8);
+      } },
+  };
+  const CITY_MAPS = {};
+  for (const [id, cfg] of Object.entries(CITY_CFG))
+    CITY_MAPS[id] = { name: CITIES[id].name, en: CITIES[id].en, build: cityBuilder(id, cfg), sky: cfg.sky, light: cfg.light, spawns: [], town: true, city: true };
+
   const MAPS = {
-    kota: { name: "Kota Nusa", en: "Nusa Town", build: buildTown, sky: "#9fd3f0", spawns: [], town: true },
+    kota: { name: "Kota Nusa", en: "Nusa Town", build: buildTown, sky: "#9fd3f0", spawns: [], town: true, city: true },
     ...FIELDS,
+    ...CITY_MAPS,
     balai: { name: "Balai Kota", en: "Town Hall", build: buildBalai, sky: "#2a2420", light: { hemi: 1.0, sun: 0.9, fog: [30, 70] }, spawns: [], town: true,
              localSpawns: [["boneka_latihan", -14, -8], ["boneka_latihan", -14, -2], ["boneka_latihan", -14, 4]] },
     toko: { name: "Toko Senjata & Baju", en: "Weapon & Clothing Shop", build: buildShop, sky: "#3a2a20", light: { hemi: 1.1, sun: 0.8, fog: [30, 60] }, spawns: [], town: true },

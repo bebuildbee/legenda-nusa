@@ -45,6 +45,7 @@ import * as B from "./buildings.js";
 import { monsterBody, rosterBody, animateExtras } from "./monsters.js";
 import { LOOKS } from "./monster_looks.js";
 import { createMaps, DUNGEONS } from "./maps.js";
+import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
 import { initI18n, startI18n, setLang, getLang } from "./i18n.js";
@@ -263,7 +264,8 @@ function sortInv(ids) {
   if (by === "none") return ids;
   const name = i => ITEMS[i].name, t = i => { const k = TYPE_ORDER.indexOf(ITEMS[i].type); return k < 0 ? 99 : k; }, r = i => RARITY_ORDER.indexOf(rarityOf(i));
   const lv = i => -(ITEMS[i].reqLv || 0);
-  return [...ids].sort((a, b) => by === "type" ? t(a) - t(b) || lv(a) - lv(b) || name(a).localeCompare(name(b))
+  const cr = i => ["heal", "use"].includes(ITEMS[i].type) ? consumableRank(ITEMS[i], baseOf(i)) : 0;
+  return [...ids].sort((a, b) => by === "type" ? cr(a) - cr(b) || t(a) - t(b) || lv(a) - lv(b) || name(a).localeCompare(name(b))
                                                : r(a) - r(b) || t(a) - t(b) || name(a).localeCompare(name(b)));
 }
 
@@ -341,6 +343,8 @@ const MA = {
   },
   portal: (x, z, to, toPos, name, en, color) => addPortal(x, z, to, toPos, name, en, color),
   townNPCs: () => townNPCs(),
+  cityNPCs: id => cityNPCs(id),
+  ghoibGate: (city, x, z, rot) => ghoibGate(city, x, z, rot),
   area: () => ({ x: bounds.x, z: bounds.z }),
   refiner: (x, z) => addNPC("pande", "Mbah Pande", "Master Smith · Refine", x, z,
     { outfit: "merchant", shirt: "#5a3a22", pants: "#2a2420", skin: "#8f5d3a", hat: "blangkon", hatColor: "#3a2a1a", look: { gender: "m", hair: 0, hairColor: 6, face: 4 } }, () => talkRefiner("Mbah Pande"), 0),
@@ -1456,7 +1460,7 @@ function deathDialog(lossTxt) {
       P.hp = Math.ceil(D.maxHp / 2); P.sp = Math.ceil(D.maxSp / 2);
       player.obj.rotation.x = 0;
       if (P.run) { log("Run gagal. (Run failed.)", "dmg"); P.run = null; renderRunHud(); }
-      loadMap("kota", [0, 6]);
+      goHome();
       updateHud();
     }],
     reviveAt ? [`Menunggu ${left} detik... (Waiting ${left} s)`, () => deathDialog(lossTxt)]
@@ -1511,7 +1515,7 @@ function useItem(id) {
     removeItem(id, 1);
   } else if (it.type === "use") {
     const m = MAPS[mapId];
-    if (it.use === "home") { removeItem(id, 1); if (P.run) { P.run = null; renderRunHud(); } loadMap("kota", [0, 6]); }
+    if (it.use === "home") { removeItem(id, 1); if (P.run) { P.run = null; renderRunHud(); } goHome(); }
     else if (it.use === "escape") {
       if (!m.cave && !m.dungeon) return log("Hanya bisa dipakai di dalam dungeon. (Only works inside a dungeon.)", "sys");
       removeItem(id, 1);
@@ -1736,7 +1740,7 @@ function offerQuest(qid) {
 function talkKeeper() {
   dialog("Mbak Sari", `Selamat datang di Kota Nusa, ${P.name}.\nWelcome! I can heal you and save your progress.`, [
     ["Sembuhkan (Heal, free)", () => { const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp; updateHud(); floatText(headPos(player), "Healed", "heal"); }],
-    ["Simpan (Save)", () => { save(); log("Progres tersimpan. (Saved.)", "sys"); }],
+    ["Simpan (Save)", () => { setSavePoint("kota", [0, 6]); save(); log("Progres tersimpan. Titik simpan: Kota Nusa. (Saved. Save point: Nusa Town.)", "sys"); }],
     ["Tutup (Close)", null],
   ]);
 }
@@ -1746,24 +1750,15 @@ function talkJamu() {
 }
 function talkSmith() { talkRefiner("Pak Pandai Besi"); }
 
-const dbShop = test => Object.keys(ITEMS).filter(id => ITEMS[id].shop && test(ITEMS[id])).sort((a, b) => (ITEMS[a].reqLv || 0) - (ITEMS[b].reqLv || 0) || ITEMS[a].price - ITEMS[b].price);
-const HEAVY_ARMOR = it => it.type === "armor" && it.jobs?.includes("knight");
-const SHOPS = {
-  jamu: ["jamu_kunyit", "jamu_kencur", "air_kelapa", ...dbShop(it => it.type === "heal" || it.use === "cure" || it.use === "buff")],
-  smith: dbShop(it => it.refineMat),
-  senjata: ["pedang", "tongkat_sihir", "busur", "pisau_kembar", "tongkat_kayu", "kapak", ...dbShop(it => it.type === "weapon")],
-  baju: dbShop(it => ["armor", "shield", "garment", "shoes"].includes(it.type)),
-  kue: ["pisang", "kue_lapis", "es_dawet", ...dbShop(it => it.type === "use" && ["home", "teleport", "escape"].includes(it.use))],
-  tailor: dbShop(it => ["head", "mid", "low", "acc"].includes(it.type)),
-  pet: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen", "ayam_panggang"]),
-  kartu: ["kartu_polos"],
-  pengepul: [],
-};
+// every shop's stock lives in cities.js (gear by city level band, consumables sorted potions first)
+const SHOP_DEF = buildShops(BASE_ITEMS, PETS);
+const SHOPS = Object.fromEntries(Object.entries(SHOP_DEF).map(([k, v]) => [k, v.items]));
 let shopTab = "buy", shopId = null;
 function openShop(id) { shopId = id; shopTab = "buy"; openWin("shopWin"); }
 function renderShop() {
   const w = $("shopWin");
-  w.dataset.title = { jamu: "Warung Mbok Jamu", smith: "Pandai Besi", kue: "Kue Nenek", tailor: "Penjahit", pengepul: "Koh Ahong", pet: "Mbak Rina · Hewan", kartu: "Nyai Kartika", senjata: "Bang Ucok · Senjata", baju: "Kak Lilis · Baju" }[shopId] || "Toko";
+  w.dataset.title = { jamu: "Warung Mbok Jamu", smith: "Pandai Besi", kue: "Kue Nenek", tailor: "Penjahit", pengepul: "Koh Ahong", pet: "Mbak Rina · Hewan", kartu: "Nyai Kartika", senjata: "Bang Ucok · Senjata", baju: "Kak Lilis · Baju" }[shopId]
+    || (SHOP_DEF[shopId] ? `${SHOP_DEF[shopId].who} · ${SHOP_DEF[shopId].where}` : "Toko");
   if (!SHOPS[shopId].length && shopTab === "buy") shopTab = "sell";
   let html = `<button class="x" data-close>✕</button><div class="tabs"><button data-tab="buy" class="${shopTab === "buy" ? "on" : ""}">Beli (Buy)</button>` +
              `<button data-tab="sell" class="${shopTab === "sell" ? "on" : ""}">Jual (Sell)</button></div>`;
@@ -1806,7 +1801,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 const openWin = id => { sfx("open"); $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
-const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "dyeWin", "helpWin", "smithWin", "setWin", "tradeWin"];
+const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "storeWin", "salonWin", "dyeWin", "helpWin", "smithWin", "setWin", "tradeWin"];
 function placeWin(w) {
   const r = w.getBoundingClientRect();
   const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
@@ -1831,6 +1826,7 @@ let invSel = null, skillTab = null;
 function renderWin(id) {
   const w = $(id);
   if (id === "shopWin") return renderShop();
+  if (id === "storeWin") return renderStore();
   if (id === "salonWin") return renderSalon();
   if (id === "dyeWin") return renderDye();
   if (id === "smithWin") return renderSmithy();
@@ -2115,7 +2111,7 @@ function runSecretCommand(text) {
   if (/^\/(town|kota|pulang)$/i.test(text.trim())) {
     if (P.run) { P.run = null; renderRunHud(); }
     if (player.dead) { player.dead = false; P.hp = Math.max(1, Math.floor(derived().maxHp / 2)); }
-    loadMap("kota", [0, 6]); log("Kembali ke Kota Nusa. (Back to town.)", "sys"); return true;
+    goHome(); log(`Kembali ke ${MAPS[P.savePoint?.map]?.name || "Kota Nusa"}. (Back to your save point.)`, "sys"); return true;
   }
   const jc = text.match(/^\/setjob_cha\s+(.+)$/i);
   if (jc) {
@@ -2407,6 +2403,7 @@ function frame(now) {
   respawnQueue = respawnQueue.filter(r => { r.t -= dt; if (r.t <= 0) { spawnMonster(r.kind, r.xr, r.zr); return false; } return true; });
   envT += dt;
   if (seaMesh) { seaMesh.material.map.offset.set(envT * 0.01, envT * 0.025); seaMesh.userData.foam.position.z = seaMesh.position.z - 25 + Math.sin(envT * 0.8) * 0.6; }
+  if (world.userData.ghoib) world.userData.ghoib.forEach((o, i) => { if (o.geometry.type === "TorusGeometry") o.rotation.z += dt * 0.8; else o.material.opacity = 0.35 + Math.sin(performance.now() / 500 + i) * 0.12; });
   if (world.userData.smoke) world.userData.smoke.children.forEach(p => { p.position.y += dt * 2; p.rotation.y += dt * 0.1; if (p.position.y > 90) p.position.y = 32; });
   if (P.run) { P.run.t += realDt; runHudT -= realDt; if (runHudT <= 0) { runHudT = 0.5; renderRunHud(); } }
   updateBossBar();
@@ -2550,6 +2547,7 @@ function townNPCs() {
   addNPC("kades", "Pak Kades", "Village Head", 4, -6, { shirt: "#3a5a3a", pants: "#2a2a2a", hat: "peci", skin: "#b07a52", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 0 } }, talkKades);
   addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
   addNPC("pandai", "Pak Pandai Besi", "Blacksmith", 10, 7, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 2.6);
+  addNPC("gudang_kota", CITY_FOLK.kota.gudang, "Penjaga Gudang · Warehouse Keeper", -6.5, -11, { outfit: "merchant", shirt: "#6a5236", pants: "#2a2a2a", skin: "#a8724a", hat: "peci", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, () => talkGudang(CITY_FOLK.kota.gudang), 0.4);
   addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
   addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "swordsman", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
   addNPC("salon", "Mbak Ayu", "Hair Stylist", -18, -7.5, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, talkSalon, 1.2);
@@ -2564,9 +2562,105 @@ function townNPCs() {
   addNPC("ani", "Ani", "Village Kid", 18, -4.5, { shirt: "#f2c230", pants: "#e8e0d0", robe: "#f2c230", skin: "#d8a47a", scale: 0.7, look: { gender: "f", hair: 6, hairColor: 1, face: 3 } }, talkKid, 0, 4);
   addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
 }
+
+// =====================================================================
+// cities: save points, the Warehouse Keeper, the Ghoib Gate Master and each city's people
+// =====================================================================
+function setSavePoint(map, pos) { P.savePoint = { map, pos: [+pos[0].toFixed(1), +pos[1].toFixed(1)] }; }
+function goHome() { const sp = P.savePoint && MAPS[P.savePoint.map] ? P.savePoint : { map: "kota", pos: [0, 6] }; loadMap(sp.map, sp.pos); }
+// the Ghoib Gate: a dark stone gate with a glowing veil, and its master beside it
+function ghoibGate(city, x, z, rot) {
+  const g = B.ghoibGate(); g.position.set(x, 0, z); g.rotation.y = rot; world.add(g);
+  const c = Math.cos(rot), sn = Math.sin(rot);
+  for (const s2 of [-1, 1]) obstacles.push({ x: x + s2 * 2.4 * c, z: z - s2 * 2.4 * sn, r: 0.9 });
+  obstacles.push({ x, z, r: 1.2 });
+  world.userData.ghoib = []; g.traverse(o => { if (o.userData.ghoib) world.userData.ghoib.push(o); });
+  const F = CITY_FOLK[city], fx2 = x + 3.4 * c + 1.6 * sn, fz2 = z - 3.4 * sn + 1.6 * c;
+  addNPC("kuncen", F.kuncen, "Kuncen Gerbang Ghoib · Ghoib Gate Master", fx2, fz2,
+    { shirt: "#2a2430", pants: "#1c1a20", robe: "#3a2a4a", sash: "#c88aff", hat: "blangkon", hatColor: "#2a2430", skin: "#9a6a4a", look: { gender: "m", hair: 0, hairColor: 5, face: 4 } },
+    () => talkKuncen(city), rot);
+}
+function talkKuncen(city) {
+  const F = CITY_FOLK[city];
+  const dests = CITY_ORDER.filter(c => c !== city && MAPS[c]);
+  dialog(F.kuncen, "Gerbang ghoib ini menembus ke kota-kota lain. Untuk sekarang, gratis.\nThis spirit gate opens onto the other cities. Free for now.",
+    dests.map(c => [`${CITIES[c].name} (${CITIES[c].en}) · ${CITIES[c].region}`, () => {
+      if (P.run) return say(F.kuncen, "Selesaikan dulu run-mu. (Finish your run first.)");
+      sfx("portal"); loadMap(c, CITIES[c].gate); log(`Gerbang ghoib membawamu ke ${CITIES[c].name}. (The spirit gate takes you to ${CITIES[c].en}.)`, "sys");
+    }]).concat([["Tidak jadi (Never mind)", null]]));
+}
+function talkGudang(name) {
+  const n = Object.keys(P.storage || {}).length;
+  dialog(name, `Titipkan barangmu di gudang, aman dan tidak ada batasnya. Untuk sekarang, gratis.\nStore your items here, safe and without limit. Free for now.\n(${n} jenis barang tersimpan · ${n} kinds stored)`,
+    [["Buka gudang (Open storage)", () => { storeQ = ""; openWin("storeWin"); }], ["Tutup (Close)", null]]);
+}
+function talkInn(city, name) {
+  dialog(name, `Selamat datang di ${CITIES[city].name}. Mau istirahat atau menyimpan titik pulang?\nWelcome! Rest here, or make this your save point.`, [
+    ["Sembuhkan (Heal, free)", () => { const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp; updateHud(); floatText(headPos(player), "Healed", "heal"); }],
+    ["Simpan titik di sini (Save point here)", () => { setSavePoint(city, [player.obj.position.x, player.obj.position.z + 2]); save(); log(`Titik simpan: ${CITIES[city].name}. (Save point set.)`, "sys"); }],
+    ["Tutup (Close)", null]]);
+}
+const shopTalk = (name, text, shop) => () => dialog(name, text, [["Beli / Jual (Buy / Sell)", () => openShop(shop)], ["Tutup (Close)", null]]);
+const CITY_LOOK = {   // regional clothes for each city's people: shirt, pants, robe/sash, hat
+  bandar:   ["#2f6a8a", "#2a3a4a", "#d6a23a", "bandana"], kotaraja: ["#2e5a3a", "#2a2420", "#d9b25a", "blangkon"], barisan: ["#8a2a2a", "#1c1c1e", "#d9b25a", "peci"],
+  betang:   ["#1c1c1e", "#5a3a22", "#b8322a", "ikat_kepala"], puri: ["#f4efe2", "#3a2a22", "#d9b25a", "udeng_bali"], sumba: ["#6a3a22", "#3a2a1e", "#c9a868", "ikat_kepala"],
+};
+function cityNPCs(id) {
+  const F = CITY_FOLK[id], [shirt, pants, trim, hat] = CITY_LOOK[id];
+  const folk = (gender, i) => ({ shirt, pants, robe: gender === "f" ? trim : null, sash: gender === "m" ? trim : null, hat: gender === "m" && i % 2 ? hat : null, hatColor: trim,
+    skin: ["#8f5d3a", "#a8724a", "#c98f62", "#b07a52"][i % 4], look: { gender, hair: gender === "f" ? [5, 3, 6, 12][i % 4] : [0, 1, 4, 10][i % 4], hairColor: [0, 5, 1, 0][i % 4], face: i % 5 } });
+  const shops = [["senjata_" + id, F.senjata, "Penjual Senjata · Weapon Seller", 7, 7, "Senjata tajam untuk pendekar kuat.\nFine weapons for strong fighters.", "m"],
+                 ["baju_" + id, F.baju, "Penjual Zirah · Armour Seller", 11, 3.5, "Zirah, tameng, jubah dan sepatu.\nArmour, shields, cloaks and shoes.", "m"],
+                 ["tailor_" + id, F.tailor, "Penjahit · Tailor", -11, 3.5, null, "f"],
+                 ["alat_" + id, F.alat, "Toko Alat · Tool Shop", -7, 7, "Jamu, makanan, dan perlengkapan jalan.\nPotions, food and travel supplies.", "f"]];
+  addNPC("inn_" + id, F.inn, "Penginapan · Inn (heal, save point)", 6, -7, folk("f", 1), () => talkInn(id, F.inn), 0);
+  addNPC("gudang_" + id, F.gudang, "Penjaga Gudang · Warehouse Keeper", -6, -7, folk("m", 2), () => talkGudang(F.gudang), 0);
+  ghoibGate(id, -15, -15, Math.PI / 4);
+  shops.forEach(([shop, name, role, x, z, text, g], i) => {
+    if (!name || !SHOPS[shop]?.length) return;
+    const talk = shop.startsWith("tailor_") ? () => talkCityTailor(name, shop) : shopTalk(name, text, shop);
+    addNPC(shop, name, role, x, z, folk(g, i), talk, Math.atan2(-x, -z));
+  });
+  if (F.extra) addNPC("extra_" + id, F.extra[0], F.extra[1], 12, -11, folk("m", 3), () => say(F.extra[0], F.extra[2]), -2.4, 4);
+}
+function talkCityTailor(name, shop) {
+  dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop(shop)],
+    ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }],
+    [`Celup warna kostum (Dye costume) · ${fmt(COSTUME_DYE_PRICE)} Ruple`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
+    ["Tutup (Close)", null]]);
+}
+// storage: unlimited, free, with a search box; equipped items stay in the bag
+let storeQ = "";
+function renderStore() {
+  const w = $("storeWin"); P.storage ||= {};
+  const match = id => { const it = ITEMS[id]; const q = storeQ.trim().toLowerCase(); return !q || it.name.toLowerCase().includes(q) || (it.en || "").toLowerCase().includes(q) || id.includes(q); };
+  const worn = id => [...Object.values(P.equip), ...Object.values(P.costume || {})].filter(e => e === id).length;
+  const free = id => (P.inv[id] || 0) - worn(id);
+  const sorted = ids => sortInv(ids.filter(id => ITEMS[id]));
+  const stored = sorted(Object.keys(P.storage).filter(id => P.storage[id] > 0)), bag = sorted(Object.keys(P.inv).filter(id => free(id) > 0));
+  const row = (id, n, act, lbl) => `<div class="list-row store-row" data-name="${(ITEMS[id].name + " " + (ITEMS[id].en || "") + " " + id).toLowerCase().replace(/"/g, "")}" ${match(id) ? "" : 'style="display:none"'}><span class="ic">${icI(id)}</span><span class="nm">${ITEMS[id].name} x${n}<small>${ITEMS[id].en || ""}</small></span><button data-${act}="${id}">${lbl}</button>${n > 1 ? `<button data-${act}all="${id}">All</button>` : ""}</div>`;
+  w.innerHTML = `<button class="x" data-close>✕</button><input id="storeSearch" class="store-search" placeholder="Cari barang... (Search items)" value="${storeQ.replace(/"/g, "&quot;")}" autocomplete="off">
+    <div class="store-cols"><div><b class="store-h">Gudang (Storage) · ${stored.length}</b><div class="store-list">${stored.map(id => row(id, P.storage[id], "take", "Ambil")).join("") || `<p class="muted small">Gudang masih kosong. (Storage is empty.)</p>`}</div></div>
+    <div><b class="store-h">Tas (Bag) · ${bag.length}</b><div class="store-list">${bag.map(id => row(id, free(id), "put", "Simpan")).join("") || `<p class="muted small">Tas kosong. (Bag is empty.)</p>`}</div></div></div>`;
+  const move = (id, n, into) => {
+    if (into) { n = Math.min(n, free(id)); if (n < 1) return; removeItem(id, n); P.storage[id] = (P.storage[id] || 0) + n; }
+    else { n = Math.min(n, P.storage[id] || 0); if (n < 1) return; P.storage[id] -= n; if (P.storage[id] <= 0) delete P.storage[id]; addItem(id, n); }
+    sfx("open"); renderStore(); renderOpenWindows(); renderHotbar(); save();
+  };
+  const ask = (id, into) => { const max = into ? free(id) : P.storage[id]; if (max <= 1) return move(id, 1, into);
+    askQty({ id, title: `${into ? "Simpan" : "Ambil"} ${ITEMS[id].name} (${into ? "Store" : "Take"})`, max, start: max, ok: n => move(id, n, into) }); };
+  w.querySelectorAll("[data-take]").forEach(b => b.onclick = () => ask(b.dataset.take, false));
+  w.querySelectorAll("[data-put]").forEach(b => b.onclick = () => ask(b.dataset.put, true));
+  w.querySelectorAll("[data-takeall]").forEach(b => b.onclick = () => move(b.dataset.takeall, P.storage[b.dataset.takeall], false));
+  w.querySelectorAll("[data-putall]").forEach(b => b.onclick = () => move(b.dataset.putall, free(b.dataset.putall), true));
+  const inp = $("storeSearch");
+  inp.oninput = () => { storeQ = inp.value; const q = storeQ.trim().toLowerCase(); w.querySelectorAll(".store-row").forEach(r => r.style.display = !q || r.dataset.name.includes(q) ? "" : "none"); };
+  inp.onkeydown = e => e.stopPropagation();
+  bindClose(w);
+}
 const say = (name, text) => dialog(name, text, [["Tutup (Close)", null]]);
-const WARPS = [["sawah1", [-37, 0], 100], ["sawah3", [-37, 0], 300], ["pasar1", [0, -25], 200], ["pasar3", [0, -25], 600], ["hutan1", [0, 25], 400],
-  ["hutan3", [0, 25], 900], ["pantai1", [37, 0], 600], ["rawa1", [37, 0], 1000], ["hujan1", [37, 0], 1500], ["savana1", [37, 0], 2000], ["merapi1", [0, 25], 2600]];
+const WARPS = [["sawah1", [0, 0], 100], ["sawah3", [0, 0], 300], ["pasar1", [0, 0], 200], ["pasar3", [0, 0], 600], ["hutan1", [0, 0], 400],
+  ["hutan3", [0, 0], 900], ["pantai1", [0, 0], 600], ["rawa1", [0, 0], 1000], ["hujan1", [0, 0], 1500], ["savana1", [0, 0], 2000], ["merapi1", [0, 0], 2600]];
 function talkKusir() {
   dialog("Pak Kusir", "Mau ke mana? Delman siap berangkat!\nWhere to? My cart is ready.",
     WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Ruple`, () => {
@@ -2584,7 +2678,7 @@ function talkCollector() {
       .concat([["Beli / Jual satu-satu (Shop)", () => openShop("pengepul")], ["Tutup (Close)", null]]));
 }
 function talkGuard() {
-  dialog("Pak Polisi", "Timur: Sawah Pinggir (Lv 1-5), makin jauh makin kuat.\nSelatan: Gang Pasar (Lv 10-16) sampai Terminal Bus.\nUtara: Tepi Hutan Jawa (Lv 20+), Hutan Jati dengan Rumah Kosong, Hutan Dalam dengan Candi Agung, lalu Gunung Merapi.\nBarat: Pantai, lalu Rawa, Rimba, dan Savana.\nBalai Kota (selatan-timur) tempat para guru job kedua.\n(East: the easy paddies. South: the market. North: the forests and the mountain. West: the coast and beyond. Job masters live in the Town Hall.)", [["Info bos lapangan (Field boss info)", fieldBossInfo], ["Tutup (Close)", null]]);
+  dialog("Pak Polisi", "Barat: Sawah Pinggir (Lv 1-5), lalu Hutan Jawa di utaranya dan Rawa di selatannya.\nTimur: Gang Pasar (Lv 10-16), Pasar Raya, lalu Kotaraja. Pantai di selatan pasar, dan Bandar Segara di ujungnya.\nSelatan: Rumah Kosong, jangan masuk kalau belum kuat.\nUtara: Gerbang Ghoib, Mbah Seno bisa mengantarmu ke kota lain.\nBalai Kota (selatan-timur) tempat para guru job kedua.\n(West: the easy paddies, forest and swamp. East: the market, the capital and the coast. South: the Empty House. North: the Ghoib Gate to other cities. Job masters live in the Town Hall.)", [["Info bos lapangan (Field boss info)", fieldBossInfo], ["Tutup (Close)", null]]);
 }
 function talkElder() {
   say("Mbah Karto", "Dulu kala, Garuda turun dari langit dan bersarang di Kawah Gunung, di puncak Merapi.\nHanya pendekar terkuat yang boleh naik.\n(Long ago the Garuda nested in the crater atop Merapi. Only the strongest may climb.)");
@@ -3026,8 +3120,7 @@ Object.assign(NET.handlers, {
 // =====================================================================
 // Help → Find: look up any monster or item
 // =====================================================================
-const SHOP_WHO = { jamu: "Mbok Jamu · Kota Nusa", smith: "Pak Pandai Besi · Kota Nusa", kue: "Nenek Kue · Kota Nusa", tailor: "Bu Penjahit · Kota Nusa",
-  pengepul: "Koh Ahong · Kota Nusa", pet: "Mbak Rina · Kota Nusa", kartu: "Nyai Kartika · Balai Kota", senjata: "Bang Ucok · Toko Senjata & Baju", baju: "Kak Lilis · Toko Senjata & Baju" };
+const SHOP_WHO = Object.fromEntries(Object.entries(SHOP_DEF).map(([k, v]) => [k, `${v.who} · ${v.where}`]));
 const monEn = id => LOOKS[id]?.[0] || MONSTERS[id]?.en || id;
 const pct = c => c >= 0.01 ? `${+(c * 100).toFixed(2)}%` : `${+(c * 100).toFixed(3)}%`;
 let findQ = "", findSel = null;
@@ -4305,4 +4398,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

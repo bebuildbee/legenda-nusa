@@ -125,11 +125,11 @@ P.start = () => set(`<h1>Getting Started</h1><p class="lore">Every legend begins
     <tr><td><code>/invite name</code>, <code>/leave</code></td><td>Invite a player to your party, leave your party</td></tr>
     <tr><td><code>/trade name</code></td><td>Ask a player to trade</td></tr>
     <tr><td><code>/who</code></td><td>Who is online</td></tr>
-    <tr><td><code>/town</code></td><td>Go back to Kota Nusa</td></tr>
+    <tr><td><code>/town</code></td><td>Go back to your save point</td></tr>
   </tbody></table></div>
   <h2>Fainting and getting back up</h2>
   <p>When your HP reaches zero you faint. Every job except the Novice loses <b>1% of the Base EXP</b> needed for the next level. You then choose:</p>
-  <ul><li><b>Return to town</b>: wake up in Kota Nusa with half HP and SP (this also ends a dungeon run).</li>
+  <ul><li><b>Return to town</b>: wake up at your save point with half HP and SP (this also ends a dungeon run). Set your save point at any city inn, or with Mbak Sari in Kota Nusa.</li>
       <li><b>Get up here</b>: wait <b>90 seconds</b> and stand up on the same spot with half HP and SP. Monsters leave you alone for a few seconds after you get up.</li></ul>`, "Getting Started");
 
 P.jobs = () => {
@@ -258,11 +258,18 @@ P.maps = () => {
 P.map = id => {
   const m = MAPS[id]; if (!m) return P.notfound();
   set(`<div class="crumbs"><a href="#/maps">World</a> › ${esc(m.en || m.name)}</div><h1>${esc(m.en || m.name)}</h1><p class="sub lore">${esc(m.name)}</p>
-    ${m.town ? "<p>A safe town: no monsters, shops and NPCs.</p>" : ""}
+    ${m.town ? "<p>A safe town: no monsters, shops and NPCs.</p>" + cityInfo(id) : ""}
     ${(m.spawns || []).length ? `<h2>Monsters</h2>${table([{ t: "Monster" }, { t: "Lv", num: 1 }, { t: "Element" }, { t: "Count", num: 1 }],
       m.spawns.map(([mid, n]) => [{ h: monLink(mid) + (M[mid]?.aggressive ? ' <span class="badge aggr">Aggressive</span>' : ""), s: monName(mid) }, { h: M[mid]?.lv ?? "", s: M[mid]?.lv || 0 }, M[mid] ? el(M[mid].element) : "", { h: n, s: n }]))}` : ""}`, m.en || m.name);
 };
 
+function cityInfo(id) {
+  const C = D.CITIES?.[id], F = D.CITY_FOLK?.[id]; if (!C) return "";
+  const sh = Object.values(D.shops).filter(x => x.where === C.name && x.items.length);
+  return `<p>Region: <b>${esc(C.region)}</b>. ${C.tier ? `Its shops sell gear for <b>Lv ${C.tier[0]}-${C.tier[1]}</b>.` : "No gear shops: a rest stop with an inn, storage and the Ghoib Gate."}</p>
+    <p><b>${esc(F.gudang)}</b> (Warehouse Keeper) stores your items for free. <b>${esc(F.kuncen)}</b> (Ghoib Gate Master) sends you to any other city for free.${F.inn ? ` <b>${esc(F.inn)}</b> runs the inn: heal and set your save point.` : ""}</p>
+    ${sh.map(x => `<h2>${esc(x.who)}</h2><div class="cards">${x.items.map(i => `<span class="name-cell">${icon(i, "sm")}${itemLink(i)}</span>`).join(" ")}</div>`).join("")}`;
+}
 P.quests = () => set(`<h1>Quests</h1>${table([{ t: "Quest" }, { t: "Giver" }, { t: "Task" }, { t: "Reward" }],
   Object.entries(D.QUESTS).map(([id, q]) => [`<b>${esc(q.en || q.name)}</b><small>${esc(q.name)}</small>`, esc(q.giver || ""),
     q.target ? `Defeat ${q.count} ${monLink(q.target)}` : esc((q.text || "").split("\n").pop()),
@@ -285,6 +292,8 @@ P.systems = () => set(`<h1>Game Systems</h1>
   <h2 id="inventory">Inventory</h2><p>The Items window (<span class="kbd">Alt</span>+<span class="kbd">E</span>) has three tabs: <b>Consumables</b> (potions, food, scrolls), <b>Equipment</b> (weapons, armour, headgear, accessories, costumes) and <b>Misc</b> (materials, Jimat cards, pet eggs). Sort each tab <b>as picked up</b>, by <b>type</b> or by <b>rarity</b>; your choice is remembered.</p>
   <h2 id="costumes">Costumes</h2><p>The Equipment window (<span class="kbd">Alt</span>+<span class="kbd">Q</span>) has an <b>Equipment</b> tab and a <b>Costumes</b> tab. Costumes only change how you look: <b>Top</b>, <b>Mid</b> and <b>Low</b> cover the headgear you wear, and <b>Body</b> covers your job outfit. Your stats always come from your real equipment.</p>
   <p>Bu Penjahit can dye a body costume for <b>150,000 Ruple</b>, separately from your job clothes. <span class="muted">Costumes are coming soon.</span></p>
+  <h2 id="cities">Cities</h2><p>Every city has an inn (heal, set your save point), a <b>Warehouse Keeper</b> (Penjaga Gudang) and a <b>Ghoib Gate Master</b> (Kuncen Gerbang Ghoib). Both are free for now. The warehouse has no limit and a search box; items you are wearing stay in your bag. The Ghoib Gate sends you to any other city. Consumables are the same in every city, but gear is sold by level band, so stronger gear means travelling further.</p>
+  ${table([{ t: "City" }, { t: "Region" }, { t: "Gear sold" }], Object.entries(D.CITIES || {}).map(([id, c]) => [`<a href="#/map/${id}">${esc(c.en)}</a><small>${esc(c.name)}</small>`, esc(c.region), c.tier ? `Lv ${c.tier[0]}-${c.tier[1]}` : "none"]))}
   <h2 id="salon">Hair salon</h2><p><b>Mbak Ayu</b> changes your hairstyle, hair colour and face for 500 Ruple.</p>
   <h2 id="party">Parties</h2><p>Invite players with <code>/invite name</code> or from their menu. The party box shows each member's level, EXP, HP and SP; tap a member to heal or buff them. The leader chooses how loot is shared: <b>single</b> (whoever picks it up), <b>leader</b> (all to the leader) or <b>even</b> (spread across the party).</p>
   <h2 id="trade">Trading</h2><p>Use <code>/trade name</code> or the player's menu. Both sides add items and Ruple, lock the offer, then confirm.</p>

@@ -481,3 +481,11 @@ input, select, textarea { font-family: var(--font-ui); }
 .inv-sort { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .inv-sort button { padding: 2px 7px; font-size: 11px; }
 .tabs button.on { background: linear-gradient(#22405a, var(--midnight)) !important; color: #f0d28a !important; border-color: var(--antique-gold) !important; }
+/* warehouse (Penjaga Gudang) */
+#storeWin { width: min(620px, 96vw); }
+.store-search { width: 100%; box-sizing: border-box; padding: 7px 10px; margin: 2px 0 8px; border: 1px solid var(--gold, #b8904a); border-radius: 6px; background: #fffaf0; font: inherit; }
+.store-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.store-h { display: block; margin-bottom: 4px; color: var(--navy, #172B3A); font-family: Cinzel, serif; }
+.store-list { max-height: 46vh; overflow-y: auto; }
+.store-row .nm small { display: block; }
+@media (max-width: 560px) { .store-cols { grid-template-columns: 1fr; } .store-list { max-height: 30vh; } }

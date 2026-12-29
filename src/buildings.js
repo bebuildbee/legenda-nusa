@@ -387,3 +387,157 @@ export function meru(tiers = 3) {           // Balinese pagoda shrine with stack
   b.add(new THREE.ConeGeometry(0.2, 0.6, 6), "#d9b25a", M4(0, 2.3 + tiers * 0.7 + 0.1, 0));
   return one(b);
 }
+
+// ================================================================ city buildings (one region each)
+// ---------- keraton: royal pavilion on a high plinth, two-tier roof, gold trim (Kotaraja) ----------
+export function keraton(w = 12, d = 9) {
+  const b = new Builder();
+  b.add(box(w + 2, 0.5, d + 2), "#c9c0ae", M4(0, 0.25, 0), jitter(0.06));
+  b.add(box(w + 1, 0.5, d + 1), "#e8e0cc", M4(0, 0.75, 0), jitter(0.05));
+  b.add(box(3, 0.25, 1.4), "#c9c0ae", M4(0, 0.12, d / 2 + 1.6)); b.add(box(3, 0.25, 1.0), "#d8d0bc", M4(0, 0.37, d / 2 + 1.2));
+  b.add(box(w - 2, 2.8, d - 3), "#f4efe2", M4(0, 2.4, -0.8), jitter(0.03));
+  for (let i = 0; i < 6; i++) for (const z of [-d / 2 + 0.5, d / 2 - 0.5]) {
+    const x = -w / 2 + 0.6 + i * (w - 1.2) / 5;
+    b.add(cyl(0.18, 0.2, 3.4, 10), "#2e5a3a", M4(x, 2.7, z));
+    b.add(box(0.46, 0.3, 0.46), "#d9b25a", M4(x, 1.15, z)); b.add(box(0.44, 0.25, 0.44), "#d9b25a", M4(x, 4.3, z));
+  }
+  for (let i = 0; i < 3; i++) b.add(box(1.1, 2.0, 0.1), "#5a3a22", M4(-2.6 + i * 2.6, 2.0, d / 2 - 2.24));
+  b.add(box(w - 1.6, 0.18, 0.12), "#d9b25a", M4(0, 3.8, d / 2 - 2.25));
+  hipRoof(b, w, d, 1.4, 4.4, "#5a3a2e", 1.0);
+  b.add(box(w + 0.8, 0.14, 0.14), "#d9b25a", M4(0, 4.45, d / 2 + 0.9));
+  b.add(new THREE.ConeGeometry(1, 1, 4), "#4a2e24", M4(0, 6.9, 0, 0, Math.PI / 4, 0, w * 0.42, 2.6, d * 0.4), jitter(0.06));
+  b.add(box(w * 0.5, 0.14, 0.14), "#d9b25a", M4(0, 8.2, 0));
+  for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.22, 8, 6), "#d9b25a", M4(s * w * 0.25, 8.3, 0));
+  return one(b);
+}
+// a low red-brick wall segment along x (keraton compound, temple courts)
+export function brickWall(len = 8, h = 1.6, color = "#a8553a") {
+  const b = new Builder();
+  b.add(box(len, h, 0.6), color, M4(0, h / 2, 0), jitter(0.06));
+  b.add(box(len + 0.1, 0.2, 0.8), "#c9b892", M4(0, h + 0.1, 0));
+  for (let x = -len / 2; x <= len / 2 + 0.01; x += 2) b.add(box(0.8, h + 0.5, 0.8), "#8a3f2a", M4(x, (h + 0.5) / 2, 0), jitter(0.08));
+  return one(b);
+}
+// ---------- rumah panggung: harbour house on tall stilts, blue-green planks (Bandar Segara) ----------
+export function rumahPanggung(w = 6, d = 4.4, wall = "#7aa6a2", roof = "#8a3f26") {
+  const b = new Builder();
+  for (let x = -w / 2 + 0.3; x <= w / 2 - 0.29; x += (w - 0.6) / 3) for (const z of [-d / 2 + 0.3, d / 2 - 0.3]) b.add(cyl(0.12, 0.14, 2.2), woodDark, M4(x, 1.1, z));
+  b.add(box(w + 1.2, 0.2, d + 1.2), wood, M4(0, 2.2, 0.3));
+  b.add(box(w, 2.3, d), wall, M4(0, 3.45, 0), jitter(0.06));
+  for (let y = 2.5; y < 4.6; y += 0.3) b.add(box(w + 0.03, 0.04, d + 0.03), "#5a7a76", M4(0, y, 0));
+  door(b, d, "#3a2a1e"); windows(b, w, d, 3.7, "#2a3a4a", "#f0e6d2", 2);
+  for (let i = 0; i < 6; i++) b.add(box(0.4, 0.12, 0.12), wood, M4(0, 0.3 + i * 0.36, d / 2 + 1.0 + i * 0.05), jitter(0.1));    // ladder
+  for (const x of [-0.25, 0.25]) b.add(cyl(0.04, 0.04, 2.2, 5), wood, M4(x, 1.1, d / 2 + 1.1, -0.15));
+  gableRoof(b, w, d, 1.6, 4.6, roof, 0.6);
+  return one(b);
+}
+// ---------- dermaga: wooden pier running into the sea ----------
+export function pier(len = 12) {
+  const b = new Builder();
+  b.add(box(2.6, 0.18, len), "#9a7a52", M4(0, 0.6, 0), jitter(0.1));
+  for (let z = -len / 2 + 0.6; z <= len / 2; z += 2) for (const x of [-1.2, 1.2]) b.add(cyl(0.13, 0.15, 1.6), woodDark, M4(x, 0.2, z));
+  for (let z = -len / 2; z <= len / 2; z += 0.5) b.add(box(2.62, 0.02, 0.06), "#6a4e30", M4(0, 0.7, z));
+  for (const x of [-1.2, 1.2]) b.add(cyl(0.1, 0.1, 1.0, 6), "#5a3c22", M4(x, 1.1, len / 2 - 0.3));
+  return one(b);
+}
+// ---------- fish drying rack ----------
+export function fishRack() {
+  const b = new Builder();
+  for (const x of [-1.4, 1.4]) b.add(cyl(0.06, 0.07, 1.6, 6), wood, M4(x, 0.8, 0));
+  b.add(cyl(0.04, 0.04, 3, 5), wood, M4(0, 1.5, 0, 0, 0, Math.PI / 2));
+  for (let i = 0; i < 8; i++) b.add(new THREE.ConeGeometry(0.1, 0.5, 5), i % 2 ? "#c9b48a" : "#a8946a", M4(-1.2 + i * 0.34, 1.2, 0, Math.PI));
+  return one(b);
+}
+// ---------- rumah betang: long Dayak longhouse on stilts (Kampung Betang) ----------
+export function betang(w = 20, d = 5) {
+  const b = new Builder();
+  for (let x = -w / 2 + 0.4; x <= w / 2 - 0.39; x += 2) for (const z of [-d / 2 + 0.3, d / 2 - 0.3, d / 2 + 1.5]) b.add(cyl(0.13, 0.16, 2.0), woodDark, M4(x, 1.0, z));
+  b.add(box(w + 0.6, 0.22, d + 2.2), "#8a6a44", M4(0, 2.05, 0.9));                       // long veranda (ruai)
+  b.add(box(w, 2.2, d), "#a07a4e", M4(0, 3.25, 0), jitter(0.06));
+  for (let i = 0; i < Math.floor(w / 3); i++) door(b, d, "#4a2e1a", -w / 2 + 1.5 + i * 3);
+  for (let y = 2.3; y < 4.3; y += 0.35) b.add(box(w + 0.03, 0.05, d + 0.03), "#7a5a36", M4(0, y, 0));
+  // painted Dayak bands: black, white, red, yellow
+  b.add(box(w + 0.05, 0.25, d + 0.05), "#1c1c1e", M4(0, 4.2, 0));
+  for (let i = 0; i < Math.floor(w / 1.2); i++) b.add(box(0.5, 0.18, 0.04), ["#f4efe2", "#b8322a", "#f2c230"][i % 3], M4(-w / 2 + 0.6 + i * 1.2, 4.2, d / 2 + 0.05, 0, 0, Math.PI / 4));
+  for (const x of [-w / 2 - 0.2, w / 2 + 0.2]) b.add(cyl(0.05, 0.05, 1.0, 5), "#5a3c22", M4(x, 2.6, d / 2 + 1.9));
+  gableRoof(b, w, d + 2, 2.0, 4.3, "#6a5236", 0.7);
+  for (const s of [-1, 1]) {                                                              // carved hornbill tips on the gables
+    b.add(new THREE.ConeGeometry(0.15, 1.4, 5), "#f2c230", M4(s * (w / 2 + 0.6), 6.8, 0.9, 0, 0, s * -0.6));
+    b.add(new THREE.SphereGeometry(0.18, 8, 6), "#b8322a", M4(s * (w / 2 + 0.9), 7.2, 0.9));
+  }
+  return one(b);
+}
+// ---------- totem: carved Dayak post (sapundu) ----------
+export function totem(h = 4) {
+  const b = new Builder();
+  b.add(cyl(0.3, 0.36, h, 8), "#6a4a2e", M4(0, h / 2, 0), jitter(0.1));
+  for (let i = 0; i < 3; i++) {
+    const y = 0.9 + i * (h - 1.2) / 2.5;
+    b.add(new THREE.SphereGeometry(0.4, 8, 6), "#7a5634", M4(0, y, 0.12, 0, 0, 0, 1, 0.8, 0.9));
+    for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.08, 6, 4), "#f4efe2", M4(s * 0.15, y + 0.08, 0.45));
+    b.add(box(0.4, 0.06, 0.06), "#b8322a", M4(0, y - 0.18, 0.46));
+  }
+  b.add(new THREE.ConeGeometry(0.5, 0.7, 6), "#f2c230", M4(0, h + 0.3, 0));
+  return one(b);
+}
+// ---------- bale: Balinese open pavilion with high thatch roof (Puri Dewata) ----------
+export function bale(s = 4.5) {
+  const b = new Builder();
+  b.add(box(s + 0.8, 0.9, s + 0.8), "#a2826a", M4(0, 0.45, 0), jitter(0.08));
+  b.add(box(s + 1.0, 0.15, s + 1.0), "#c9b48e", M4(0, 0.92, 0));
+  for (const x of [-s / 2, 0, s / 2]) for (const z of [-s / 2, s / 2]) b.add(box(0.24, 2.4, 0.24), "#7a5634", M4(x, 2.1, z));
+  b.add(box(s - 0.4, 0.2, s - 1.2), "#8a6a44", M4(0, 1.4, 0));
+  b.add(new THREE.ConeGeometry(1, 1, 4), "#2e2620", M4(0, 4.1, 0, 0, Math.PI / 4, 0, s * 0.95, 2.2, s * 0.95), jitter(0.1));
+  b.add(new THREE.ConeGeometry(0.2, 0.5, 6), "#d9b25a", M4(0, 5.4, 0));
+  return one(b);
+}
+// ---------- penjor: tall bamboo pole arching over with woven offerings ----------
+export function penjor(h = 6) {
+  const b = new Builder();
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9, y = t * h, x = Math.pow(t, 2.4) * 1.8;
+    b.add(cyl(0.07 - t * 0.04, 0.08 - t * 0.04, h / 9 + 0.1, 5), "#c9a868", M4(x, y + h / 18, 0, 0, 0, -Math.pow(t, 1.4) * 1.1));
+  }
+  b.add(new THREE.ConeGeometry(0.25, 0.6, 6), "#f2e2a0", M4(1.9, h - 0.6, 0, Math.PI));
+  for (let i = 0; i < 5; i++) b.add(box(0.06, 0.4, 0.2), i % 2 ? "#f2c230" : "#e8e0c0", M4(0.1 + i * 0.12, 2 + i * 0.6, 0.1));
+  return one(b);
+}
+// ---------- uma mbatangu: Sumba house with a towering thatched peak (Kampung Savana) ----------
+export function umaSumba(s = 5) {
+  const b = new Builder();
+  for (const x of [-s / 2 + 0.3, 0, s / 2 - 0.3]) for (const z of [-s / 2 + 0.3, s / 2 - 0.3]) b.add(cyl(0.12, 0.14, 1.6), woodDark, M4(x, 0.8, z));
+  b.add(box(s + 1, 0.2, s + 1), "#8a6a44", M4(0, 1.6, 0));
+  b.add(box(s, 1.6, s), "#a8824e", M4(0, 2.5, 0), jitter(0.1));
+  door(b, s, "#4a2e1a");
+  b.add(new THREE.ConeGeometry(1, 1, 4), "#c9a868", M4(0, 3.8, 0, 0, Math.PI / 4, 0, s * 1.25, 1.4, s * 1.25), jitter(0.12));
+  b.add(new THREE.ConeGeometry(1, 1, 4), "#b8985a", M4(0, 6.3, 0, 0, Math.PI / 4, 0, s * 0.35, 4.0, s * 0.35), jitter(0.1));
+  for (const s2 of [-1, 1]) b.add(cyl(0.04, 0.04, 1.0, 4), "#5a3c22", M4(s2 * 0.3, 8.6, 0, 0, 0, s2 * 0.4));
+  return one(b);
+}
+// ---------- megalith tomb (Sumba stone grave) ----------
+export function megalith() {
+  const b = new Builder();
+  for (const x of [-1, 1]) for (const z of [-0.6, 0.6]) b.add(box(0.5, 1.0, 0.5), "#8d877a", M4(x, 0.5, z), jitter(0.1));
+  b.add(box(3.0, 0.4, 2.0), "#a29c8e", M4(0, 1.2, 0), jitter(0.12));
+  b.add(box(0.6, 1.1, 0.25), "#9a9486", M4(0, 1.95, -0.8), jitter(0.12));
+  return one(b);
+}
+// ---------- gerbang ghoib: the spirit gate, a dark stone gapura around a glowing veil ----------
+export function ghoibGate() {
+  const b = new Builder();
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const sz = 1.4 - i * 0.18;
+    b.add(box(sz, 0.8, sz), i % 2 ? "#3a3440" : "#2a2430", M4(s * 2.4, 0.4 + i * 0.8, 0), jitter(0.08));
+  }
+  b.add(box(5.6, 0.5, 1.0), "#2a2430", M4(0, 4.2, 0));
+  b.add(new THREE.ConeGeometry(0.6, 1.2, 4), "#3a3440", M4(0, 5.0, 0, 0, Math.PI / 4, 0));
+  for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.2, 8, 6), "#c88aff", M4(s * 2.4, 4.3, 0));
+  b.add(box(5.4, 0.15, 2.0), "#4a4250", M4(0, 0.07, 0));
+  const g = one(b);
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.6), new THREE.MeshBasicMaterial({ color: "#a86aff", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }));
+  veil.position.set(0, 2.0, 0); veil.userData.noFlash = true; veil.userData.ghoib = true; g.add(veil);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.08, 8, 32), new THREE.MeshBasicMaterial({ color: "#e0c4ff" }));
+  ring.position.set(0, 2.0, 0); ring.userData.noFlash = true; ring.userData.ghoib = true; g.add(ring);
+  const l = new THREE.PointLight("#b87aff", 4, 10, 1.6); l.position.set(0, 2.2, 0.6); g.add(l);
+  return g;
+}
