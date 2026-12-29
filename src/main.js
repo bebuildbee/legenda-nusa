@@ -431,7 +431,8 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   obj.rotation.y = rot;
   world.add(obj);
   if (!wander) obstacles.push({ x, z, r: 0.7 });
-  const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2, label: makeLabel("npc", `${name}<span class="en">${en}</span>`),
+  const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2,
+    idle: look.outfit || ["sprawl", "novice", "lean", "pray", "warrior"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], label: makeLabel("npc", `${name}<span class="en">${en}</span>`),
               wander: wander ? { home: { x, z }, r: wander, dest: null, wait: rand(1, 3) } : null };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
@@ -2246,7 +2247,7 @@ function frame(now) {
       if (w.dest) { walking = !moveToward(e.obj, w.dest.x, w.dest.z, 2.2, dt, 0.3); if (!walking) { w.dest = null; w.wait = rand(1.5, 4); } }
       else if ((w.wait -= dt) <= 0) w.dest = { x: w.home.x + rand(-w.r, w.r), z: w.home.z + rand(-w.r, w.r) };
     }
-    animateRig(e.obj, dt, { moving: walking, speed: 0.8 });
+    animateRig(e.obj, dt, { moving: walking, speed: 0.8, idleStyle: e.idle });
     if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
   }
   // Blessing timer
@@ -4154,4 +4155,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

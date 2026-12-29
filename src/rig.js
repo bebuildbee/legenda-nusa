@@ -1,6 +1,7 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
+import { headGeo, faceMesh, animeHair } from "./anime.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
@@ -110,19 +111,19 @@ export function character(o = {}) {
   // neck + head
   J.neck = grp(0, top, 0);
   J.spine.add(J.neck);
-  J.neck.add(part(cap(0.05, 0.05), skin, 0, 0.03, 0, 0));
+  J.neck.add(part(cap(TALL ? 0.058 : 0.05, 0.05), skin, 0, 0.03, 0, 0));
   const headR = tuyul ? 0.34 : 0.27;
   const HK = TALL ? 0.8 : 1;                          // head scale (face, hair and hats scale with it)
   J.head = grp(0, 0.08 + headR * 0.9 * HK, 0.01);
   J.head.scale.setScalar(HK);
   J.neck.add(J.head);
-  const headM = part(sph(headR, 24, 18), skin);
-  headM.scale.set(1, 1.04, 0.97);
+  const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
+  if (tuyul) headM.scale.set(1, 1.04, 0.97);
   J.head.add(headM);
   // ears
   [-1, 1].forEach(s => J.head.add(part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02, 0, tuyul ? 1.1 : 0)));
   face(J.head, tuyul ? -1 : look.face, headR, female, o);
-  if (!tuyul && o.hat !== "kerudung") hair(J.head, look.hair, hairM, headR);
+  if (!tuyul && o.hat !== "kerudung") animeHair(J.head, look.hair, o.hairColor || HAIR_COLORS[look.hairColor] || HAIR_COLORS[0], headR);
   hat(J.head, o, headR);
 
   // arms: shoulder -> elbow -> hand
@@ -130,15 +131,21 @@ export function character(o = {}) {
     const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale, top - 0.08, 0);
     J.spine.add(sh);
     sh.rotation.z = side * 0.12;
-    sh.add(part(sph(0.07, 12, 10), tuyul ? skin : shirt, 0, 0, 0, 0));
-    const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15;
-    sh.add(part(cap(0.052, UA), tuyul ? skin : shirt, 0, -0.04 - UA / 2, 0));
+    const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15, aw = TALL ? (female ? 0.058 : 0.066) : 0.052;
+    sh.add(part(sph(aw * 1.35, 14, 12), tuyul ? skin : shirt, 0, 0, 0, 0));                       // round shoulder
+    sh.add(part(cap(aw, UA), tuyul ? skin : shirt, 0, -0.04 - UA / 2, 0));
+    if (TALL) {                                                                                     // loose sleeve hides the thin arm
+      const sl = part(new THREE.CylinderGeometry(aw * 1.18, aw * 1.42, UA * 0.95, 14, 1, true), toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, -0.03 - UA * 0.5, 0, 1.04);
+      sh.add(sl);
+    }
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
-    el.add(part(cap(0.047, FA), skin, 0, -0.025 - FA / 2, 0));
+    el.add(part(sph(aw * 0.92, 10, 8), skin, 0, 0.01, 0, 0));                                       // elbow
+    el.add(part(new THREE.CylinderGeometry(aw * 0.92, aw * 0.72, FA + 0.03, 12), skin, 0, -0.025 - FA / 2, 0));
     const hand = grp(0, -(FA + 0.07), 0);
     el.add(hand);
-    hand.add(part(sph(0.055, 12, 10), skin, 0, 0, 0.005));
+    const palm = part(sph(0.06, 12, 10), skin, 0, -0.01, 0.005); palm.scale.set(0.85, 1.15, 0.7); hand.add(palm);
+    const thumb = part(cap(0.02, 0.04), skin, side * -0.0, -0.0, 0.04); thumb.rotation.set(0.6, 0, side * 0.5); hand.add(thumb);
     return { sh, el, hand };
   };
   const L = arm(-1), R = arm(1);
@@ -170,10 +177,16 @@ export function character(o = {}) {
     const hip = grp(side * 0.095, -0.04, 0);
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
-    hip.add(part(cap(female ? 0.066 : 0.072, thighLen), legMat, 0, -(thighLen / 2 + 0.06), 0));
+    const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
+    hip.add(part(new THREE.CylinderGeometry(tw * 1.05, tw * 0.82, thighLen + 0.12, 14), legMat, 0, -(thighLen / 2 + 0.06), 0));
+    if (TALL && legMat === pants) {                       // trouser leg, a little loose, down past the knee
+      const tr = part(new THREE.LatheGeometry([[tw * 1.1, 0.03], [tw * 1.16, -0.1], [tw * 1.08, -thighLen], [tw * 1.02, -thighLen - 0.16]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 14), toon(o.pants || "#4a5a78", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
+      hip.add(tr);
+    }
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(cap(female ? 0.055 : 0.06, shinLen), legMat, 0, -(shinLen / 2 + 0.05), 0));
+    kn.add(part(sph(tw * 0.85, 10, 8), legMat, 0, 0.01, 0, 0));
+    kn.add(part(new THREE.CylinderGeometry(sw * 1.08, sw * 0.82, shinLen + 0.08, 12), legMat, 0, -(shinLen / 2 + 0.05), 0));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
@@ -301,32 +314,8 @@ function face(head, style, r, female, o) {
     { ew: 1, eh: 0.75, tilt: 0.1, brow: -0.1, mouth: "flat", lid: true }, // Dingin
     { ew: 1.15, eh: 1.4, tilt: 0, brow: -0.15, mouth: "open" },  // Semangat
   ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
-  const iris = toon(o.eyeColor || ["#4a2c1a", "#2a3a5a", "#5a3a1a", "#3a2a1a", "#2a4a3a", "#6a2a1a"][style] || "#4a2c1a");
-  const lashM = new THREE.MeshBasicMaterial({ color: "#1c120c" }), hiM = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-  [-1, 1].forEach(s => {
-    const x = s * 0.095, ey = eyeY - 0.005;
-    const W = (female ? 0.05 : 0.046) * P.ew, H = (female ? 0.062 : 0.052) * P.eh * 0.9;
-    if (P.closed) {                        // happy closed eyes ^ ^
-      add(new THREE.TorusGeometry(0.034, 0.01, 6, 12, Math.PI), dark, x, ey, z * 0.97);
-    } else {
-      add(sph(1, 14, 10), white, x, ey, z * 0.935, W, H, 0.022, s * P.tilt);
-      add(sph(1, 14, 10), iris, x + s * 0.004, ey - H * 0.12, z * 0.965, W * 0.66, H * 0.78, 0.02, s * P.tilt);
-      add(sph(1, 10, 8), dark, x + s * 0.004, ey - H * 0.12, z * 0.985, W * 0.34, H * 0.42, 0.015);
-      add(sph(0.011, 8, 6), hiM, x - s * 0.01 - 0.004, ey + H * 0.25, z * 1.0);
-      // thick upper lash line with a flick at the outer corner
-      add(new THREE.BoxGeometry(W * 2.25, 0.013, 0.012), lashM, x, ey + H * 0.88, z * 0.975, 1, 1, 1, -s * (P.tilt * 0.6 + 0.12));
-      add(new THREE.BoxGeometry(W * 0.7, 0.01, 0.012), lashM, x + s * W * 1.05, ey + H * 0.6, z * 0.95, 1, 1, 1, -s * 0.7);
-      if (P.lid) add(sph(0.06, 12, 8), toon(o.skinColor || SKINS[(o.look || {}).skin ?? 2]), x, ey + 0.035, z * 0.95, P.ew * 0.85, 0.5, 0.5, s * P.tilt);
-    }
-    // eyebrow: thinner and higher for girls, bolder for boys
-    add(new THREE.BoxGeometry(female ? 0.06 : 0.075, female ? 0.009 : 0.015, 0.01), dark, x + s * 0.005, ey + 0.088 + (P.brow > 0 ? 0.01 : 0), z * 0.95, 1, 1, 1, -s * (P.brow + (female ? 0.05 : -0.08)));
-  });
-  // a soft nose shadow and a small mouth
-  add(sph(0.012, 8, 6), toon(new THREE.Color(o.skinColor || SKINS[(o.look || {}).skin ?? 2]).multiplyScalar(0.82).getStyle()), 0, -0.055, z * 1.0, 1, 1.2, 0.6);
-  if (P.mouth === "smile") add(new THREE.TorusGeometry(0.022, 0.006, 6, 12, Math.PI), dark, 0, -0.105, z * 0.96, 1, 0.8, 1, Math.PI);
-  else if (P.mouth === "open") add(sph(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: "#7a2a2a" }), 0, -0.11, z * 0.95, 1.2, 0.8, 0.4);
-  else add(new THREE.BoxGeometry(0.035, 0.007, 0.01), dark, 0, -0.105, z * 0.97);
-  if (female) [-1, 1].forEach(s => add(sph(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#f19a9a", transparent: true, opacity: 0.5 }), s * 0.16, -0.06, z * 0.88, 1.3, 0.7, 0.3));
+  const irisC = o.eyeColor || ["#7a4a22", "#2f4f8a", "#8a5a2a", "#5a3a22", "#2f6a4a", "#9a3a22"][style] || "#7a4a22";
+  head.add(faceMesh(r, P, irisC, female, o.skinColor || SKINS[(o.look || {}).skin ?? 2]));
   if (o.mask) {
     const m = part(new THREE.TorusGeometry(r * 0.98, 0.04, 6, 24), toon("#111111"), 0, 0.0, 0, 0);
     m.rotation.x = Math.PI / 2;
@@ -504,6 +493,21 @@ function idle(t) {
     lHip: [-0.08, 0.15, -0.09], rHip: [0.05, 0, 0.0], lKn: [0.16, 0, 0], rKn: [0.02, 0, 0],
     y: 0.006 * br - 0.008,
   };
+}
+// each job line stands its own way when relaxed
+const IDLE_KINDS = new Set(["novice", "warrior", "mage", "pray", "squat", "lean", "sprawl"]);
+function jobIdle(t, kind) {
+  const b = idle(t), br = Math.sin(t * 1.7) * 0.03;
+  const P = {
+    novice:  { lSh: [0.45, 0, -0.18], rSh: [0.45, 0, 0.18], lEl: [-1.0, 0, 0], rEl: [-1.0, 0, 0], spine: [-0.03, 0, 0], head: [0.06, Math.sin(t * 0.37) * 0.2, 0] },        // hands behind the back
+    warrior: { lSh: [-0.15, 0, -0.65], lEl: [-1.7, 0, 0], rSh: [-0.1 + br, 0, 0.18], rEl: [-0.35, 0, 0], spine: [0.0, -0.12, 0], hips: [0, 0.18, 0.05], head: [-0.04, 0.2 + Math.sin(t * 0.37) * 0.1, 0] },   // hand on the hip, chin up
+    mage:    { rSh: [-0.45, 0, 0.12], rEl: [-1.05, 0, 0], rHand: [0.1, 0, 0], lSh: [-0.5 + br, 0, 0.42], lEl: [-1.75, 0, 0], spine: [0.04, 0.1, 0], head: [0.1, -0.15, 0] },   // staff held up, hand at the chest
+    pray:    { lSh: [-0.45, 0, 0.42], rSh: [-0.45, 0, -0.42], lEl: [-1.05, 0, 0], rEl: [-1.05, 0, 0], spine: [0.06, 0, 0], head: [0.18, 0, 0], lHip: [-0.02, 0, -0.02], rHip: [0, 0, 0.02], hips: [0, 0, 0] },   // hands folded in front
+    squat:   { lSh: [-0.25, 0, -0.35], rSh: [-0.25, 0, 0.35], lEl: [-1.25, 0, 0], rEl: [-1.25, 0, 0], spine: [0.2, -0.15, 0], head: [-0.15, 0.25 + Math.sin(t * 0.6) * 0.25, 0], lKn: [0.35, 0, 0], rKn: [0.3, 0, 0], lHip: [-0.25, 0.2, -0.12], rHip: [-0.2, 0, 0.1], y: -0.05 },   // crouched, hands near the daggers, glancing around
+    lean:    { lSh: [-0.15, 0, -0.62], lEl: [-1.65, 0, 0], rSh: [0.05, 0, 0.12], rEl: [-0.2, 0, 0], hips: [0, -0.25, -0.07], spine: [-0.04, 0.25, 0.04], head: [0, -0.3, 0], lHip: [0.02, 0, -0.05], rHip: [-0.18, -0.3, 0.12], rKn: [0.2, 0, 0] },   // weight on one leg, bow down
+    sprawl:  { lSh: [-0.75, 0, 0.55], rSh: [-0.8, 0, -0.5], lEl: [-1.95, 0, 0], rEl: [-1.9, 0, 0], spine: [-0.06, 0, 0], head: [-0.08, Math.sin(t * 0.3) * 0.15, 0], lHip: [0, 0.2, -0.12], rHip: [0, -0.2, 0.12] },   // arms crossed, feet apart
+  }[kind];
+  return P ? { ...b, ...P } : b;
 }
 function walk(t, amt = 1) {
   const s = Math.sin(t), c = Math.cos(t);
@@ -772,7 +776,7 @@ export function animateRig(obj, dt, s) {
   }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
   else if (s.combat) target = combatIdle(s.style, A.t);
-  else target = idle(A.t);
+  else { const k = s.idleStyle || s.sitStyle; target = jobIdle(A.t, SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null)); }
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
   const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);
