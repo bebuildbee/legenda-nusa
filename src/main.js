@@ -506,7 +506,7 @@ function spawnMonster(kind, xr, zr, at = null) {
     type: "monster", kind, def, obj, hp: def.hp, maxHp: def.hp, state: "idle", target: null,
     home: { x, z }, range: [xr, zr], dest: null, wait: rand(1, 4), atkTimer: 0, anim: 0, hurt: 0,
     height: obj.userData.height ? obj.userData.height + 0.25 : 1.35,
-    label: makeLabel(def.boss ? "boss" : "", `${def.boss ? "★ " : ""}${def.name} <small>Lv${def.lv}</small><span class="en">${def.en}</span><div class="mhp"><i style="width:100%"></i></div>`),
+    label: makeLabel(def.boss ? "boss" : def.aggressive ? "aggr" : "", `${def.boss ? "★ " : ""}${def.name} <small>Lv${def.lv}</small><span class="en">${def.en}</span><div class="mhp"><i style="width:100%"></i></div>`),
   };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
