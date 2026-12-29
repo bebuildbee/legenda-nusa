@@ -5,7 +5,7 @@ import * as THREE from "./lib/three.min.js";
 import { SOFT } from "./paint.js";
 import ART from "./art_weapons.json";
 export { ART };
-const THICK = { golok: 0.034, spear: 0.042, bow: 0.04, sword: 0.03, dagger: 0.026, staff: 0.045, axe: 0.04, mace: 0.05 };
+const THICK = { knuckle: 0.05, claw: 0.03, lute: 0.06, pouch: 0.05, hammer: 0.05, golok: 0.034, spear: 0.042, bow: 0.04, sword: 0.03, dagger: 0.026, staff: 0.045, axe: 0.04, mace: 0.05 };
 const loader = new THREE.TextureLoader(), geoCache = new Map(), matCache = new Map();
 function material(id) {
   if (!matCache.has(id)) {

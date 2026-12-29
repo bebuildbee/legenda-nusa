@@ -266,12 +266,20 @@ function derivedGlyph(id, it) {
 
 const cache = new Map();
 // kind: item type or job id; item: the item (for the many database items without a hand-drawn glyph)
+// painted item icons (art/icons/<id>.png): shown inside the usual frame, and used as-is for items on the ground
+import ART_ICONS from "./art_icons.json";
+const PAINTED = new Set(ART_ICONS);
+export const hasPainted = id => PAINTED.has(id);
 export function iconSVG(id, kind, item) {
   const key = id + "|" + kind;
+  if (!cache.has(key) && PAINTED.has(id) && kind !== "card") {
+    const [a, b] = BG[kind] || BG.etc;
+    cache.set(key, frame(a, b, `<image href="art/icons/${id}.png" x="4" y="4" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`));
+  }
   if (!cache.has(key)) {
     const [a, b] = BG[kind] || BG.etc;
     cache.set(key, frame(a, b, GLYPH[id] || derivedGlyph(id, item) || GLYPH._empty));
   }
   return cache.get(key);
 }
-export const iconURL = (id, kind, item) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSVG(id, kind, item));
+export const iconURL = (id, kind, item) => PAINTED.has(id) && kind !== "card" ? "art/icons/" + id + ".png" : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSVG(id, kind, item));

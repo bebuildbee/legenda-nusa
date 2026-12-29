@@ -450,12 +450,18 @@ export function lootDrop(iconUrl) {
       t.colorSpace = THREE.SRGBColorSpace;
       texCache.set(iconUrl, t);
     }
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(iconUrl), depthWrite: false }));
-    sp.scale.set(0.55, 0.55, 1);
-    sp.position.y = 0.95;
+    const painted = !iconUrl.startsWith("data:");
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(iconUrl), depthWrite: false, alphaTest: painted ? 0.2 : 0 }));
+    sp.scale.set(painted ? 0.52 : 0.55, painted ? 0.52 : 0.55, 1);
+    sp.position.y = painted ? 0.26 : 0.95;
     sp.userData.noFlash = true;
     g.add(sp);
     g.userData.icon = sp;
+    if (painted) {                                  // RO style: the item itself lies on the ground, with a soft shadow
+      const sh = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.22, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.userData.noFlash = true; g.add(sh);
+      return g;
+    }
   }
   const bag = new THREE.Mesh(sphere(0.2, 10, 8), mat("#c9a35a", { emissive: "#6b4a10", emissiveIntensity: .5 }));
   bag.position.y = 0.2;
