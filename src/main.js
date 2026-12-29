@@ -636,7 +636,7 @@ function nearestOnScreen(cx, cy, radius) {
 const pickBtn = document.createElement("button");
 pickBtn.id = "pickBtn"; pickBtn.textContent = "Ambil · Pick Up";
 const atkBtn = document.createElement("button");
-atkBtn.id = "atkBtn"; atkBtn.innerHTML = `<svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 20l4-4M6 14l4 4M9 15L20 4V3h-1L8 14" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Serang</span>`;
+atkBtn.id = "atkBtn"; atkBtn.innerHTML = `<svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 20l4-4M6 14l4 4M9 15L20 4V3h-1L8 14" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-id="Serang" data-en="Attack">Serang</span>`;
 document.body.append(pickBtn, atkBtn);
 const touchUI = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
 const PICK_R = 3.2;
@@ -659,13 +659,48 @@ function attackNearest() {
   standUp(); player.support = null; player.cast = null;
   player.target = best; player.dest = null;
 }
+// the attack button's size and place can be changed in Settings (saved on this device)
+const ATK_KEY = "ln-atkbtn";
+let atkCfg = (() => { try { return JSON.parse(localStorage.getItem(ATK_KEY)) || {}; } catch { return {}; } })();
+let atkEdit = null;
+function applyAtkBtn() {
+  const k = (atkCfg.size || 100) / 100;
+  atkBtn.style.width = atkBtn.style.height = Math.round(78 * k) + "px";
+  atkBtn.style.fontSize = Math.round(12 * k) + "px";
+  const svg = atkBtn.querySelector("svg"); svg.setAttribute("width", Math.round(34 * k)); svg.setAttribute("height", Math.round(34 * k));
+  if (atkCfg.right != null) { atkBtn.style.right = atkCfg.right + "px"; atkBtn.style.bottom = atkCfg.bottom + "px"; }
+  else { atkBtn.style.right = ""; atkBtn.style.bottom = ""; }
+}
+function saveAtk() { try { localStorage.setItem(ATK_KEY, JSON.stringify(atkCfg)); } catch {} }
+applyAtkBtn();
+function startAtkEdit() {
+  document.querySelectorAll(".panel.open").forEach(w => w.classList.remove("open"));
+  atkEdit = { bar: document.createElement("div") };
+  atkEdit.bar.id = "atkEditBar";
+  atkEdit.bar.innerHTML = `${bi("Geser tombol Serang ke tempat yang nyaman.", "Drag the Attack button where you like it.", " (", ")")}<button id="atkEditDone">${bi("Selesai", "Done", " (", ")")}</button>`;
+  document.body.appendChild(atkEdit.bar);
+  atkBtn.classList.add("editing");
+  $("atkEditDone").onclick = () => { atkEdit.bar.remove(); atkEdit = null; atkBtn.classList.remove("editing"); saveAtk(); toggleWin("setWin"); };
+}
+atkBtn.addEventListener("pointermove", ev => {
+  if (!atkEdit || !atkEdit.drag) return;
+  const w = atkBtn.offsetWidth;
+  atkCfg.right = Math.round(Math.min(innerWidth - w, Math.max(0, innerWidth - ev.clientX - w / 2)));
+  atkCfg.bottom = Math.round(Math.min(innerHeight - w, Math.max(0, innerHeight - ev.clientY - w / 2)));
+  applyAtkBtn();
+});
+atkBtn.addEventListener("pointerup", () => { if (atkEdit) atkEdit.drag = false; });
 for (const [b, f] of [[pickBtn, pickUpNearby], [atkBtn, attackNearest]]) {
-  b.addEventListener("pointerdown", ev => { ev.stopPropagation(); ev.preventDefault(); f(); });
+  b.addEventListener("pointerdown", ev => {
+    ev.stopPropagation(); ev.preventDefault();
+    if (b === atkBtn && atkEdit) { atkEdit.drag = true; atkBtn.setPointerCapture(ev.pointerId); return; }
+    f();
+  });
   b.addEventListener("contextmenu", ev => ev.preventDefault());
 }
 function phoneButtonsTick() {
   const on = touchUI && P && player.obj && !document.body.classList.contains("titling");
-  atkBtn.style.display = on ? "flex" : "none";
+  atkBtn.style.display = on || atkEdit ? "flex" : "none";
   pickBtn.style.display = on && !player.dead && lootNear().length ? "block" : "none";
 }
 
@@ -3631,6 +3666,8 @@ function insertCard(card, key) {
     }], ["Batal (Cancel)", null]]);
 }
 const closeWin = id => $(id).classList.remove("open");
+// one text in both languages: the chosen language shows alone, Mixed shows both
+const bi = (id, en, a = " · ", b = "") => `<span data-id="${id}" data-en="${en}">${id}${a}${en}${b}</span>`;
 function renderSettings() {
   const w = $("setWin"), L = getLang();
   const opt = (v, t, sub) => `<label class="list-row nolang" style="cursor:pointer"><input type="radio" name="lang" value="${v}" ${L === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`;
@@ -3638,15 +3675,18 @@ function renderSettings() {
     opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English · as it is now") +
     opt("id", "Bahasa Indonesia", "Semua nama dan teks dalam Bahasa Indonesia") +
     opt("en", "English", "Every name and text in English") +
-    `<div class="sep"></div><p><b>Suara · Sound</b></p>` +
+    `<div class="sep"></div><p><b>${bi("Suara", "Sound")}</b></p>` +
     `<label class="list-row"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
     `<label class="list-row"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
-    `<div class="sep"></div><p><b>Grafis · Graphics</b></p>` +
-    [["auto", "Otomatis (Auto)", `menyesuaikan perangkat · now: ${({ high: "Tinggi", med: "Sedang", low: "Ringan" })[gfxLevel()]}`],
-     ["high", "Tinggi (High)", "bayangan tajam, layar tajam · sharpest, for computers"],
-     ["med", "Sedang (Medium)", "untuk tablet dan HP baru · tablets and newer phones"],
-     ["low", "Ringan (Low)", "paling lancar, tanpa bayangan · smoothest, no shadows"]].map(([v, t, sub]) =>
+    `<div class="sep"></div><p><b>${bi("Grafis", "Graphics")}</b></p>` +
+    [["auto", bi("Otomatis", "Auto", " (", ")"), bi(`menyesuaikan perangkat · sekarang: ${({ high: "Tinggi", med: "Sedang", low: "Ringan" })[gfxLevel()]}`, `fits your device · now: ${({ high: "High", med: "Medium", low: "Low" })[gfxLevel()]}`)],
+     ["high", bi("Tinggi", "High", " (", ")"), bi("bayangan dan layar paling tajam, untuk komputer", "sharpest shadows and screen, for computers")],
+     ["med", bi("Sedang", "Medium", " (", ")"), bi("untuk tablet dan HP baru", "for tablets and newer phones")],
+     ["low", bi("Ringan", "Low", " (", ")"), bi("paling lancar, tanpa bayangan", "smoothest, no shadows")]].map(([v, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="radio" name="gfx" value="${v}" ${gfxChoice === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
+    `<div class="sep"></div><p><b>${bi("Tombol Serang", "Attack button")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
+    `<label class="list-row"><span class="nm">${bi("Ukuran", "Size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
+    `<div class="list-row" style="gap:6px"><button id="atkMove">✥ ${bi("Atur posisi", "Move", " (", ")")}</button><button id="atkReset">↺ ${bi("Kembalikan", "Reset", " (", ")")}</button></div>` +
     `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
   w.querySelectorAll("input[name=gfx]").forEach(r => r.onchange = () => {
@@ -3656,6 +3696,9 @@ function renderSettings() {
     log(needReload ? "Grafis diubah. Muat ulang halaman untuk tepi yang halus. (Graphics changed. Reload for smooth edges.)" : "Grafis diubah. (Graphics changed.)", "sys");
     renderSettings();
   });
+  $("atkSize").oninput = e => { atkCfg.size = +e.target.value; $("atkSizeV").textContent = atkCfg.size + "%"; applyAtkBtn(); saveAtk(); };
+  $("atkMove").onclick = startAtkEdit;
+  $("atkReset").onclick = () => { atkCfg = {}; saveAtk(); applyAtkBtn(); renderSettings(); };
   $("logoutBtn2").onclick = logout;
   $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
   $("volSfx").oninput = e => { setVolume("sfx", e.target.value / 100); sfx("pickup"); };
