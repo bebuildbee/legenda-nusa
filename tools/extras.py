@@ -200,7 +200,7 @@ SOURCE_DROPS = [
     ("tuyul", "koin_kuno", 0.30), ("preman_pasar", "gesper_besi", 0.20), ("bos_preman_terminal", "rantai_besi", 0.25),
     ("babi_hutan", "taring_babi", 0.30), ("ular_sanca", "sisik_ular", 0.30), ("kepiting_pantai", "capit", 0.30),
     ("kepiting_raksasa", "mutiara", 0.02), ("siluman_ular", "mutiara", 0.02),
-    ("kuntilanak", "kain_kafan", 0.20), ("kuntilanak", "rambut_kunti", 0.25), ("ratu_kuntilanak", "rambut_kunti", 0.40),
+    ("pocong", "kain_kafan", 0.30), ("kuntilanak", "kain_kafan", 0.10), ("kuntilanak", "rambut_kunti", 0.25), ("ratu_kuntilanak", "rambut_kunti", 0.40),
     ("badak_lava", "batu_lava", 0.30), ("arca_hidup", "pecahan_arca", 0.30),
     ("naga_candi", "sisik_naga", 0.20), ("naga_antaboga", "sisik_naga", 0.50), ("garuda_muda", "bulu_garuda", 0.20), ("garuda", "bulu_garuda", 0.50),
     ("leak", "topeng_kayu", 0.01), ("buto_ijo", "mahkota_buto", 0.01), ("bajak_laut", "baju_rantai", 0.01), ("garuda", "zirah_garuda", 0.01),
