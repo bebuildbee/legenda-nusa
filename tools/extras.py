@@ -230,3 +230,9 @@ field_mon("kuda_sembrani", "Kuda Sembrani", "Sembrani Winged Horse", "Savana & P
           4.62, 1.1, 2900, 2170, False, "Gallops and glides on white wings · rear-up kick",
           [["bulu_elang", 0.5], ["bulu_ayam", 0.2], ["jamu_kuning", 0.05], ["jamu_ajaib", 0.02], ["selendang_bidadari", 0.002], ["bijih_besi", 0.1]],
           ("jimat_kuda_sembrani", "Jimat Kuda Sembrani", "Shoes", "shoes", {"agi": 2, "flee": 8}, "+2 AGI, +8 FLEE"))
+
+# ---------- Daun Kehidupan (Leaf of Life): brings a fallen player back on the spot (Dec 2026) ----------
+item("daun_kehidupan", name="Daun Kehidupan", en="Leaf of Life", type="use", use="revive", price=5000, sell=1000, shop=True, w=1,
+     desc="Use it next to a fallen player to bring them back on the spot with 30% HP. Cannot be used on yourself.")
+for mid, ch in [("orang_bunian", 0.02), ("cendrawasih", 0.015), ("kuda_sembrani", 0.02), ("macan_siliwangi", 0.01), ("arca_hidup", 0.01), ("ikan_duyung", 0.01)]:
+    if mid in monsters: monsters[mid]["drops"].append(["daun_kehidupan", ch])

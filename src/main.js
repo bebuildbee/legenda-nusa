@@ -1581,6 +1581,16 @@ function useItem(id) {
       player.obj.position.set(x, 0, z); fx.sparkles(player.obj, "#b06bff", 20, 1.2);
     }
     else if (it.use === "tame") { tameWith(id); return; }
+    else if (it.use === "revive") {                     // Daun Kehidupan: bring back the nearest fallen player
+      if (player.dead) return log("Daun Kehidupan tidak bisa dipakai untuk dirimu sendiri. (You can't use it on yourself.)", "sys");
+      const fallen = entities.filter(e => e.type === "pc" && e.dead && distTo(e.obj, player.obj) < 8).sort((a, b) => distTo(a.obj, player.obj) - distTo(b.obj, player.obj));
+      if (!fallen.length) return log("Tidak ada pemain yang pingsan di dekatmu. (No fallen player near you: stand next to them.)", "sys");
+      const t = fallen[0];
+      removeItem(id, 1);
+      player.obj.rotation.y = Math.atan2(t.obj.position.x - player.obj.position.x, t.obj.position.z - player.obj.position.z);
+      startAction("bless", 0.8, [[0.45, () => { NET.send({ t: "aid", to: t.netId, kind: "revive" }); fx.sparkles(t.obj, "#9aff8a", 26, 1.4); sfx("heal"); }]]);
+      log(`Kamu memakai Daun Kehidupan pada ${t.name}. (You used a Leaf of Life on ${t.name}.)`, "sys");
+    }
     else if (it.use === "cure") {
       removeItem(id, 1); player.buffs.poison && endBuff("poison", true);
       floatText(headPos(player), "Sembuh!", "heal"); fx.sparkles(player.obj, "#7dff7a", 14, 0.8);
@@ -3148,6 +3158,14 @@ Object.assign(NET.handlers, {
     }
   },
   aid(msg) {
+    if (msg.kind === "revive") {                        // someone used a Daun Kehidupan on you
+      if (!player.dead) return;
+      stopRevive(); closeDialog(); reviveHere();
+      const D = derived(); P.hp = Math.max(1, Math.ceil(D.maxHp * 0.3)); P.sp = Math.max(P.sp, Math.ceil(D.maxSp * 0.3));
+      log(`${msg.from} menghidupkanmu dengan Daun Kehidupan! (${msg.from} revived you with a Leaf of Life!)`, "party");
+      fx.sparkles(player.obj, "#9aff8a", 30, 1.5); updateHud(); save();
+      return;
+    }
     if (msg.kind === "buff" && SKILLS[msg.skill]) { applyBuff(msg.skill, msg.lv, false); log(`${msg.from}: ${SKILLS[msg.skill].name} untukmu!`, "party"); return; }
     if (player.dead) return;
     if (msg.kind === "heal") { P.hp = Math.min(derived().maxHp, P.hp + msg.amt); floatText(headPos(player), "+" + msg.amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); }

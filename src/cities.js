@@ -29,7 +29,7 @@ export const CITY_FOLK = {
 // consumables: potions first (HP, then SP), then food and drinks, cures, buffs and travel items
 export function consumableRank(it, id = "") {
   if (it.type === "heal") return /^jamu_/.test(id) ? (it.sp && !it.hp ? 1 : 0) : 2;
-  return { cure: 3, buff: 4, teleport: 5, home: 6, escape: 7 }[it.use] ?? 8;
+  return { cure: 3, buff: 4, revive: 5, teleport: 6, home: 7, escape: 8 }[it.use] ?? 9;
 }
 const healAmount = it => (it.hp || 0) + (it.sp || 0) * 2 || it.price;
 
@@ -41,7 +41,7 @@ export function buildShops(ITEMS, PETS) {
   const inTier = ([a, b]) => it => (it.reqLv || 0) >= a && (it.reqLv || 0) <= b;
   const WEAPON = it => it.type === "weapon", ARMOR = it => ["armor", "shield", "garment", "shoes"].includes(it.type), HEAD = it => ["head", "mid", "low", "acc"].includes(it.type);
   const POTIONS = ["jamu_kunyit", "jamu_kencur", "air_kelapa", ...db(it => it.type === "heal" || it.use === "cure" || it.use === "buff")];
-  const SNACKS = ["pisang", "kue_lapis", "es_dawet", ...db(it => it.type === "use" && ["home", "teleport", "escape"].includes(it.use))];
+  const SNACKS = ["pisang", "kue_lapis", "es_dawet", ...db(it => it.type === "use" && ["home", "teleport", "escape", "revive"].includes(it.use))];
   const S = {
     jamu:     { who: "Mbok Jamu", where: "Kota Nusa", items: cons(POTIONS) },
     kue:      { who: "Nenek Kue", where: "Kota Nusa", items: cons(SNACKS) },

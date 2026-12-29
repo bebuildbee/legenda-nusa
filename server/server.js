@@ -515,7 +515,7 @@ function handle(c, msg) {
 
     case "aid": {
       const o = clients.get(msg.to);
-      if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
+      if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff", "revive"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
       return;
     }
     case "run": {
