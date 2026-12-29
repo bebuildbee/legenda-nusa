@@ -3,6 +3,8 @@
 import * as THREE from "./lib/three.min.js";
 import { character, toon } from "./rig.js";
 import { macanSiliwangi, kudaSembrani } from "./mounts.js";
+import { orangutan } from "./apes.js";
+const scaled = (o, k) => { o.scale.setScalar(k); return o; };
 import * as M from "./models.js";
 import { LOOKS } from "./monster_looks.js";
 import { buildBody } from "./bodies.js";
@@ -552,7 +554,7 @@ const SPEC = {
   buaya_muara: () => lizard("#4a5a3a", 1.7, true),
   rangkong: () => bird({ body: "#1a1a1a", belly: "#f4f4f4", beakC: "#f2c230", casque: "#e8443a", beak: 0.9, beakW: 0.2, r: 0.36, legH: 0.25, tail: 1.2, tailC: "#f4f4f4" }),
   bekantan: () => { const m = monkey("#c9804a", "#e8b080", 1.2); m.userData.parts.headG.add(part(sph(0.08, 8, 6), "#e8906a", 0, -0.02, 0.32, 0)); return m; },
-  orangutan: () => rigM(furry("#c0601a", "#7a4a2a", 1.35)),
+  orangutan: () => scaled(orangutan({ flanges: true }), 1.0),
   beruang_madu: () => { const q = quadruped({ ears: "round", tail: "stub", predator: true, nose: true,  body: "#1a1614", belly: "#f2c230", len: 0.75, legH: 0.35, wid: 0.36, head: 0.28, snout: 0.12, snoutC: "#c9a878", legR: 0.09 }); return q; },
   tapir: () => quadruped({ ears: "side", tail: "stub", hooves: true,  body: "#1a1614", belly: "#f2efe6", len: 1.0, legH: 0.45, wid: 0.4, head: 0.28, snout: 0.25, legR: 0.09 }),
   badak_bercula: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true, prey: true,  body: "#7a7268", len: 1.3, legH: 0.5, wid: 0.55, head: 0.38, snout: 0.2, legR: 0.13, headUp: 0.6 }), "#d8d0c0", 0.5, "rhino"),
@@ -602,10 +604,10 @@ const SPEC = {
   siluman_ular: () => { const s = snake({ n: 14, r: 0.26, color: "#2f6a5a", band: "#d9b25a", crest: "#d9b25a", eye: "#ff3a2a" }); return s; },
   orang_bunian: () => rigM({ shirt: "#6abf8a", pants: "#4a9a6a", skinColor: "#c8e8d0", look: { gender: "f", hair: 3, hairColor: 8, face: 2 } }, (J, c) => c.traverse(o => { if (o.material?.isMeshToonMaterial) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.7; } })),
   kuyang: () => floatHead({ skin: "#d8b89a", hair: "#141010", long: true, eye: "#ff3a2a", wisps: "#ff6a8a" }),
-  mawas: () => rigM(furry("#8a4a1a", "#5a3a2a", 1.6)),
+  mawas: () => scaled(orangutan({ hair: "#9a4a14", deep: "#6a2a0a", flanges: true }), 1.25),
   hantu_pemburu: () => rigM({ shirt: "#3a4a3a", pants: "#2a3a2a", skinColor: "#b8c0b0", hat: "caping", look: { gender: "m", hair: 7, hairColor: 0, face: 4 }, weapon: "stick", angry: true }, (J, c) => c.traverse(o => { if (o.material?.isMeshToonMaterial) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.65; } })),
   buaya_putih: () => lizard("#e8e8e0", 1.8, true, "#ff3a2a"),
-  orang_pendek: () => rigM(furry("#6a4a2a", "#8a6a4a", 0.75)),
+  orang_pendek: () => scaled(orangutan({ hair: "#6a4a2a", deep: "#4a3220", face: "#5a4638", faceLight: "#7a6252" }), 0.85),
   palasik: () => floatHead({ skin: "#c9a07a", hair: "#2a2010", eye: "#d23aff", wisps: "#a06aff" }),
   cindaku: () => rigM({ shirt: "#e07a1a", pants: "#e07a1a", skinColor: "#e8a050", angry: true, look: { gender: "m", hair: 1, hairColor: 3, face: 5 }, scale: 1.3 }, J => [-1, 1].forEach(s => J.head.add(part(sph(0.07, 8, 6), "#e07a1a", s * 0.2, 0.25, 0)))),
   harimau_jadi_jadian: () => stripes(cat(quadruped({ body: "#6a4a3a", belly: "#c9b89a", len: 1.2, legH: 0.5, wid: 0.35, head: 0.32, legR: 0.1, eye: "#ff3aff" })), "#1a1018"),
@@ -619,7 +621,7 @@ const SPEC = {
   batara_kala: () => rigM({ shirt: "#3a6a3a", pants: "#1c1c1e", skinColor: "#3a7a3a", sash: "#d9b25a", angry: true, look: { gender: "m", hair: 7, hairColor: 0, face: 1 }, scale: 2.6 }, J => { [-1, 1].forEach(s => J.head.add(part(new THREE.ConeGeometry(0.035, 0.16, 5), "#ffffff", s * 0.09, -0.13, 0.24, 0).rotateX(Math.PI))); J.head.add(part(new THREE.TorusGeometry(0.28, 0.04, 6, 20), "#d9b25a", 0, 0.14, 0, 0).rotateX(Math.PI / 2)); }),
   nyi_roro_kidul: () => rigM({ shirt: "#1f7f4a", pants: "#1f7f4a", robe: "#16603a", skinColor: "#e8b88a", look: { gender: "f", hair: 5, hairColor: 0, face: 2 }, scale: 1.6, sash: "#d9b25a", weapon: "tongkat_sihir" }, J => J.head.add(part(new THREE.TorusGeometry(0.25, 0.035, 6, 18), "#d9b25a", 0, 0.2, 0, 0).rotateX(Math.PI / 2))),
   rangda: () => rigM({ shirt: "#f2efe6", pants: "#1c1c1e", robe: "#3a1a2a", skinColor: "#d8d0c0", angry: true, look: { gender: "f", hair: 7, hairColor: 5, face: 4 }, scale: 1.7 }, J => { longHair(J, 1.4); [-1, 1].forEach(s => J.head.add(part(new THREE.ConeGeometry(0.04, 0.2, 5), "#ffffff", s * 0.1, -0.15, 0.24, 0).rotateX(Math.PI))); J.head.add(part(cap(0.05, 0.3), "#d6332a", 0, -0.28, 0.24, 0)); }),
-  raja_mawas: () => rigM(furry("#6a3a10", "#4a2a1a", 2.2), J => J.head.add(part(new THREE.TorusGeometry(0.26, 0.03, 6, 18), "#d9b25a", 0, 0.2, 0, 0).rotateX(Math.PI / 2))),
+  raja_mawas: () => scaled(orangutan({ hair: "#7a3a0e", deep: "#4a2008", flanges: true, crown: () => { const c = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.025, 6, 18), toon("#d9b25a")); c.rotation.x = Math.PI / 2; c.position.y = 0.2; return c; } }), 1.6),
   begu_ganjang_raksasa: () => rigM(ghostF("#0e0e14", 2.6), J => { longHair(J, 1.2); J.lEl.scale.y = J.rEl.scale.y = 2.0; J.spine.scale.y = 1.4; }),
   garuda: () => monsterBody("garuda"),
   naga_antaboga: () => { const s = snake({ n: 20, r: 0.45, color: "#2f6a4a", band: "#d9b25a", crest: "#e8443a", whisker: true, eye: "#ffcc33" }); K.crown(s.userData.parts.headG, 0.5); return s; },

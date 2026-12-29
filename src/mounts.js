@@ -6,16 +6,16 @@ import * as THREE from "./lib/three.min.js";
 import { paint, SOFT, outlineMat, inflate, band, limb } from "./paint.js";
 
 const TAU = Math.PI * 2;
-function part(geo, mat, x = 0, y = 0, z = 0, ol = 0.009) {
+export function part(geo, mat, x = 0, y = 0, z = 0, ol = 0.009) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true;
   if (ol) { if (!geo.attributes.normal) geo.computeVertexNormals(); const o = new THREE.Mesh(inflate(geo, ol), outlineMat(mat)); o.userData.noFlash = true; o.raycast = () => {}; m.add(o); }
   return m;
 }
-const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
+export const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 const sm = t => t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 // a smooth profile through [t, value] keys
-const curve = keys => t => { for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [t0, a] = keys[i - 1], [t1, b] = keys[i]; return lerp(a, b, sm((t - t0) / (t1 - t0))); } return keys[keys.length - 1][1]; };
+export const curve = keys => t => { for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) { const [t0, a] = keys[i - 1], [t1, b] = keys[i]; return lerp(a, b, sm((t - t0) / (t1 - t0))); } return keys[keys.length - 1][1]; };
 // a body lofted along z: half-width w(t), half-height h(t), centre height y(t), t = 0 at the tail end, 1 at the chest
 function loft(len, w, h, y, us = 40, vs = 30, flat = 0.15) {
   const g = band((u, v) => {
@@ -27,7 +27,7 @@ function loft(len, w, h, y, us = 40, vs = 30, flat = 0.15) {
   return g;
 }
 // a tube along a list of points with radii (neck, tail)
-function tube(pts, radii, seg = 16) {
+export function tube(pts, radii, seg = 16) {
   const curveP = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
   const n = 24, frames = curveP.computeFrenetFrames(n, false), pos = [], idx = [], uv = [];
   for (let i = 0; i <= n; i++) {
@@ -39,7 +39,7 @@ function tube(pts, radii, seg = 16) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return g;
 }
-const ell = (rx, ry, rz, w = 24, h = 16) => { const g = new THREE.SphereGeometry(1, w, h); g.scale(rx, ry, rz); return g; };
+export const ell = (rx, ry, rz, w = 24, h = 16) => { const g = new THREE.SphereGeometry(1, w, h); g.scale(rx, ry, rz); return g; };
 
 // painted fur with stripes (u around the body, v along it); the belly side stays light
 const stripeCache = new Map();
@@ -72,7 +72,7 @@ function stripeFur(base, belly, stripe, count = 11) {
 
 // ================================================================ Macan Siliwangi
 // a lofted body with separate back and belly lines (straight back, tucked waist, deep chest)
-function loft2(len, w, top, bot, y, us = 40, vs = 32) {
+export function loft2(len, w, top, bot, y, us = 40, vs = 32) {
   const g = band((u, v) => {
     const t = v, a = u * TAU, z = -len / 2 + t * len, end = Math.sin(Math.PI * t) ** 0.3;
     const s = Math.sin(a), c = Math.cos(a);
@@ -82,7 +82,7 @@ function loft2(len, w, top, bot, y, us = 40, vs = 32) {
   return g;
 }
 // a jointed leg: [length, base angle] per segment, radii per joint; returns the pivot (animated) group
-function jointLeg(x, y, z, segs, mat, footMat, foot) {
+export function jointLeg(x, y, z, segs, mat, footMat, foot) {
   const pivot = grp(x, y, z);
   let parent = pivot;
   segs.forEach(([len, ang, r0, r1, m], i) => {
