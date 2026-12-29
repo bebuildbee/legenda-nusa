@@ -1,7 +1,7 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
-import { headGeo, faceMesh, animeHair } from "./anime.js";
+import { headGeo, faceMesh, animeHair, headShape } from "./anime.js";
 import { paint, outlineMat, inflate, limb, smoothLathe } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
@@ -326,10 +326,12 @@ function face(head, style, r, female, o) {
   ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
   const irisC = o.eyeColor || ["#7a4a22", "#2f4f8a", "#8a5a2a", "#5a3a22", "#2f6a4a", "#9a3a22"][style] || "#7a4a22";
   head.add(faceMesh(r, P, irisC, female, o.skinColor || SKINS[(o.look || {}).skin ?? 2]));
-  if (o.mask) {
-    const m = part(new THREE.TorusGeometry(r * 0.98, 0.04, 6, 24), toon("#111111"), 0, 0.0, 0, 0);
-    m.rotation.x = Math.PI / 2;
-    head.add(m);
+  if (o.mask) {                                     // cloth over the nose and mouth, tied behind (assassin)
+    const g = new THREE.SphereGeometry(r * 1.035, 40, 20, Math.PI / 2 - 1.45, 2.9, Math.PI * 0.6, Math.PI * 0.27), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); headShape(v, r); p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals();
+    head.add(part(g, toon(o.maskColor || "#2a2426", { side: THREE.DoubleSide }), 0, 0, 0, 1.03));
+    const knot = part(new THREE.SphereGeometry(0.035, 14, 10), toon(o.maskColor || "#2a2426"), 0, -r * 0.25, -r * 0.98, 1.03); head.add(knot);
   }
 }
 

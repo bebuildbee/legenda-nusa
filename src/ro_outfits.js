@@ -4,7 +4,8 @@
 import * as THREE from "./lib/three.min.js";
 import { limb, smoothLathe, band, bustK } from "./paint.js";
 
-export const RO_JOBS = new Set(["swordsman", "mage", "acolyte", "thief", "archer", "merchant"]);
+export const RO_JOBS = new Set(["swordsman", "mage", "acolyte", "thief", "archer", "merchant",
+  "hero", "knight", "assassin", "rogue", "hunter", "bard", "wizard", "seer", "priest", "monk", "blacksmith", "alchemist"]);
 // job lines share one colour theme: 1st job and both 2nd jobs
 export const LINE_OF = { swordsman: "swordsman", hero: "swordsman", knight: "swordsman", thief: "thief", assassin: "thief", rogue: "thief",
   archer: "archer", hunter: "archer", bard: "archer", mage: "mage", wizard: "mage", seer: "mage", acolyte: "acolyte", priest: "acolyte", monk: "acolyte",
@@ -49,6 +50,18 @@ export const RO_BASE = {
   thief:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2a2220", bareArms: true, robe: null, sash: null, noSkirt: true }),
   archer:    (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#4a3020", robe: null, sash: null, noSkirt: true }),
   merchant:  (f, Q) => ({ shirt: Q.light, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null }),
+  hero:       (f, Q) => ({ shirt: Q.dark, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
+  knight:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
+  assassin:   (f, Q) => ({ maskColor: shade(Q.main, 0.7), shirt: shade(Q.main, 0.8), pants: shade(Q.main, 0.7), shoes: "#201a18", bareArms: true, robe: null, sash: null, noSkirt: true }),
+  rogue:      (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#2a2220", robe: null, sash: null, noSkirt: true }),
+  hunter:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null, noSkirt: true }),
+  bard:       (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null, noSkirt: true }),
+  wizard:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#22181e", robe: null, sash: null }),
+  seer:       (f, Q) => ({ shirt: Q.light, sleeve: Q.dark, pants: Q.pants, shoes: "#22181e", robe: null, sash: null }),
+  priest:     (f, Q) => ({ shirt: Q.light, pants: shade(Q.light, 0.85), shoes: "#3a2a20", robe: null, sash: null }),
+  monk:       (f, Q) => ({ shirt: Q.main, pants: Q.light, shoes: "#2a1a16", bareArms: true, robe: null, sash: null, noSkirt: true }),
+  blacksmith: (f, Q) => ({ shirt: Q.light, pants: Q.pants, shoes: "#2a1c12", bareArms: true, robe: null, sash: null, noSkirt: true }),
+  alchemist:  (f, Q) => ({ shirt: Q.main, sleeve: Q.light, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null }),
 };
 
 const TAU = Math.PI * 2;
@@ -148,6 +161,41 @@ export function dressRO(job, J, h, c) {
       t.rotation.set(0.45, 0, rz); t.scale.set(1.5, 1, 0.5); J.neck.add(t);
     });
   };
+
+  // a long cape from the shoulders, open at the front
+  const cape = (mat, len = 0.85, rim = null, width = 1.05) => {
+    const m = part(band((u, v) => {
+      const phi = Math.PI + (u - 0.5) * 2 * width * (1 + 0.15 * v), r = lerp(0.2, 0.34, Math.sqrt(v)), y = c.top - 0.03 - len * v;
+      return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.82 - 0.02 - 0.05 * v];
+    }, 36, 16), mat, 0, 0, 0, 1.03);
+    J.spine.add(m);
+    if (rim) J.spine.add(part(band((u, v) => { const phi = Math.PI + (u - 0.5) * 2 * width * 1.15, r = 0.343, y = c.top - 0.03 - len + (v - 0.5) * 0.028; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.82 - 0.07]; }, 36, 2), rim, 0, 0, 0, 0));
+    return m;
+  };
+  // a panel round part of the torso: centre angle phiC (0 = front, PI = back), half width hw
+  const panel = (y0, y1, push, mat, phiC = 0, hw = 0.5, outline = 1.03) => onTorso(part(band((u, v) => {
+    const y = lerp(y1, y0, v), phi = phiC + (u - 0.5) * 2 * hw, r = torsoR(y) + push;
+    let x = Math.sin(phi) * r, z = Math.cos(phi) * r, yy = y;
+    if (F && z > 0) { const k = bustK(x, y); z += 0.085 * k * (1 + push * 4); yy -= 0.01 * k; }
+    return [x, yy, z];
+  }, 16, 12), mat, 0, 0, 0, outline));
+  // a cloth panel hanging from the hips (tabard, loincloth, coat tail)
+  const hipPanel = (y0, y1, r0, r1, mat, phiC = 0, hw = 0.45, point = 0) => {
+    const m = part(band((u, v) => { const phi = phiC + (u - 0.5) * 2 * hw, k = 1 - point * Math.abs(u - 0.5) * 2, vv = v * (0.75 + 0.25 * k), r = lerp(r0, r1, vv) + 0.004, y = lerp(y0, y1, vv); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 12, 12), mat, 0, 0, 0, 1.03);
+    HIPS.add(m); return m;
+  };
+  const furRing = (parent, y, r, mat, n = 40, k = 0.022) => {
+    const g = new THREE.TorusGeometry(r, k, 10, n), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.y, v.x); v.multiplyScalar(1 + 0.04 * Math.sin(a * 23) * Math.cos(a * 7)); p.setXYZ(i, v.x, v.y, v.z); }
+    g.computeVertexNormals();
+    const m = part(g, mat, 0, y, 0, 1.03); m.rotation.x = Math.PI / 2; parent.add(m); return m;
+  };
+  const crossMark = (y, z, mat, s = 1) => {
+    const v = onTorso(part(limb(0.016 * s, 0.016 * s, 0.14 * s, 0, 0.5, 12), mat, 0, y + 0.07 * s, z, 0));
+    const h2 = onTorso(part(limb(0.015 * s, 0.015 * s, 0.1 * s, 0, 0.5, 12), mat, -0.05 * s, y + 0.025 * s, z, 0)); h2.rotation.z = Math.PI / 2;
+    return [v, h2];
+  };
+  const chestZ = y => torsoR(y) + (F ? 0.085 * bustK(0, y) * 1.1 : 0);
 
   switch (job) {
     case "swordsman": {
@@ -278,6 +326,191 @@ export function dressRO(job, J, h, c) {
       pouch(0.21, 0.04, toon("#c9a35a", { kind: "leather" }), leather("#7a1f1f", false)); pouch(-0.21, 0.04, toon("#c9a35a", { kind: "leather" }), leather("#7a1f1f", false));
       cuffs(cloth(shade(Q.light, 0.92)), 0.088, 0.08, 0.0, -0.05);                                    // rolled-up sleeves at the elbow
       [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.TorusGeometry(0.06, 0.017, 10, 22), leather("#5a3c22", false), 0, -0.215, 0, 0).rotateX(Math.PI / 2)));
+      break;
+    }
+    case "hero": {
+      // heavy full plate: cuirass to the waist, three-layer pauldrons, high gorget, plated skirt, long cape
+      shell(0.05, 0.52, 0.026, STEEL);
+      torsoTrim(0.52, 0.032, GOLD); torsoTrim(0.05, 0.032, GOLD); torsoTrim(0.3, 0.03, GOLD, 0, 0.008);
+      onTorso(part(new THREE.OctahedronGeometry(0.045, 0), GOLD, 0, 0.4, chestZ(0.4) + 0.035, 0)).scale.set(1, 1.3, 0.35);
+      J.neck.add(part(smoothLathe([[0.125, 0.0], [0.11, 0.05], [0.1, 0.09]], 24, 8), STEEL, 0, -0.03, 0, 1.03));
+      pauldron(STEEL1, GOLD, 0.14, 3);
+      cape(cloth(Q.main), 0.92, GOLD, 1.1);
+      skirt(0.03, -0.34, 0.215, 0.27, cloth(Q.dark));
+      for (let i = 0; i < 7; i++) {                                         // overlapping steel skirt plates
+        const a = -Math.PI * 0.62 + i * (Math.PI * 1.24 / 6);
+        HIPS.add(part(band((u, v) => { const phi = a + (u - 0.5) * 0.48, rr = lerp(0.228, 0.275, v) + 0.004 + (i % 2) * 0.004, y = lerp(0.03, -0.24 + 0.03 * ((u - 0.5) * 2) ** 2, v); return [Math.sin(phi) * rr, y, Math.cos(phi) * rr * 0.84]; }, 10, 6), STEEL, 0, 0, 0, 1.03));
+      }
+      hipTrim(-0.22, 0.28, GOLD, 0, 0.84, 0.01);
+      belt(0.07, leather(Q.leatherDark, false));
+      cuffs(STEEL, 0.095, 0.07, -0.04, -0.21, GOLD);
+      greaves(STEEL, GOLD);
+      break;
+    }
+    case "knight": {
+      // cuirass under a tabard with an emblem, two-layer pauldrons, cape, tabard flaps front and back
+      shell(0.14, 0.52, 0.024, STEEL);
+      torsoTrim(0.52, 0.03, GOLD);
+      panel(0.06, 0.46, 0.034, cloth(Q.main), 0, 0.55); panel(0.06, 0.46, 0.034, cloth(Q.main), Math.PI, 0.6);
+      crossMark(0.24, chestZ(0.27) + 0.04, GOLD);
+      pauldron(STEEL1, GOLD, 0.13, 2);
+      cape(cloth(Q.dark), 0.8, GOLD, 0.95);
+      hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), 0, 0.42, 0.35); hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), Math.PI, 0.45, 0.35);
+      [0, Math.PI].forEach(ph => HIPS.add(part(band((u, v) => { const phi = ph + (u - 0.5) * 0.84, k = 1 - 0.35 * Math.abs(u - 0.5) * 2, vv = 0.75 + 0.25 * k, r = lerp(0.215, 0.27, vv) + 0.008, y = lerp(0.04, -0.52, vv) + (v - 0.5) * 0.024; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 12, 2), GOLD, 0, 0, 0, 0)));
+      skirt(0.03, -0.22, 0.212, 0.25, cloth(Q.pants));
+      belt(0.07, leather(Q.leatherDark, false));
+      cuffs(STEEL, 0.09, 0.068, -0.05, -0.2, GOLD);
+      greaves(STEEL, GOLD);
+      break;
+    }
+    case "assassin": {
+      // dark bodysuit, long cloth flaps hanging from the waist front and back, wrapped arms with blade guards,
+      // spiked shoulder guards, a long scarf over the mouth (the mask)
+      panel(0.12, 0.5, 0.02, leather(Q.leather), 0, 0.7);
+      torsoTrim(0.12, 0.024, metal("#8e9298", false), 0, 0.012);
+      scarf(cloth(Q.accent));
+      [[J.lSh, -1], [J.rSh, 1]].forEach(([sh, sd]) => {
+        const g = new THREE.Group(); g.position.copy(sh.position).add(new THREE.Vector3(sd * 0.01, 0.03, 0)); g.rotation.z = -sd * 0.4; g.scale.set(1.05, 0.65, 1); J.spine.add(g);
+        g.add(part(new THREE.SphereGeometry(0.1, 24, 14, 0, TAU, 0, Math.PI * 0.5), leather(Q.leatherDark), 0, 0, 0, 1.03));
+        for (let i = 0; i < 3; i++) { const sp = part(new THREE.ConeGeometry(0.018, 0.08, 10), metal("#9aa0a8", false), sd * (0.03 + i * 0.03), 0.07 - i * 0.012, -0.02 + i * 0.02, 1.03); sp.rotation.z = -sd * (0.5 + i * 0.25); g.add(sp); }
+      });
+      hipPanel(0.04, -0.62, 0.22, 0.25, cloth(Q.accent), 0, 0.3, 0.5); hipPanel(0.04, -0.66, 0.22, 0.26, cloth(Q.accent), Math.PI, 0.34, 0.5);
+      hipPanel(0.04, -0.5, 0.222, 0.26, cloth(Q.dark), Math.PI * 0.5, 0.18, 0.6); hipPanel(0.04, -0.5, 0.222, 0.26, cloth(Q.dark), -Math.PI * 0.5, 0.18, 0.6);
+      const sash = part(new THREE.TorusGeometry(0.225, 0.026, 10, 40), cloth(Q.accent, false), 0, 0.02, 0, 0); sash.rotation.x = Math.PI / 2; sash.scale.set(1, 0.84, 1); HIPS.add(sash);
+      const wrap = cloth(shade(Q.main, 1.4));
+      [J.lEl, J.rEl].forEach(e => { e.add(part(smoothLathe([[0.07, -0.02], [0.072, -0.08], [0.064, -0.15], [0.06, -0.2]], 20, 10), wrap, 0, 0, 0, 1.03)); e.add(part(smoothLathe([[0.078, -0.06], [0.076, -0.12], [0.07, -0.18]], 20, 8, -0.9, 1.8), metal("#8e9298"), 0, 0, 0, 1.03)); });
+      [J.lKn, J.rKn].forEach(k => k.add(part(smoothLathe([[0.108, -0.06], [0.104, -0.14], [0.098, -0.22], [0.094, -0.25]], 20, 10), wrap, 0, 0, 0, 1.03)));
+      break;
+    }
+    case "rogue": {
+      // long open leather coat to mid thigh with a turned-down collar, scarf, belts across the chest, lots of pouches
+      const coat = leather(Q.main), coatD = leather(Q.dark);
+      shell(0.02, 0.52, 0.02, coat, 0.45, 0.6);
+      skirt(0.04, -0.46, 0.22, 0.3, coat, 0.6, 0.85, phi => 0.12 * Math.max(0, Math.cos((phi - Math.PI) * 3)) ** 6);
+      collar(coatD, 0.07, 0.12, 0.2, null, 1.25);
+      scarf(cloth(Q.accent));
+      [1, -1].forEach(sd => { const st = onTorso(part(new THREE.TorusGeometry(0.23, 0.011, 8, 40), leather(Q.leatherDark, false), 0, 0.28, 0, 0)); st.rotation.set(0.05, 0, sd * 0.75); st.scale.set(1, 1, 0.97); });
+      belt(0.06, leather(Q.leatherDark, false), metal("#9aa0a8", false));
+      pouch(0.21, 0.05, leather(Q.leather, false), leather(Q.leatherDark, false)); pouch(-0.21, 0.05, leather(Q.leather, false), leather(Q.leatherDark, false)); pouch(0.12, -0.17, leather(Q.leather, false), leather(Q.leatherDark, false));
+      cuffs(coatD, 0.09, 0.07, -0.1, -0.2);
+      [J.lKn, J.rKn].forEach(k => k.add(part(new THREE.TorusGeometry(0.11, 0.014, 8, 26), leather(Q.leatherDark, false), 0, -0.14, 0, 0).rotateX(Math.PI / 2)));
+      break;
+    }
+    case "hunter": {
+      // leather chest armour over a tunic, fur-trimmed capelet with a hood, long belt flaps, big bracer and fur boots
+      shell(0.08, 0.46, 0.022, leather(Q.leather));
+      [0.16, 0.26, 0.36].forEach(y => torsoTrim(y, 0.026, leather(Q.leatherDark, false), 0, 0.006));
+      capelet(cloth(Q.dark), null, 0.22, 0.34);
+      furRing(J.spine, c.top - 0.24, 0.335, cloth("#d6c6a4", false), 48, 0.03).scale.set(1, 0.82, 1);
+      const hood = part(new THREE.SphereGeometry(0.145, 24, 16, 0, TAU, 0, Math.PI * 0.6), cloth(Q.dark), 0, c.top - 0.02, -0.13, 1.03); hood.rotation.x = -2.2; hood.scale.set(1.05, 0.8, 0.7); J.spine.add(hood);
+      skirt(0.03, -0.3, 0.215, 0.27, cloth(Q.main), 0, 0, phi => 0.25 * Math.max(0, Math.cos(phi * 6)) ** 4);
+      hipPanel(0.04, -0.42, 0.225, 0.27, leather(Q.leather), 0, 0.2, 0.3);
+      belt(0.03, leather(Q.leatherDark, false));
+      cuffs(leather(Q.leather), 0.09, 0.07, -0.04, -0.2, null, [J.lEl]);
+      J.rEl.add(part(new THREE.TorusGeometry(0.06, 0.017, 10, 22), leather(Q.leatherDark, false), 0, -0.215, 0, 0).rotateX(Math.PI / 2));
+      [J.lKn, J.rKn].forEach(k => furRing(k, -0.17, 0.128, cloth("#d6c6a4", false), 32, 0.026));
+      const q = new THREE.Group();
+      q.add(part(limb(0.065, 0.055, 0.46, 0.04, 0.5, 18), leather(Q.leather, false), 0, 0.23, 0, 1.03));
+      q.add(part(new THREE.TorusGeometry(0.067, 0.01, 8, 22), GOLD, 0, 0.22, 0, 0).rotateX(Math.PI / 2));
+      for (let i = 0; i < 6; i++) { const ax = Math.cos(i * 1.1) * 0.028, az = Math.sin(i * 1.1) * 0.028; q.add(part(limb(0.005, 0.005, 0.2, 0, 0.5, 6), toon("#c9a35a"), ax, 0.44, az, 0)); const f = part(new THREE.SphereGeometry(0.03, 10, 8), cloth(i % 2 ? "#8a3a2a" : "#e8e0cc", false), ax, 0.42, az, 0); f.scale.set(0.15, 1.2, 1); f.rotation.y = i; q.add(f); }
+      q.position.set(0.08, 0.13, -0.21); q.rotation.set(0.15, 0, -0.45); J.spine.add(q);
+      break;
+    }
+    case "bard": {
+      // flared long coat with wide cuffs over a light shirt, a ruffled collar, sash with a hanging tail, half cape
+      const coat = cloth(Q.main);
+      shell(0.02, 0.5, 0.02, coat, 0.5, 0.55);
+      skirt(0.04, -0.5, 0.22, 0.36, coat, 0.55, 0.95);
+      [1, -1].forEach(sd => HIPS.add(part(band((u, v) => { const phi = sd * (lerp(0.55, 0.95, v) + u * 0.06), r = lerp(0.223, 0.363, ease(v)), y = lerp(0.04, -0.5, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0)));
+      hipTrim(-0.5, 0.362, GOLD, 0.95);
+      J.neck.add(part(smoothLathe([[0.13, 0.0], [0.11, 0.03], [0.09, 0.05]], 28, 6), cloth(Q.light), 0, -0.03, 0, 1.03));      // ruff
+      { const half = part(band((u, v) => { const phi = Math.PI * 0.35 + u * Math.PI * 0.85, r = lerp(0.2, 0.33, Math.sqrt(v)), y = c.top - 0.03 - 0.5 * v; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.82 - 0.02]; }, 24, 12), cloth(Q.accent), 0, 0, 0, 1.03); J.spine.add(half); }
+      const sash = part(new THREE.TorusGeometry(0.2, 0.03, 10, 40), cloth(Q.accent, false), 0, 0.05, 0, 0); sash.rotation.set(Math.PI / 2 + 0.1, 0, 0); sash.scale.set(1, 0.84, 1); onTorso(sash);
+      { const t = part(limb(0.03, 0.02, 0.3, 0.1, 0.4, 12), cloth(Q.accent), -0.12, 0.0, 0.17, 1.03); t.rotation.z = -0.15; t.scale.set(1.4, 1, 0.5); HIPS.add(t); }
+      cuffs(cloth(Q.dark), 0.1, 0.075, -0.1, -0.2, GOLD);
+      break;
+    }
+    case "wizard": {
+      // long closed robe with a tall pointed collar, wide pointed shoulder mantle, gold trims, belt with a big gem
+      const robe = cloth(Q.main), robeD = cloth(Q.dark);
+      skirt(0.04, -0.8, 0.21, 0.38, robe);
+      HIPS.add(part(band((u, v) => { const phi = (u - 0.5) * 0.3, r = lerp(0.212, 0.382, ease(v)) + 0.004, y = lerp(0.04, -0.8, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 4, 14), GOLD, 0, 0, 0, 0));
+      hipTrim(-0.8, 0.383, GOLD);
+      collar(robeD, 0.2, 0.11, 0.22, null, 1.15);
+      { const m = part(band((u, v) => { const phi = u * TAU, pts = 0.5 + 0.5 * Math.cos(phi * 5), r = lerp(0.085, 0.34, Math.sin(Math.min(1, v * 1.6) * Math.PI / 2)), y = c.top + 0.03 - (0.2 + 0.08 * pts) * v - 0.04 * v * v; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.82]; }, 70, 12), robeD, 0, 0, 0, 1.03); J.spine.add(m); }
+      belt(0.06, cloth(Q.pants, false), toon("#5a7cff", { emissive: "#2a4aff", emissiveIntensity: 1.0 }));
+      panel(0.08, 0.5, 0.012, GOLD, 0, 0.04, 0);
+      cuffs(robeD, 0.11, 0.08, -0.12, -0.22, GOLD);
+      break;
+    }
+    case "seer": {
+      // layered sage robe: long open coat over a light under-robe, hood resting behind, tasselled shoulder mantle,
+      // a book-pouch on the belt
+      const coat = cloth(Q.dark);
+      skirt(0.04, -0.78, 0.21, 0.33, cloth(Q.light));
+      shell(0.02, 0.53, 0.02, coat, 0.3, 0.5);
+      skirt(0.05, -0.7, 0.22, 0.37, coat, 0.5, 0.8);
+      capelet(cloth(Q.main), GOLD, 0.2, 0.33);
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.3, t = part(limb(0.012, 0.018, 0.06, 0, 0.5, 8), GOLD, Math.sin(a) * 0.335, c.top - 0.2, Math.cos(a) * 0.335 * 0.82, 0); J.spine.add(t); }
+      const hood = part(new THREE.SphereGeometry(0.15, 24, 16, 0, TAU, 0, Math.PI * 0.6), cloth(Q.main), 0, c.top - 0.02, -0.13, 1.03); hood.rotation.x = -2.2; hood.scale.set(1.05, 0.8, 0.7); J.spine.add(hood);
+      belt(0.06, leather(Q.leatherDark, false));
+      { const bk = part(new THREE.BoxGeometry(0.1, 0.13, 0.04, 2, 2, 2), leather(Q.accent, false), 0.21, -0.06, 0.06, 1.04); bk.rotation.y = 0.9; HIPS.add(bk); }
+      cuffs(cloth(Q.main), 0.1, 0.075, -0.1, -0.2, GOLD);
+      break;
+    }
+    case "priest": {
+      // ivory robe to the ankles with a wine scapular front and back, gold-trimmed capelet with a tall collar, big cross
+      const robe = cloth(Q.light), stole = cloth(Q.main);
+      skirt(0.04, -0.8, 0.21, 0.35, robe);
+      hipPanel(0.04, -0.8, 0.216, 0.356, stole, 0, 0.26, 0); hipPanel(0.04, -0.8, 0.216, 0.356, stole, Math.PI, 0.26, 0);
+      [1, -1].forEach(sd => HIPS.add(part(band((u, v) => { const phi = sd * (0.26 + u * 0.03), r = lerp(0.222, 0.362, ease(v)), y = lerp(0.04, -0.8, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 14), GOLD, 0, 0, 0, 0)));
+      hipTrim(-0.8, 0.354, GOLD);
+      panel(0.04, 0.46, 0.022, stole, 0, 0.26); panel(0.04, 0.46, 0.022, stole, Math.PI, 0.3);
+      capelet(robe, GOLD, 0.24, 0.35);
+      collar(robe, 0.12, 0.1, 0.15, null, 1.2);
+      crossMark(0.22, chestZ(0.25) + 0.035, GOLD, 1.2);
+      belt(0.05, cloth(Q.accent, false), GOLD, 0.02);
+      cuffs(robe, 0.1, 0.08, -0.12, -0.21, GOLD);
+      break;
+    }
+    case "monk": {
+      // martial artist: sleeveless top, wide sash with long tails, big prayer beads, wrapped forearms and shins
+      panel(0.1, 0.5, 0.018, cloth(Q.main), 0, 1.3);
+      torsoTrim(0.5, 0.02, GOLD, 0, 0.01);
+      const sash = part(new THREE.TorusGeometry(0.225, 0.04, 12, 40), cloth(Q.accent, false), 0, 0.03, 0, 1.03); sash.rotation.x = Math.PI / 2; sash.scale.set(1, 0.84, 1); HIPS.add(sash);
+      [[-0.13, 0.12], [-0.06, -0.1]].forEach(([x, rz], i) => { const t = part(limb(0.035, 0.024, 0.46 - i * 0.08, 0.1, 0.4, 12), cloth(Q.accent), x, 0.0, -0.17, 1.03); t.rotation.set(-0.15, 0, rz); t.scale.set(1.5, 1, 0.5); HIPS.add(t); });
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, b = part(new THREE.SphereGeometry(i === 0 ? 0.028 : 0.02, 12, 10), leather("#4a2e1a", false), Math.sin(a) * 0.15, c.top - 0.06 - Math.cos(a) * 0.05 - (1 - Math.cos(a)) * 0.04, Math.cos(a) * 0.12 + 0.02, 0); J.spine.add(b); }
+      const wrap = cloth(shade(Q.light, 0.95));
+      [J.lEl, J.rEl].forEach(e => e.add(part(smoothLathe([[0.07, -0.03], [0.07, -0.09], [0.062, -0.16], [0.058, -0.2]], 20, 10), wrap, 0, 0, 0, 1.03)));
+      [J.lKn, J.rKn].forEach(k => k.add(part(smoothLathe([[0.108, -0.1], [0.104, -0.16], [0.098, -0.22], [0.094, -0.25]], 20, 10), wrap, 0, 0, 0, 1.03)));
+      break;
+    }
+    case "blacksmith": {
+      // bare strong arms, heavy leather apron to the knees, one steel shoulder plate, thick gloves, tool belt
+      panel(0.08, 0.48, 0.022, leather(Q.main), 0, 0.85);
+      hipPanel(0.06, -0.52, 0.228, 0.27, leather(Q.main), 0, 0.85, 0.1);
+      { const s1 = onTorso(part(new THREE.TorusGeometry(0.23, 0.014, 8, 40), leather(Q.leatherDark, false), 0, 0.42, 0, 0)); s1.rotation.set(0.1, 0, 0.95); }
+      { const g = new THREE.Group(); g.position.copy(J.lSh.position).add(new THREE.Vector3(-0.01, 0.04, 0)); g.rotation.z = 0.4; g.scale.set(1.12, 0.72, 1.05); J.spine.add(g); g.add(part(new THREE.SphereGeometry(0.12, 28, 16, 0, TAU, 0, Math.PI * 0.52), STEEL1, 0, 0, 0, 1.03)); g.add(part(new THREE.TorusGeometry(0.12, 0.012, 8, 36), GOLD, 0, -0.005, 0, 0).rotateX(Math.PI / 2)); }
+      belt(0.04, leather(Q.leatherDark, false), metal("#9aa0a8", false), 0.036);
+      [[0.2, 0.06], [-0.2, 0.06], [0.0, -0.21]].forEach(([x, z]) => pouch(x, z, leather(Q.leather, false), leather(Q.leatherDark, false)));
+      { const hm = part(limb(0.012, 0.012, 0.16, 0, 0.5, 8), leather("#5a3c22", false), -0.17, -0.02, 0.12, 0); hm.rotation.z = 0.3; HIPS.add(hm); hm.add(part(new THREE.BoxGeometry(0.07, 0.035, 0.035), STEEL1, 0, -0.16, 0, 1.03)); }
+      cuffs(leather(Q.leatherDark), 0.088, 0.07, -0.08, -0.2);
+      break;
+    }
+    case "alchemist": {
+      // long open lab coat in a light colour over a waistcoat, belt of potion vials, satchel, gloves, goggles-free
+      const coat = cloth(Q.light);
+      panel(0.08, 0.48, 0.02, leather(Q.main), 0, 0.55);
+      shell(0.02, 0.53, 0.032, coat, 0.48, 0.62);
+      skirt(0.04, -0.6, 0.23, 0.34, coat, 0.62, 0.85);
+      collar(coat, 0.07, 0.12, 0.19, null, 1.25);
+      belt(0.05, leather(Q.leatherDark, false));
+      ["#8acb5a", "#d0605a", "#5aa0d8", "#e0c050", "#b07ad8"].forEach((col, i) => {
+        const a = -0.9 + i * 0.45, v1 = part(limb(0.018, 0.022, 0.07, 0.3, 0.7, 10), toon(col, { transparent: true, opacity: 0.85 }), Math.sin(a) * 0.235, 0.02, Math.cos(a) * 0.235 * 0.84, 1.03);
+        HIPS.add(v1); v1.add(part(limb(0.01, 0.01, 0.02, 0, 0.5, 6), leather("#7a5a3a", false), 0, 0.02, 0, 0));
+      });
+      { const sat = part(new THREE.SphereGeometry(0.075, 20, 14), leather(Q.leather, false), -0.21, -0.07, -0.02, 1.04); sat.scale.set(0.7, 1, 1.1); HIPS.add(sat); const st = onTorso(part(new THREE.TorusGeometry(0.23, 0.011, 8, 40), leather(Q.leatherDark, false), 0, 0.27, 0, 0)); st.rotation.set(0.05, 0, -0.8); }
+      cuffs(leather(Q.leatherDark), 0.08, 0.066, -0.14, -0.21, null);
       break;
     }
   }
