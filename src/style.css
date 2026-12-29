@@ -497,3 +497,8 @@ input, select, textarea { font-family: var(--font-ui); }
 /* aggressive monsters: red name, so players see at a glance which ones will come for them */
 .lbl.aggr { color: #ff6a5a; }
 .lbl.aggr .en { color: #ffb0a8; opacity: .95; }
+/* 100 colours at the tailor: group tabs and a scrolling grid */
+.dye-tabs { flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.dye-tabs button { font-size: 11px; padding: 3px 7px; }
+.dye-grid { max-height: 34vh; overflow-y: auto; grid-template-columns: repeat(8, 1fr); padding-right: 2px; }
+@media (max-width: 560px), (max-height: 520px) { .dye-grid { grid-template-columns: repeat(7, 1fr); max-height: 26vh; } }

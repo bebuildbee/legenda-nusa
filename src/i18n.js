@@ -147,8 +147,12 @@ let enNameRe = null;
 const isEn = s => { const [e, i] = score(s); return (e > i && e > 0) || (i === 0 && !!enNameRe && enNameRe.test(s)); };
 const isId = s => { const [e, i] = score(s); return i > e && i > 0; };
 
-let mode = "mix";
-try { mode = localStorage.getItem("ln-lang") || "mix"; } catch {}
+// English is the default for every player. Everyone is moved to English once (Dec 2026); after that their own choice in Settings sticks.
+let mode = "en";
+try {
+  if (localStorage.getItem("ln-lang-en-default")) mode = localStorage.getItem("ln-lang") || "en";
+  else { localStorage.setItem("ln-lang", "en"); localStorage.setItem("ln-lang-en-default", "1"); }
+} catch {}
 let phraseIdRe = [], gearIdRe = [];
 let PAIRS = [], ID2EN = new Map(), EN2ID = new Map(), pairRe = null, nameReEn = null, phraseRe = null;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

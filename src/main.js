@@ -73,7 +73,7 @@ const RARITY_NAME = { common: ["Biasa", "Common"], uncommon: ["Tidak biasa", "Un
 const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
-import { DYES, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
+import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
 import * as M from "./models.js";
 
@@ -2276,7 +2276,7 @@ function fpsWatch(dt) {
   if (fps < 32 && down) {
     gfxAuto = down; try { localStorage.setItem(GFX_KEY + "-auto", down); } catch {}
     applyGfx(down);
-    log(`Grafis diturunkan ke ${down === "med" ? "Sedang" : "Ringan"} supaya lancar (${Math.round(fps)} FPS). (Graphics lowered for smoother play: Settings.)`, "sys");
+    log(`Grafis diturunkan ke ${down === "med" ? "Sedang" : "Ringan"} supaya lancar, ${Math.round(fps)} FPS. (Graphics lowered to ${down === "med" ? "Medium" : "Low"} for smoother play: Settings.)`, "sys");
   }
 }
 function frame(now) {
@@ -2686,7 +2686,7 @@ function cityNPCs(id) {
 function talkCityTailor(name, shop) {
   dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop(shop)],
     ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }],
-    [`Celup warna kostum (Dye costume) · ${fmt(COSTUME_DYE_PRICE)} Ruple`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
+    [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} Ruple (Dye costume, ${fmt(COSTUME_DYE_PRICE)} Ruple)`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
     ["Tutup (Close)", null]]);
 }
 // storage: unlimited, free, with a search box; equipped items stay in the bag
@@ -2729,7 +2729,7 @@ function talkKusir() {
     }]).concat([["Tidak jadi (Never mind)", null]]));
 }
 function talkKue() { dialog("Nenek Kue", "Kue lapis, pisang, es dawet... semua buatan Nenek!\nCakes and drinks, all homemade.", [["Beli / Jual (Buy / Sell)", () => openShop("kue")], ["Tutup (Close)", null]]); }
-function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }], [`Celup warna kostum (Dye costume) · ${fmt(COSTUME_DYE_PRICE)} Ruple`, () => { if (!P.costume?.body) return say("Bu Penjahit", "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
+function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }], [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} Ruple (Dye costume, ${fmt(COSTUME_DYE_PRICE)} Ruple)`, () => { if (!P.costume?.body) return say("Bu Penjahit", "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
 function talkCollector() {
   const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
   const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
@@ -3476,6 +3476,7 @@ let dyeBackup = null, dyeMode = "job";
 const LINE_NAME = { swordsman: "Swordsman · Hero · Knight", thief: "Thief · Assassin · Rogue", archer: "Archer · Hunter · Bard",
   mage: "Mage · Wizard · Seer", acolyte: "Acolyte · Priest · Monk", merchant: "Merchant · Blacksmith · Alchemist" };
 const esc = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+let dyeGroup = "all";
 function renderDye() {
   const cos = dyeMode === "costume", key = cos ? "cdye" : "dye", price = cos ? COSTUME_DYE_PRICE : DYE_PRICE;
   const w = $("dyeWin"), job = cos ? ITEMS[P.costume?.body]?.outfit || P.job : P.job, line = LINE_OF[job], n = DYES.length;
@@ -3483,18 +3484,21 @@ function renderDye() {
   const chip = i => { const pq = palette(line ? job : "swordsman", i); return `<button class="dye-chip ${i === cur ? "on" : ""}" data-dye="${i}" title="#${i} ${DYES[i].en}"><i style="background:${pq.main}"></i><i style="background:${pq.accent}"></i><i style="background:${pq.light}"></i><b>${i}</b></button>`; };
   w.innerHTML = `<button class="x" data-close>✕</button>
     ${line ? `<div class="muted" style="margin-bottom:6px">${cos ? bi("Kostum badan", "Body costume", " · ") + ": " + esc(ITEMS[P.costume.body].name) : LINE_NAME[line]}</div>` : `<div class="muted" style="margin-bottom:6px">Novice belum punya warna baju. (Novice clothes can't be dyed.)</div>`}
-    <div class="cr-row"><span>Warna<br><small class="muted">Colour</small></span>
-      <div class="cr-pick"><button data-dprev>‹</button><b>#${cur} ${D.name}<br><small class="muted">${D.en}</small></b><button data-dnext>›</button></div></div>
-    <div class="cr-row"><span>Kode<br><small class="muted">Code</small></span>
+    <div class="cr-row"><span>${bi("Warna", "Colour", " · ")}</span>
+      <div class="cr-pick"><button data-dprev>‹</button><b>#${cur} ${bi(D.name, D.en, " · ")}</b><button data-dnext>›</button></div></div>
+    <div class="cr-row"><span>${bi("Kode", "Code", " · ")}</span>
       <div class="cr-pick"><input id="dyeCode" type="number" min="0" max="${n - 1}" value="${cur}" style="width:56px"><button id="dyeGo">Go</button></div></div>
-    <div class="dye-grid">${DYES.map((_, i) => chip(i)).join("")}</div>
+    <div class="tabs dye-tabs">${DYE_GROUPS.map(([g, a, b]) => `<button data-dgrp="${g}" class="${dyeGroup === g ? "on" : ""}">${bi(a, b, " · ")}</button>`).join("")}</div>
+    <div class="dye-grid">${DYES.map((d, i) => [d, i]).filter(([d]) => dyeGroup === "all" || (d.g || "classic") === dyeGroup).map(([, i]) => chip(i)).join("")}</div>
     ${line && !RO_JOBS.has(job) ? `<div class="muted" style="margin-top:6px">Baju 2nd job versi baru menyusul; warna tersimpan. (New 2nd-job clothes are coming; your colour is kept.)</div>` : ""}
     <div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < price || cur === dyeBackup || !line ? "disabled" : ""}>Simpan (${fmt(price)} Ruple)</button><button id="dyeCancel">Batal</button></div>`;
+    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < price || cur === dyeBackup || !line ? "disabled" : ""}>${bi("Simpan", "Save", " · ")} ${fmt(price)} Ruple</button><button id="dyeCancel">${bi("Batal", "Cancel", " · ")}</button></div>`;
   const set = i => { P[key] = ((i % n) + n) % n; rebuildPlayerKeepPos(); renderDye(); };
   w.querySelector("[data-dprev]").onclick = () => set(cur - 1);
   w.querySelector("[data-dnext]").onclick = () => set(cur + 1);
   w.querySelectorAll("[data-dye]").forEach(b => b.onclick = () => set(+b.dataset.dye));
+  w.querySelectorAll("[data-dgrp]").forEach(b => b.onclick = () => { dyeGroup = b.dataset.dgrp; renderDye(); });
+  w.querySelector(".dye-chip.on")?.scrollIntoView({ block: "nearest" });
   $("dyeGo").onclick = () => { const v = parseInt($("dyeCode").value, 10); if (!isNaN(v)) set(Math.max(0, Math.min(n - 1, v))); };
   $("dyeCode").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("dyeGo").click(); };
   const restore = () => { if (dyeBackup !== null) { P[key] = dyeBackup; dyeBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
@@ -4263,9 +4267,9 @@ function renderSettings() {
   const w = $("setWin"), L = getLang();
   const opt = (v, t, sub) => `<label class="list-row nolang" style="cursor:pointer"><input type="radio" name="lang" value="${v}" ${L === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`;
   w.innerHTML = `<button class="x" data-close>✕</button><p class="nolang"><b>Bahasa · Language</b></p>` +
-    opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English · as it is now") +
+    opt("en", "English", "Every name and text in English (default)") +
     opt("id", "Bahasa Indonesia", "Semua nama dan teks dalam Bahasa Indonesia") +
-    opt("en", "English", "Every name and text in English") +
+    opt("mix", "Campur (Mixed)", "Bahasa Indonesia dengan English") +
     `<div class="sep"></div><p><b>${bi("Suara", "Sound")}</b></p>` +
     `<label class="list-row"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
     `<label class="list-row"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
