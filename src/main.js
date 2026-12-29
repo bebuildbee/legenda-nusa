@@ -82,15 +82,27 @@ const SAVE_KEY = "legenda-nusa-save-v1";
 // renderer, scene, camera
 // =====================================================================
 const canvas = $("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+// graphics quality: "auto" picks a level for the device, then steps down if the frame rate is low
+const GFX_KEY = "ln-gfx";
+const isTouchDevice = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
+let gfxChoice = (() => { try { return localStorage.getItem(GFX_KEY) || "auto"; } catch { return "auto"; } })();
+let gfxAuto = (() => { try { return localStorage.getItem(GFX_KEY + "-auto"); } catch { return null; } })();
+const gfxLevel = () => gfxChoice !== "auto" ? gfxChoice : gfxAuto || (isTouchDevice ? "med" : "high");
+const GFX = {
+  high: { ratio: 2, shadows: true, shadowSize: 2048, aa: true, far: 34, fog: [55, 120], outlines: true },
+  med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true },
+  low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false },
+};
+let G = GFX[gfxLevel()];
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));
+renderer.shadowMap.enabled = G.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color("#9fd3f0");
-scene.fog = new THREE.Fog("#9fd3f0", 55, 120);
+scene.fog = new THREE.Fog("#9fd3f0", G.fog[0], G.fog[1]);
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 300);
 const cam = { yaw: Math.PI / 4, pitch: 0.9, dist: 26 };
@@ -99,12 +111,27 @@ const hemi = new THREE.HemisphereLight("#fff6e0", "#5c7a4a", 1.25);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight("#fff1d6", 2.1);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(G.shadowSize, G.shadowSize);
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const fx = createCombatFx(scene);
 
+function applyGfx(level) {
+  const prevAA = G.aa;
+  G = GFX[level];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));
+  renderer.shadowMap.enabled = G.shadows; sun.castShadow = G.shadows;
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  sun.shadow.mapSize.set(G.shadowSize, G.shadowSize);
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  if (scene.fog && !MAPS[mapId]?.cave) { scene.fog.near = G.fog[0]; scene.fog.far = G.fog[1]; }
+  setOutlines(scene);
+  resize();
+  return prevAA !== G.aa;
+}
+// outlines are a second copy of every mesh: on Low they are switched off
+function setOutlines(root) { root.traverse(o => { if (o.userData.noFlash && o.material?.side === THREE.BackSide) o.visible = G.outlines; }); }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false);
@@ -392,6 +419,12 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   return e;
 }
 
+function usePortal(t) {
+  if (t.to.startsWith("@")) return talkDungeon(t.to.slice(1));
+  if (t.to === "#next") return nextFloor();
+  if (t.to === "#exit") return finishRun(true);
+  loadMap(t.to, t.toPos);
+}
 function addPortal(x, z, to, toPos, name, en, color) {
   const obj = M.portal();
   if (color) obj.traverse(o => { if (o.material?.color && o.material.transparent) { o.material = o.material.clone(); o.material.color.set(color); } });
@@ -414,6 +447,7 @@ function spawnMonster(kind, xr, zr, at = null) {
   if (at) { x = at.x; z = at.z; }
   obj.position.set(x, 0, z);
   obj.rotation.y = rand(0, Math.PI * 2);
+  if (!G.outlines) setOutlines(obj);
   world.add(obj);
   const e = {
     type: "monster", kind, def, obj, hp: def.hp, maxHp: def.hp, state: "idle", target: null,
@@ -473,7 +507,7 @@ function loadMap(id, pos) {
   scene.fog.color.set(m.sky);
   const L = m.light || {};
   hemi.intensity = L.hemi ?? 1.25; sun.intensity = L.sun ?? 2.1;
-  scene.fog.near = L.fog?.[0] ?? 55; scene.fog.far = L.fog?.[1] ?? 120;
+  scene.fog.near = Math.min(L.fog?.[0] ?? 55, G.fog[0]); scene.fog.far = Math.min(L.fog?.[1] ?? 120, G.fog[1]);
   respawnQueue = [];
   spawnAvoid = m.dungeon ? pos : null;
   if (!NET.on) m.spawns.forEach(([kind, count, xr, zr]) => {
@@ -499,6 +533,7 @@ function loadMap(id, pos) {
   player.dest = null; player.target = null; player.cast = null; player.support = null;
   $("mapName").textContent = `${m.name} · ${m.en}`;
   if (mapId !== lastMusicMap) { if (lastMusicMap) sfx("portal"); lastMusicMap = mapId; }
+  if (!G.outlines) setOutlines(world);
   startMusic(moodFor(id));
   log(`Kamu tiba di ${m.name} (${m.en})${m.lv ? ` · monster Lv ${m.lv}` : ""}.`, "sys");
   if (!m.dungeon) P.map = id;
@@ -1327,6 +1362,11 @@ function useSkill(id) {
   if (sk.kind && !sk.target) return genericSelf(id, lv);
   if (!sk.target && id !== "aid") return doSelfSkill(id, lv);
   if (sk.target === "ally") {
+    if (partySel && player.cast !== id) {                            // a party member is picked in the party box
+      const t = partyTargetOf(partySel);
+      if (t) return supportOn(id, t);
+      log(`${partySel} tidak ada di dekatmu. (${partySel} is not nearby.)`, "sys");
+    }
     if (player.cast === id) { player.cast = null; renderHotbar(); return supportOn(id, SELF); }   // press again = yourself
     player.cast = id; renderHotbar();
     log(`${sk.name}: klik target, atau tekan lagi untuk diri sendiri. (Click a target, or press again for yourself.)`, "sys");
@@ -1555,12 +1595,20 @@ function renderShop() {
   w.innerHTML = html;
   w.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
   w.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
-    const it = ITEMS[b.dataset.buy]; if (P.zeny < it.price) return;
-    P.zeny -= it.price; addItem(b.dataset.buy); log(`Membeli ${it.name}.`, "loot"); afterTrade(); });
-  const sell = (id, n) => { const v = Math.round(ITEMS[id].sell * n * (1 + derived().sellPct / 100)); P.zeny += v; trialProgress("sell", null, v); removeItem(id, n); log(`Menjual ${ITEMS[id].name} x${n}.`, "loot"); afterTrade(); };
-  w.querySelectorAll("[data-sell]").forEach(b => b.onclick = () => sell(b.dataset.sell, 1));
-  w.querySelectorAll("[data-sellall]").forEach(b => b.onclick = () => {
-    const id = b.dataset.sellall; const keep = Object.values(P.equip).includes(id) ? 1 : 0; sell(id, P.inv[id] - keep); });
+    const id = b.dataset.buy, it = ITEMS[id]; if (P.zeny < it.price) return;
+    askQty({ id, title: `Beli ${it.name} (Buy)`, max: Math.min(999, Math.floor(P.zeny / Math.max(1, it.price))), price: it.price, ok: n => {
+      if (P.zeny < it.price * n) return;
+      P.zeny -= it.price * n; addItem(id, n); log(`Membeli ${it.name} x${n}. (Bought)`, "loot"); afterTrade(); } });
+  });
+  const sellPrice = id => Math.round(ITEMS[id].sell * (1 + derived().sellPct / 100));
+  const sell = (id, n) => { const v = sellPrice(id) * n; P.zeny += v; trialProgress("sell", null, v); removeItem(id, n); log(`Menjual ${ITEMS[id].name} x${n}. (Sold)`, "loot"); afterTrade(); };
+  const sellable = id => P.inv[id] - (Object.values(P.equip).includes(id) ? 1 : 0);
+  w.querySelectorAll("[data-sell]").forEach(b => b.onclick = () => {
+    const id = b.dataset.sell, max = sellable(id);
+    if (max <= 1) return sell(id, Math.max(1, max));
+    askQty({ id, title: `Jual ${ITEMS[id].name} (Sell)`, max, price: sellPrice(id), start: 1, ok: n => sell(id, Math.min(n, sellable(id))) });
+  });
+  w.querySelectorAll("[data-sellall]").forEach(b => b.onclick = () => { const id = b.dataset.sellall; sell(id, sellable(id)); });
   bindClose(w);
 }
 function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHotbar(); }
@@ -1571,7 +1619,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 const openWin = id => { sfx("open"); $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
-const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin", "setWin"];
+const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "salonWin", "helpWin", "smithWin", "setWin", "tradeWin"];
 function placeWin(w) {
   const r = w.getBoundingClientRect();
   const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
@@ -1595,6 +1643,7 @@ function renderWin(id) {
   if (id === "salonWin") return renderSalon();
   if (id === "smithWin") return renderSmithy();
   if (id === "setWin") return renderSettings();
+  if (id === "tradeWin") return renderTrade();
   if (id === "helpWin") { if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button>`); bindClose(w); } return; }
   let html = `<button class="x" data-close>✕</button>`;
   const D = derived();
@@ -1927,9 +1976,23 @@ function animate(obj, moving, dt, speed = 1) {
 
 let last = performance.now();
 let coordT = 0;
+let fpsT = 0, fpsN = 0, fpsChecks = 0;
+function fpsWatch(dt) {
+  if (gfxChoice !== "auto" || fpsChecks > 3 || document.hidden) return;
+  fpsT += dt; fpsN++;
+  if (fpsT < 5) return;
+  const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; fpsChecks++;
+  const lv = gfxLevel(), down = lv === "high" ? "med" : lv === "med" ? "low" : null;
+  if (fps < 32 && down) {
+    gfxAuto = down; try { localStorage.setItem(GFX_KEY + "-auto", down); } catch {}
+    applyGfx(down);
+    log(`Grafis diturunkan ke ${down === "med" ? "Sedang" : "Ringan"} supaya lancar (${Math.round(fps)} FPS). (Graphics lowered for smoother play: Settings.)`, "sys");
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const realDt = Math.min(0.05, (now - last) / 1000);
+  if (P) fpsWatch((now - last) / 1000);
   last = now;
   if (slowT > 0) { slowT -= realDt; if (slowT <= 0) timeScale = 1; }
   const dt = realDt * timeScale;
@@ -1988,12 +2051,7 @@ function frame(now) {
             removeEntity(t); renderOpenWindows(); renderHotbar();
           }
           if (t.type === "pc") pcMenu(t);
-          if (t.type === "portal") {
-            if (t.to.startsWith("@")) { talkDungeon(t.to.slice(1)); return; }
-            if (t.to === "#next") { nextFloor(); return; }
-            if (t.to === "#exit") { finishRun(true); return; }
-            loadMap(t.to, t.toPos); return;
-          }
+          if (t.type === "portal") { t.waitLeave = true; usePortal(t); return; }
           if (t.type === "chest") openChest(t);
         }
       }
@@ -2039,11 +2097,10 @@ function frame(now) {
   player.combatT = Math.max(0, (player.combatT || 0) - dt);
   const inCombat = player.combatT > 0 || (player.target && player.target.type === "monster");
   animateRig(me, dt, {
-    moving, speed: 1.1, sit: player.sitting, action: actionState,
+    moving: moving && !player.dead, speed: 1.1, sit: player.sitting, action: player.dead ? null : actionState, dead: player.dead,
     combat: inCombat && !player.dead, style: styleOf(P.job, P.equip.weapon),
-    flinch: Math.max(0, player.flinch || 0) / 0.2, dodge,
+    flinch: player.dead ? 0 : Math.max(0, player.flinch || 0) / 0.2, dodge,
   });
-  me.rotation.x = player.dead ? -Math.PI / 2 * 0.95 : 0;
   if (moving && !player.action) { stepT -= dt; if (stepT <= 0) { stepT = 0.32; sfx("step", { k: MAPS[mapId]?.cave ? 1.4 : 1 }); } } else stepT = 0;
   // boss music while a boss is close and fighting
   bossMusicT -= dt;
@@ -2090,7 +2147,14 @@ function frame(now) {
   // ---------- monsters ----------
   for (const m of entities) {
     if (m.type === "monster") updateMonster(m, dt);
-    if (m.type === "portal") m.obj.userData.spin.rotation.z += dt * 1.5;
+    if (m.type === "portal") {
+      m.obj.userData.spin.rotation.z += dt * 1.5;
+      // walking onto the warp circle takes you through; you must step off first after arriving or using it
+      const pd = Math.hypot(me.position.x - m.obj.position.x, me.position.z - m.obj.position.z);
+      if (m.waitLeave === undefined) m.waitLeave = pd < 2.8;
+      if (pd > 2.2) m.waitLeave = false;
+      else if (pd < 1.15 && !m.waitLeave && !player.dead && !dialogOpen) { m.waitLeave = true; player.dest = null; player.target = null; usePortal(m); break; }
+    }
     if (m.type === "loot") { m.life -= dt; m.obj.rotation.y += dt; if (m.life <= 0 && !m.netId) removeEntity(m); }
     if (m.type === "pc") updateRemote(m, dt);
   }
@@ -2192,6 +2256,7 @@ function updateMonster(m, dt) {
   }
   }
   if (m.flinch > 0) m.flinch -= dt;
+  if (!o.visible && !m.action && m.target !== "player") { m.anim += dt; o.position.y = d.float || 0; return; }   // out of sight: don't animate
   if (o.userData.rig) {
     let act = null;
     if (m.action) { m.action.t += dt; act = { name: m.action.name, k: Math.min(1, m.action.t / m.action.dur) }; if (m.action.t >= m.action.dur) m.action = null; }
@@ -2216,7 +2281,7 @@ function updateLabels() {
     v3.project(camera);
     // things far away are not shown: monsters fade out of sight, names only show up close
     const far = e.type && player.obj ? Math.hypot(e.obj.position.x - player.obj.position.x, e.obj.position.z - player.obj.position.z) : 0;
-    if (e.type === "monster" || e.type === "pc" || e.type === "pet") e.obj.visible = far < 34 || e === player.target;
+    if (e.type === "monster" || e.type === "pc" || e.type === "pet") e.obj.visible = far < G.far || e === player.target;
     const near = far < (e.type === "npc" || e.type === "portal" ? 30 : 20) || e === player.target;
     const vis = near && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && !(e.type === "monster" && e.hp <= 0);
     e.label.style.display = vis ? "block" : "none";
@@ -2431,8 +2496,9 @@ function netTick(dt) {
   }
   if (netHpT <= 0) {
     netHpT = 0.5;
-    const D = derived(), h = `${Math.max(0, Math.round(P.hp))}/${D.maxHp}`;
-    if (h !== lastHp) { lastHp = h; NET.send({ t: "hp", hp: Math.max(0, Math.round(P.hp)), max: D.maxHp }); }
+    const D = derived(), exp = +(100 * P.bexp / baseExpNeed(P.baseLv)).toFixed(1);
+    const h = `${Math.max(0, Math.round(P.hp))}/${D.maxHp}/${Math.round(P.sp)}/${D.maxSp}/${P.baseLv}/${exp}/${P.job}`;
+    if (h !== lastHp) { lastHp = h; NET.send({ t: "hp", hp: Math.max(0, Math.round(P.hp)), max: D.maxHp, sp: Math.round(P.sp), maxSp: D.maxSp, lv: P.baseLv, exp, job: P.job }); }
   }
 }
 
@@ -2441,9 +2507,10 @@ function addRemote(p) {
   if (byNet(p.id)) removeRemote(p.id);
   const obj = charFromApp(p.app || { look: defaultLook("m"), job: "novice", equip: {} });
   obj.position.set(p.x, 0, p.z); obj.rotation.y = p.ry || 0;
+  if (!G.outlines) setOutlines(obj);
   world.add(obj);
   const party = partyMembers.some(m => m.name === p.name);
-  const e = { type: "pc", netId: p.id, name: p.name, obj, app: p.app, tx: p.x, tz: p.z, try: p.ry || 0, mv: 0, party,
+  const e = { type: "pc", netId: p.id, name: p.name, obj, app: p.app, tx: p.x, tz: p.z, try: p.ry || 0, mv: 0, party, dead: !!p.dead, partyId: p.party || null,
               height: obj.userData.height + 0.2, label: makeLabel(party ? "pc party" : "pc", p.name), combatT: 0, action: null };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
@@ -2458,13 +2525,15 @@ function updateRemote(e, dt) {
   let act = null;
   if (e.action) { e.action.t += dt; act = { name: e.action.name, k: Math.min(1, e.action.t / e.action.dur) }; if (e.action.t >= e.action.dur) e.action = null; }
   e.combatT = Math.max(0, e.combatT - dt);
-  animateRig(o, dt, { moving: dd > 0.08 || e.mv, speed: 1.1, action: act, combat: e.combatT > 0, style: styleOf(e.app?.job || "novice", e.app?.equip?.weapon) });
+  animateRig(o, dt, { moving: !e.dead && (dd > 0.08 || e.mv), speed: 1.1, action: act, dead: !!e.dead, combat: e.combatT > 0 && !e.dead, style: styleOf(e.app?.job || "novice", e.app?.equip?.weapon) });
 }
 function pcMenu(e) {
-  dialog(e.name, `${e.name} · ${JOBS[e.app?.job]?.name || "Pengangguran"}`, [
-    ["Ajak party (Invite to party)", () => NET.send({ t: "pinvite", name: e.name })],
-    ["Bisik (Whisper)", () => { chatInput.value = `/w ${e.name} `; chatInput.focus(); }],
-    ["Tutup (Close)", null]]);
+  const opts = [];
+  if (!e.partyId && !e.party) opts.push(["Ajak party (Invite to party)", () => NET.send({ t: "pinvite", name: e.name })]);
+  opts.push(["Tukar barang (Trade)", () => requestTrade(e.name)]);
+  opts.push(["Bisik (Whisper)", () => { chatInput.value = `/w ${e.name} `; chatInput.focus(); }]);
+  opts.push(["Tutup (Close)", null]);
+  dialog(e.name, `${e.name} · ${JOBS[e.app?.job]?.name || "Pengangguran"}`, opts);
 }
 function bubble(label, text) {
   if (!label) return;
@@ -2483,17 +2552,46 @@ function netChat(text) {
   if (cmd === "w") { const [, to, msg] = rest.match(/^(\S+)\s+(.*)$/) || []; if (to) NET.send({ t: "chat", ch: "whisper", to, text: msg }); return; }
   if (cmd === "invite") return NET.send({ t: "pinvite", name: rest.trim() });
   if (cmd === "leave") return NET.send({ t: "pleave" });
+  if (cmd === "trade") return requestTrade(rest.trim());
   if (cmd === "who") return NET.send({ t: "who" });
-  log("Perintah: /p party chat · /a all chat · /w nama pesan · /invite nama · /leave · /who", "sys");
+  log("Perintah: /p party chat · /a all chat · /w nama pesan · /invite nama · /trade nama · /leave · /who", "sys");
+}
+let partySel = null;                                    // party member picked in the party box (skills land on them)
+function partyTargetOf(name) {
+  if (!name) return null;
+  if (name === NET.name) return SELF;
+  return entities.find(e => e.type === "pc" && e.name === name) || null;
 }
 function renderParty() {
   const box = $("partyBox");
-  if (!partyMembers.length) { box.style.display = "none"; return; }
+  if (!partyMembers.length) { box.style.display = "none"; partySel = null; return; }
+  if (partySel && !partyMembers.some(m => m.name === partySel)) partySel = null;
   box.style.display = "block";
-  box.innerHTML = `<b>Party</b> <button id="leaveParty" title="Leave party">Keluar</button>` + partyMembers.map(m =>
-    `<div class="pm ${m.online ? "" : "off"}"><span>${m.name}${m.name === NET.name ? " (kamu)" : ""}</span><small>${m.online ? MAPS[m.map]?.name || "" : "offline"}</small>
-     <div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div></div>`).join("");
-  $("leaveParty").onclick = () => NET.send({ t: "pleave" });
+  const html = `<b>Party</b> <button id="leaveParty" title="Leave party">Keluar</button>` + partyMembers.map(m =>
+    `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
+    `<span>${m.dead ? "💀 " : ""}${m.name}${m.name === NET.name ? " (kamu)" : ""} <em>Lv ${m.lv || 1} · ${(m.exp || 0).toFixed(1)}%</em></span>` +
+    `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` +
+    `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
+    `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`).join("") +
+    (partySel ? `<div class="pm-hint">Skill bantuan → ${partySel} (Support skills go to ${partySel})</div>` : "");
+  if (box._html === html) return;                    // nothing changed: keep the DOM so taps aren't lost
+  box._html = html; box.innerHTML = html;
+  if (box._wired) return;
+  box._wired = true;
+  box.addEventListener("click", ev => {
+    ev.stopPropagation();
+    if (ev.target.closest("#leaveParty")) return NET.send({ t: "pleave" });
+    const d = ev.target.closest("[data-pm]"); if (!d) return;
+    const name = d.dataset.pm, m = partyMembers.find(x => x.name === name);
+    if (player.cast && SKILLS[player.cast].target === "ally") {          // a heal is armed: cast it on this member
+      const t = partyTargetOf(name), id = player.cast;
+      player.cast = null; renderHotbar();
+      if (!t || !m?.online) return log(`${name} tidak ada di dekatmu. (${name} is not nearby.)`, "sys");
+      return supportOn(id, t);
+    }
+    partySel = partySel === name ? null : name;
+    renderParty();
+  });
 }
 // boss slams arrive from the server: show the red circle, then check if we were inside
 function telegraphSlam(m, x, z, delay) {
@@ -2565,7 +2663,9 @@ Object.assign(NET.handlers, {
   pj(msg) { addRemote(msg.p); },
   pl(msg) { removeRemote(msg.id); },
   ps(msg) { for (const [id, x, z, ry, mv] of msg.l) { const e = byNet(id); if (e) { e.tx = x; e.tz = z; e.try = ry; e.mv = mv; } } },
-  papp(msg) { const e = byNet(msg.id); if (e) { const p = { id: e.netId, name: e.name, app: msg.app, x: e.obj.position.x, z: e.obj.position.z, ry: e.obj.rotation.y }; removeEntity(e); addRemote(p); } },
+  papp(msg) { const e = byNet(msg.id); if (e) { const p = { id: e.netId, name: e.name, app: msg.app, x: e.obj.position.x, z: e.obj.position.z, ry: e.obj.rotation.y, dead: e.dead, party: e.partyId }; removeEntity(e); addRemote(p); } },
+  pdead(msg) { const e = byNet(msg.id); if (e) e.dead = msg.dead; },
+  ppty(msg) { const e = byNet(msg.id); if (e) e.partyId = msg.party; },
   pa(msg) { const e = byNet(msg.id); if (e) { e.action = { name: msg.name, t: 0, dur: 0.6 }; e.combatT = 5; } },
   ms(msg) {
     for (const [id, x, z, ry, mv, c] of msg.l) {
@@ -2616,6 +2716,7 @@ Object.assign(NET.handlers, {
   },
   aid(msg) {
     if (msg.kind === "buff" && SKILLS[msg.skill]) { applyBuff(msg.skill, msg.lv, false); log(`${msg.from}: ${SKILLS[msg.skill].name} untukmu!`, "party"); return; }
+    if (player.dead) return;
     if (msg.kind === "heal") { P.hp = Math.min(derived().maxHp, P.hp + msg.amt); floatText(headPos(player), "+" + msg.amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); }
     if (msg.kind === "bless") {
       if (player.buffs.berkah) player.buffs.berkah.fx.stop();
@@ -2645,6 +2746,90 @@ Object.assign(NET.handlers, {
   _closed() {
     if (NET.leaving) return;
     dialog("Server", "Koneksi ke server terputus.\n(Disconnected from the server.)", [["Muat ulang (Reload)", () => location.reload()]]);
+  },
+});
+
+
+// =====================================================================
+// quantity picker (shops, trades)
+// =====================================================================
+function askQty(o) {
+  const box = $("qtyBox"), max = Math.max(1, o.max | 0);
+  let n = Math.min(max, Math.max(1, o.start || 1));
+  const draw = () => {
+    box.innerHTML = `<div class="qty-title">${o.id ? `<span class="ic">${icI(o.id)}</span>` : ""}<b>${o.title}</b></div>
+      <div class="qty-row"><button data-q="-10">-10</button><button data-q="-1">−</button><input id="qtyIn" type="number" inputmode="numeric" min="1" max="${max}" value="${n}">
+      <button data-q="1">+</button><button data-q="10">+10</button><button data-q="max">Max</button></div>
+      <div class="qty-sub">${o.price != null ? `Total: <b>${fmt(o.price * n)}</b> Ruple · ` : ""}maks ${fmt(max)} (max)</div>
+      <div class="qty-btns"><button id="qtyOk">OK</button><button id="qtyNo">Batal (Cancel)</button></div>`;
+    box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const q = b.dataset.q; n = q === "max" ? max : Math.min(max, Math.max(1, n + +q)); draw(); });
+    const inp = $("qtyIn");
+    inp.oninput = () => { n = Math.min(max, Math.max(1, Math.floor(+inp.value || 1))); box.querySelector(".qty-sub b") && (box.querySelector(".qty-sub b").textContent = fmt(o.price * n)); };
+    inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") $("qtyOk").click(); if (ev.key === "Escape") $("qtyNo").click(); };
+    $("qtyOk").onclick = () => { box.classList.remove("open"); n = Math.min(max, Math.max(1, Math.floor(+inp.value || n))); o.ok(n); };
+    $("qtyNo").onclick = () => box.classList.remove("open");
+  };
+  draw(); box.classList.add("open");
+}
+
+// =====================================================================
+// trading with another player (online)
+// =====================================================================
+let TR = null;
+function requestTrade(name) {
+  if (!NET.on) return log("Tukar barang hanya saat online. (Trading needs online play.)", "sys");
+  NET.send({ t: "treq", name });
+}
+const tradeAvail = id => (P.inv[id] || 0) - (Object.values(P.equip).includes(id) ? 1 : 0) - (TR?.mine.items.find(([k]) => k === id)?.[1] || 0);
+function sendOffer() { NET.send({ t: "toffer", items: TR.mine.items, zeny: TR.mine.zeny }); }
+function renderTrade() {
+  const w = $("tradeWin");
+  if (!TR) { w.classList.remove("open"); return; }
+  const list = (o, mine) => (o.items.length ? o.items.map(([id, n]) => `<div class="tr-it" ${mine && !TR.lockMine ? `data-unoffer="${id}"` : ""}><span class="ic">${icI(id)}</span>${ITEMS[id]?.name || id} x${n}</div>`).join("")
+    : `<p class="muted small">(kosong · empty)</p>`) + `<div class="tr-z">💰 ${fmt(o.zeny)} Ruple</div>`;
+  const tag = (lock, ok) => ok ? `<span class="tr-tag ok">✔ Siap (Ready)</span>` : lock ? `<span class="tr-tag lock">🔒 Kunci (Locked)</span>` : "";
+  const inv = Object.keys(P.inv).filter(id => tradeAvail(id) > 0);
+  w.innerHTML = `<button class="x" data-tclose>✕</button>
+    <div class="tr-cols"><div class="tr-col"><b>Tawaranmu</b><small> (You)</small> ${tag(TR.lockMine, TR.okMine)}${list(TR.mine, true)}</div>
+    <div class="tr-col"><b>${TR.with}</b> ${tag(TR.lockTheirs, TR.okTheirs)}${list(TR.theirs, false)}</div></div>
+    ${TR.lockMine ? "" : `<div class="sep"></div><div class="small muted">Ketuk barang untuk ditawarkan (Tap an item to offer it):</div>
+      <div class="tr-inv">${inv.map(id => `<button class="tr-pick" data-offer="${id}" title="${ITEMS[id].name}">${icI(id)}<i>${tradeAvail(id)}</i></button>`).join("") || `<span class="muted small">(tidak ada · nothing)</span>`}</div>
+      <div class="tr-zrow">Ruple: <input id="trZeny" type="number" inputmode="numeric" min="0" max="${P.zeny}" value="${TR.mine.zeny}"><button id="trZset">Set</button></div>`}
+    <div class="sep"></div><div class="tr-btns">
+      <button id="trLock" ${TR.lockMine ? "disabled" : ""}>🔒 Kunci (OK)</button>
+      <button id="trGo" ${TR.lockMine && TR.lockTheirs && !TR.okMine ? "" : "disabled"}>🤝 Tukar (Trade)</button>
+      <button id="trCancel">Batal (Cancel)</button></div>`;
+  w.querySelectorAll("[data-offer]").forEach(b => b.onclick = () => {
+    const id = b.dataset.offer, max = tradeAvail(id);
+    const add = n => { const e = TR.mine.items.find(([k]) => k === id); if (e) e[1] += n; else if (TR.mine.items.length < 10) TR.mine.items.push([id, n]); else return log("Maksimal 10 jenis barang. (Up to 10 kinds of items.)", "sys"); sendOffer(); renderTrade(); };
+    if (max <= 1) add(1); else askQty({ id, title: `Tawarkan ${ITEMS[id].name} (Offer)`, max, ok: n => add(Math.min(n, tradeAvail(id))) });
+  });
+  w.querySelectorAll("[data-unoffer]").forEach(d => d.onclick = () => { TR.mine.items = TR.mine.items.filter(([k]) => k !== d.dataset.unoffer); sendOffer(); renderTrade(); });
+  const zs = $("trZset"); if (zs) { const zi = $("trZeny"); zi.onkeydown = ev => ev.stopPropagation(); zs.onclick = () => { TR.mine.zeny = Math.min(P.zeny, Math.max(0, Math.floor(+zi.value || 0))); sendOffer(); renderTrade(); }; }
+  $("trLock").onclick = () => NET.send({ t: "tlock" });
+  $("trGo").onclick = () => NET.send({ t: "tok" });
+  $("trCancel").onclick = w.querySelector("[data-tclose]").onclick = () => NET.send({ t: "tcancel" });
+}
+Object.assign(NET.handlers, {
+  treq(msg) {
+    dialog("Tukar Barang", `${msg.from} ingin bertukar barang denganmu.\n(${msg.from} wants to trade with you.)`, [
+      ["Terima (Accept)", () => NET.send({ t: "tacc" })], ["Tolak (Decline)", () => NET.send({ t: "tdecline" })]]);
+  },
+  topen(msg) {
+    TR = { with: msg.with, mine: { items: [], zeny: 0 }, theirs: { items: [], zeny: 0 }, lockMine: false, lockTheirs: false, okMine: false, okTheirs: false };
+    const w = $("tradeWin"); w.classList.add("open"); renderTrade(); placeWin(w);
+    log(`Tukar barang dengan ${msg.with}. (Trading with ${msg.with}.)`, "sys");
+  },
+  tstate(msg) { if (!TR) return; Object.assign(TR, { mine: msg.mine, theirs: msg.theirs, lockMine: msg.lockMine, lockTheirs: msg.lockTheirs, okMine: msg.okMine, okTheirs: msg.okTheirs }); renderTrade(); },
+  tclose(msg) { TR = null; $("tradeWin").classList.remove("open"); log(msg.text || "Tukar batal. (Trade cancelled.)", "sys"); },
+  tdone(msg) {
+    for (const [id, n] of msg.give.items) if ((P.inv[id] || 0) >= n) removeItem(id, n);
+    P.zeny = Math.max(0, P.zeny - msg.give.zeny);
+    for (const [id, n] of msg.get.items) if (ITEMS[id]) addItem(id, n);
+    P.zeny += msg.get.zeny;
+    TR = null; $("tradeWin").classList.remove("open");
+    log(`Tukar barang dengan ${msg.with} selesai! (Trade complete.)`, "sys"); sfx("coin");
+    updateHud(); renderOpenWindows(); renderHotbar(); save();
   },
 });
 
@@ -3456,8 +3641,21 @@ function renderSettings() {
     `<div class="sep"></div><p><b>Suara · Sound</b></p>` +
     `<label class="list-row"><span class="nm">Musik (Music)</span><input type="range" id="volMusic" min="0" max="100" value="${Math.round(getVolume().music * 100)}"></label>` +
     `<label class="list-row"><span class="nm">Efek suara (Sound effects)</span><input type="range" id="volSfx" min="0" max="100" value="${Math.round(getVolume().sfx * 100)}"></label>` +
+    `<div class="sep"></div><p><b>Grafis · Graphics</b></p>` +
+    [["auto", "Otomatis (Auto)", `menyesuaikan perangkat · now: ${({ high: "Tinggi", med: "Sedang", low: "Ringan" })[gfxLevel()]}`],
+     ["high", "Tinggi (High)", "bayangan tajam, layar tajam · sharpest, for computers"],
+     ["med", "Sedang (Medium)", "untuk tablet dan HP baru · tablets and newer phones"],
+     ["low", "Ringan (Low)", "paling lancar, tanpa bayangan · smoothest, no shadows"]].map(([v, t, sub]) =>
+      `<label class="list-row" style="cursor:pointer"><input type="radio" name="gfx" value="${v}" ${gfxChoice === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
     `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
+  w.querySelectorAll("input[name=gfx]").forEach(r => r.onchange = () => {
+    gfxChoice = r.value; try { localStorage.setItem(GFX_KEY, r.value); localStorage.removeItem(GFX_KEY + "-auto"); } catch {}
+    gfxAuto = null; fpsChecks = 0;
+    const needReload = applyGfx(gfxLevel());
+    log(needReload ? "Grafis diubah. Muat ulang halaman untuk tepi yang halus. (Graphics changed. Reload for smooth edges.)" : "Grafis diubah. (Graphics changed.)", "sys");
+    renderSettings();
+  });
   $("logoutBtn2").onclick = logout;
   $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
   $("volSfx").oninput = e => { setVolume("sfx", e.target.value / 100); sfx("pickup"); };
@@ -3648,4 +3846,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

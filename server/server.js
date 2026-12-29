@@ -223,8 +223,9 @@ function killMonster(inst, m) {
 }
 
 // ------------------------------------------------------------------ players
-function playerView(c) { return { id: c.id, name: c.name, app: c.app, x: c.x, z: c.z, ry: c.ry, party: c.partyId || null }; }
+function playerView(c) { return { id: c.id, name: c.name, app: c.app, x: c.x, z: c.z, ry: c.ry, party: c.partyId || null, dead: !!c.dead }; }
 function leaveInstance(c) {
+  if (c.trade) cancelTrade(c, "Tukar batal: pindah peta. (Trade cancelled: changed map.)");
   const inst = c.inst;
   if (!inst) return;
   inst.players.delete(c);
@@ -262,18 +263,19 @@ const canUseRun = (c, run) => run.owner === c.key || (run.partyId && run.partyId
 function partyUpdate(pid) {
   const p = pid && parties.get(pid);
   if (!p) return;
-  const members = [...p.members].map(k => { const c = byName.get(k); return { name: c?.name || k, online: !!c, map: c?.map || "", hp: c?.hp || 0, max: c?.maxHp || 1 }; });
+  const members = [...p.members].map(k => { const c = byName.get(k); return { name: c?.name || k, id: c?.id || null, online: !!c, map: c?.map || "", hp: c?.hp || 0, max: c?.maxHp || 1, sp: c?.sp || 0, maxSp: c?.maxSp || 1, lv: c?.lv || 1, exp: c?.exp || 0, job: c?.job || "novice", dead: !!c?.dead }; });
   for (const k of p.members) { const c = byName.get(k); if (c) send(c, { t: "party", leader: p.leader, members }); }
 }
+function pptyNotify(c) { if (c?.inst) toInst(c.inst, { t: "ppty", id: c.id, party: c.partyId || null }, c); }
 function leaveParty(c, quiet) {
   const p = c.partyId && parties.get(c.partyId);
   if (!p) return;
   p.members.delete(c.key);
-  c.partyId = null;
+  c.partyId = null; pptyNotify(c);
   if (!quiet) send(c, { t: "party", members: [] });
   for (const k of p.members) { const o = byName.get(k); if (o) send(o, { t: "sys", text: `${c.name} keluar dari party. (left the party)` }); }
   if (p.members.size <= 1) {
-    for (const k of p.members) { const o = byName.get(k); if (o) { o.partyId = null; send(o, { t: "party", members: [] }); } }
+    for (const k of p.members) { const o = byName.get(k); if (o) { o.partyId = null; pptyNotify(o); send(o, { t: "party", members: [] }); } }
     parties.delete(p.id);
   } else {
     if (p.leader === c.key) p.leader = [...p.members][0];
@@ -281,6 +283,18 @@ function leaveParty(c, quiet) {
   }
 }
 setInterval(() => { for (const id of parties.keys()) partyUpdate(id); }, 2000);
+
+// ------------------------------------------------------------------ trades
+function tradeState(tr) {
+  for (const [me, other] of [[tr.a, tr.b], [tr.b, tr.a]])
+    send(me, { t: "tstate", mine: tr.offer.get(me.id), theirs: tr.offer.get(other.id), lockMine: tr.lock.has(me.id), lockTheirs: tr.lock.has(other.id),
+               okMine: tr.ok.has(me.id), okTheirs: tr.ok.has(other.id) });
+}
+function cancelTrade(c, text) {
+  const tr = c.trade; if (!tr) return;
+  tr.a.trade = tr.b.trade = null;
+  for (const o of [tr.a, tr.b]) send(o, { t: "tclose", text });
+}
 
 // ------------------------------------------------------------------ messages
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 2 * 1024 * 1024 });
@@ -293,6 +307,7 @@ wss.on("connection", (ws, req) => {
     try { handle(c, msg); } catch (e) { log("error handling", msg?.t, e.message); }
   });
   ws.on("close", () => {
+    cancelTrade(c, `${c.name || "?"} keluar. (left)`);
     clients.delete(c.id);
     if (c.key && byName.get(c.key) === c) {
       byName.delete(c.key);
@@ -317,11 +332,15 @@ function handle(c, msg) {
       return;
     case "app": c.app = msg.app; if (c.inst) toInst(c.inst, { t: "papp", id: c.id, app: c.app }, c); return;
     case "act": if (c.inst) toInst(c.inst, { t: "pa", id: c.id, name: String(msg.name).slice(0, 20), to: msg.to || null }, c); return;
-    case "hp":
+    case "hp": {
       c.hp = +msg.hp || 0; c.maxHp = +msg.max || 1;
+      if (msg.lv) { c.lv = clamp(+msg.lv || 1, 1, 999); c.exp = clamp(+msg.exp || 0, 0, 100); c.job = String(msg.job || "").slice(0, 20); c.sp = +msg.sp || 0; c.maxSp = +msg.maxSp || 1; }
+      const was = c.dead;
       if (c.hp <= 0 && !c.dead) { c.dead = true; if (c.inst) for (const m of c.inst.monsters.values()) if (m.target === c.id) { m.target = null; m.dirty = true; } }
       if (c.hp > 0) c.dead = false;
+      if (was !== c.dead && c.inst) toInst(c.inst, { t: "pdead", id: c.id, dead: c.dead }, c);
       return;
+    }
     case "hit": {
       const inst = c.inst, m = inst?.monsters.get(msg.id);
       if (!m) return;
@@ -402,11 +421,53 @@ function handle(c, msg) {
       let p = from.partyId && parties.get(from.partyId);
       if (!p) { p = { id: "p" + nextId++, leader: from.key, members: new Set([from.key]) }; parties.set(p.id, p); from.partyId = p.id; }
       if (p.members.size >= 6) return send(c, { t: "sys", text: "Party penuh. (Party is full.)" });
-      p.members.add(c.key); c.partyId = p.id;
+      p.members.add(c.key); c.partyId = p.id; pptyNotify(c); pptyNotify(from);
       for (const k of p.members) { const o = byName.get(k); if (o) send(o, { t: "sys", text: `${c.name} bergabung ke party! (joined the party)` }); }
       return partyUpdate(p.id);
     }
     case "pleave": return leaveParty(c);
+    // ---------------------------------------------------------------- trading between two players
+    case "treq": {
+      const o = byName.get(key(String(msg.name || "")));
+      if (!o || o === c) return send(c, { t: "sys", text: `${msg.name} tidak online. (not online)` });
+      if (o.inst !== c.inst) return send(c, { t: "sys", text: `${o.name} tidak di peta ini. (not on this map)` });
+      if (o.trade || c.trade) return send(c, { t: "sys", text: "Sedang berdagang. (Already trading.)" });
+      o.tradeInvite = c.key;
+      send(o, { t: "treq", from: c.name });
+      return send(c, { t: "sys", text: `Permintaan tukar dikirim ke ${o.name}. (Trade request sent.)` });
+    }
+    case "tacc": {
+      const o = c.tradeInvite && byName.get(c.tradeInvite);
+      c.tradeInvite = null;
+      if (!o || o.trade || c.trade || o.inst !== c.inst) return send(c, { t: "sys", text: "Permintaan tukar tidak berlaku. (Trade request expired.)" });
+      const tr = { a: o, b: c, offer: new Map([[o.id, { items: [], zeny: 0 }], [c.id, { items: [], zeny: 0 }]]), lock: new Set(), ok: new Set() };
+      o.trade = c.trade = tr;
+      send(o, { t: "topen", with: c.name }); send(c, { t: "topen", with: o.name });
+      return;
+    }
+    case "tdecline": { const o = c.tradeInvite && byName.get(c.tradeInvite); c.tradeInvite = null; if (o) send(o, { t: "sys", text: `${c.name} menolak tukar. (declined the trade)` }); return; }
+    case "toffer": {
+      const tr = c.trade; if (!tr || tr.lock.has(c.id)) return;
+      const items = (Array.isArray(msg.items) ? msg.items : []).slice(0, 10)
+        .map(([k, n]) => [String(k).slice(0, 80), clamp(Math.floor(+n || 0), 1, 30000)]).filter(([k]) => k);
+      tr.offer.set(c.id, { items, zeny: clamp(Math.floor(+msg.zeny || 0), 0, 999999999) });
+      tr.ok.clear();
+      return tradeState(tr);
+    }
+    case "tlock": { const tr = c.trade; if (!tr) return; tr.lock.add(c.id); return tradeState(tr); }
+    case "tok": {
+      const tr = c.trade; if (!tr || tr.lock.size < 2) return;
+      tr.ok.add(c.id); tradeState(tr);
+      if (tr.ok.size === 2) {
+        const A = tr.offer.get(tr.a.id), B = tr.offer.get(tr.b.id);
+        send(tr.a, { t: "tdone", give: A, get: B, with: tr.b.name }); send(tr.b, { t: "tdone", give: B, get: A, with: tr.a.name });
+        log(`trade ${tr.a.name} <-> ${tr.b.name}: ${JSON.stringify(A)} / ${JSON.stringify(B)}`);
+        tr.a.trade = tr.b.trade = null;
+      }
+      return;
+    }
+    case "tcancel": return cancelTrade(c, `${c.name} membatalkan tukar. (cancelled the trade)`);
+
     case "aid": {
       const o = clients.get(msg.to);
       if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });

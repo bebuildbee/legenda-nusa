@@ -566,6 +566,10 @@ function combatIdle(style, t) {
       lHip: [-0.3, 0, -0.12], lKn: [0.45, 0, 0], rHip: [0.25, 0, 0.12], rKn: [0.4, 0, 0], y: -0.06 + 0.02 * Math.abs(b) };
   }
 }
+// knocked out: flat on the back, arms flung out, head rolled to one side
+const DEAD = { hips: [-1.52, 0, 0.04], spine: [-0.05, 0, 0], neck: [0, 0, 0], head: [-0.15, 0.75, 0.1],
+               lSh: [-0.3, 0, -1.25], rSh: [-0.45, 0, 1.1], lEl: [-0.35, 0, 0], rEl: [-0.6, 0, 0],
+               lHip: [0.12, 0, -0.18], rHip: [-0.15, 0, 0.12], lKn: [0.35, 0, 0], rKn: [0.1, 0, 0], z: -0.1 };
 const SIT = { hips: [0, 0, 0], spine: [0.15, 0, 0], head: [0.1, 0, 0], lHip: [-1.5, 0, -0.25], rHip: [-1.5, 0, 0.25],
               lKn: [1.6, 0, 0], rKn: [1.6, 0, 0], lSh: [-0.4, 0, -0.1], rSh: [-0.4, 0, 0.1], lEl: [-0.8, 0, 0], rEl: [-0.8, 0, 0], y: -0.5 };
 
@@ -709,16 +713,17 @@ export function animateRig(obj, dt, s) {
   A.walkT = (A.walkT || 0) + dt * (s.moving ? 9 * (s.speed || 1) : 0);
   // pick the base layer
   let target;
-  if (s.sit) target = SIT;
+  if (s.dead) target = { ...DEAD, y: -(A.hipsY - 0.17) };
+  else if (s.sit) target = SIT;
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
   else if (s.combat) target = combatIdle(s.style, A.t);
   else target = idle(A.t);
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
-  const inHand = !J.back || s.combat || !!s.action;
-  if (J.weapon && inHand && s.moving && !s.sit && !s.action) Object.assign(target, CARRY[s.style] || CARRY.great);
+  const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);
+  if (J.weapon && inHand && s.moving && !s.sit && !s.action && !s.dead) Object.assign(target, CARRY[s.style] || CARRY.great);
   // actions override the joints they use
-  if (s.action && ACTIONS[s.action.name]) Object.assign(target, ACTIONS[s.action.name](s.action.k));
+  if (s.action && !s.dead && ACTIONS[s.action.name]) Object.assign(target, ACTIONS[s.action.name](s.action.k));
   if (s.flinch > 0) {
     const h = ACTIONS.hit(1 - s.flinch);
     for (const k of Object.keys(h)) {
@@ -727,7 +732,7 @@ export function animateRig(obj, dt, s) {
     }
   }
   // blend toward the target pose (fast for attacks, soft otherwise)
-  const rate = s.action ? 26 : s.flinch > 0 ? 30 : s.moving ? 14 : 7;
+  const rate = s.dead ? 6 : s.action ? 26 : s.flinch > 0 ? 30 : s.moving ? 14 : 7;
   const f = 1 - Math.exp(-rate * dt);
   for (const k of JOINTS) {
     const j = J[k]; if (!j) continue;
@@ -742,11 +747,12 @@ export function animateRig(obj, dt, s) {
   J.hips.position.z += (tz - J.hips.position.z) * f;
   J.hips.position.x += (tx - J.hips.position.x) * (1 - Math.exp(-30 * dt));
   if (J.weapon) {
-    const holder = inHand && !s.sit ? J.rHand : J.back || J.rHand;
+    const holder = s.dead ? obj : inHand && !s.sit ? J.rHand : J.back || J.rHand;
     if (J.weapon.parent !== holder) {
       holder.add(J.weapon);
-      if (holder === J.rHand) J.weapon.position.set(0, -0.03, 0.02); else J.weapon.position.set(0, 0, 0);
-      J.weapon.rotation.set(0, 0, 0);
+      if (holder === J.rHand) { J.weapon.position.set(0, -0.03, 0.02); J.weapon.rotation.set(0, 0, 0); }
+      else if (holder === obj) { J.weapon.position.set(0.85, 0.05, -0.5); J.weapon.rotation.set(0, 0.35, Math.PI / 2); }   // dropped beside the body
+      else { J.weapon.position.set(0, 0, 0); J.weapon.rotation.set(0, 0, 0); }
     }
     if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
   }
