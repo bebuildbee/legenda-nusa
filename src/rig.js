@@ -240,7 +240,7 @@ const BACK_CARRY = {
   tombak: { pos: [0.1, -0.15, -0.22], dir: [-0.45, 0.89, 0] },
 };
 const NO_GRIP = new Set(["cast", "pray", "bless", "throw", "cardthrow", "draw", "draw2", "punch", "punch3", "hook", "kick", "thrust", "shieldbash", "strum", "hit"]);
-const _T = new THREE.Vector3(), _D = new THREE.Vector3(), _H = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(),
+const _box = new THREE.Box3(), _box2 = new THREE.Box3(), _T = new THREE.Vector3(), _D = new THREE.Vector3(), _H = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(),
       _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), POLE = new THREE.Vector3(-0.55, -1, -0.25).normalize();
 // two-bone IK: put the left hand on the weapon's grip point
 function gripIK(J) {
@@ -570,6 +570,28 @@ function combatIdle(style, t) {
 const DEAD = { hips: [-1.52, 0, 0.04], spine: [-0.05, 0, 0], neck: [0, 0, 0], head: [-0.15, 0.75, 0.1],
                lSh: [-0.3, 0, -1.25], rSh: [-0.45, 0, 1.1], lEl: [-0.35, 0, 0], rEl: [-0.6, 0, 0],
                lHip: [0.12, 0, -0.18], rHip: [-0.15, 0, 0.12], lKn: [0.35, 0, 0], rKn: [0.1, 0, 0], z: -0.1 };
+// sitting styles per job line (the base one is for Pengangguran)
+const SITS = {
+  base:    { hips: [0, 0, 0], spine: [0.3, 0, 0], neck: [0, 0, 0], head: [-0.1, 0, 0], lHip: [-2.05, 0, -0.12], rHip: [-2.05, 0, 0.12],
+             lKn: [2.45, 0, 0], rKn: [2.45, 0, 0], lSh: [-1.15, 0, 0.3], lEl: [-1.0, 0, 0], rSh: [-1.15, 0, -0.3], rEl: [-1.0, 0, 0], y: 0 },
+  warrior: { hips: [0, 0, 0], spine: [0.15, 0, 0], neck: [0, 0, 0], head: [-0.05, 0.3, 0], lHip: [-2.05, 0, -0.15], rHip: [-1.6, 0, 0.55],
+             lKn: [2.35, 0, 0], rKn: [1.0, 0, 0], lSh: [-1.0, 0, -0.05], lEl: [-0.8, 0, 0], rSh: [0.35, 0, 0.35], rEl: [-0.15, 0, 0], y: 0 },
+  mage:    { hips: [0, 0, 0], spine: [0.05, 0, 0], neck: [0, 0, 0], head: [0.2, 0, 0], lHip: [-1.45, 0.75, -0.95], rHip: [-1.45, -0.75, 0.95],
+             lKn: [2.4, 0, 0], rKn: [2.4, 0, 0], lSh: [-0.55, 0, -0.35], lEl: [-0.7, 0, 0], rSh: [-0.55, 0, 0.35], rEl: [-0.7, 0, 0], y: 0 },
+  pray:    { hips: [0, 0, 0], spine: [0.08, 0, 0], neck: [0, 0, 0], head: [0.3, 0, 0], lHip: [-1.25, 0, -0.08], rHip: [-1.25, 0, 0.08],
+             lKn: [2.85, 0, 0], rKn: [2.85, 0, 0], lSh: [-1.05, 0, 0.55], rSh: [-1.05, 0, -0.55], lEl: [-1.25, 0, 0], rEl: [-1.25, 0, 0], y: 0 },
+  squat:   { hips: [0, 0, 0], spine: [0.55, 0, 0], neck: [0, 0, 0], head: [-0.35, 0.2, 0], lHip: [-2.0, 0, -0.35], rHip: [-2.0, 0, 0.35],
+             lKn: [2.6, 0, 0], rKn: [2.6, 0, 0], lSh: [-0.9, 0, -0.1], lEl: [-0.6, 0, 0], rSh: [-0.9, 0, 0.1], rEl: [-0.6, 0, 0], y: 0 },
+  lean:    { hips: [0, 0, 0], spine: [-0.35, 0, 0], neck: [0, 0, 0], head: [0.3, 0.2, 0], lHip: [-1.55, 0, -0.15], rHip: [-1.95, 0, 0.2],
+             lKn: [0.15, 0, 0], rKn: [2.1, 0, 0], lSh: [0.75, 0, -0.35], lEl: [-0.1, 0, 0], rSh: [0.75, 0, 0.35], rEl: [-0.1, 0, 0], y: 0 },
+  sprawl:  { hips: [0, 0, 0], spine: [-0.15, 0, 0], neck: [0, 0, 0], head: [0.1, -0.2, 0], lHip: [-1.5, 0, -0.45], rHip: [-1.5, 0, 0.45],
+             lKn: [0.35, 0, 0], rKn: [0.35, 0, 0], lSh: [-0.5, 0, -0.25], lEl: [-0.9, 0, 0], rSh: [-0.5, 0, 0.25], rEl: [-0.9, 0, 0], y: 0 },
+};
+export const SIT_STYLE = { swordsman: "warrior", hero: "warrior", knight: "warrior", mage: "mage", wizard: "mage", seer: "mage",
+  acolyte: "pray", priest: "pray", monk: "pray", thief: "squat", assassin: "squat", rogue: "squat",
+  archer: "lean", hunter: "lean", bard: "lean", merchant: "sprawl", blacksmith: "sprawl", alchemist: "sprawl" };
+// how far the hips drop for each style so the body rests on the ground (worked out once from the rig)
+const SIT_DROP = { base: 0.6, warrior: 0.6, mage: 0.66, pray: 0.5, squat: 0.42, lean: 0.64, sprawl: 0.66 };
 const SIT = { hips: [0, 0, 0], spine: [0.15, 0, 0], head: [0.1, 0, 0], lHip: [-1.5, 0, -0.25], rHip: [-1.5, 0, 0.25],
               lKn: [1.6, 0, 0], rKn: [1.6, 0, 0], lSh: [-0.4, 0, -0.1], rSh: [-0.4, 0, 0.1], lEl: [-0.8, 0, 0], rEl: [-0.8, 0, 0], y: -0.5 };
 
@@ -713,8 +735,21 @@ export function animateRig(obj, dt, s) {
   A.walkT = (A.walkT || 0) + dt * (s.moving ? 9 * (s.speed || 1) : 0);
   // pick the base layer
   let target;
+  if (!s.sit) A.sitT = 0;
   if (s.dead) target = { ...DEAD, y: -(A.hipsY - 0.17) };
-  else if (s.sit) target = SIT;
+  else if (s.sit) {
+    const st = SIT_STYLE[s.sitStyle] || "base";
+    A.sitOff ??= {};
+    target = { ...SITS[st], y: -SIT_DROP[st] * (A.hipsY / 0.95) + (A.sitOff[st] || 0) };
+    // settle onto the ground: measure the lowest point now and then and nudge the hips so it touches y = 0
+    A.sitT = (A.sitT || 0) + dt;
+    if (A.sitT > 0.8 && A.sitT % 0.5 < dt && !A.sitDone?.[st]) {
+      obj.updateMatrixWorld(true);
+      _box.setFromObject(J.lHip); _box2.setFromObject(J.rHip); _box.union(_box2); const low = (_box.min.y - obj.position.y) / (obj.scale.y || 1);
+      A.sitOff[st] = (A.sitOff[st] || 0) - low * 0.8;
+      if (Math.abs(low) < 0.015) (A.sitDone ??= {})[st] = true;
+    }
+  }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
   else if (s.combat) target = combatIdle(s.style, A.t);
   else target = idle(A.t);

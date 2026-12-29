@@ -69,6 +69,13 @@ export const STYLE_BY_1 = { swordsman: { Tombak: "spear", "Golok Besar": "great"
 // ---------------------------------------------------------------------
 const sk = (job, name, en, icon, max, o) => ({ job, name, en, icon, max, ...o });
 export const SKILLS2 = {
+  // ---- recovery passives (like RO's Increase HP / SP Recovery) ----
+  napas_pendekar: sk("swordsman", "Napas Pendekar", "Increase HP Recovery", "❤️", 10, { kind: "passive", passive: true, regenHp: lv => lv,
+                  desc: lv => `Standing still: +${lv * 5} HP + ${(lv * 0.2).toFixed(1)}% Max HP every 10 s (double when sitting). HP potions +${lv * 10}%.` }),
+  semedi_batin:   sk("mage", "Semedi Batin", "Increase SP Recovery", "💙", 10, { kind: "passive", passive: true, regenSp: lv => lv,
+                  desc: lv => `Standing still: +${lv * 3} SP + ${(lv * 0.2).toFixed(1)}% Max SP every 10 s (double when sitting). SP potions +${lv * 2}%.` }),
+  doa_hening:     sk("acolyte", "Doa Hening", "Increase SP Recovery", "💙", 10, { kind: "passive", passive: true, regenSp: lv => lv,
+                  desc: lv => `Standing still: +${lv * 3} SP + ${(lv * 0.2).toFixed(1)}% Max SP every 10 s (double when sitting). SP potions +${lv * 2}%.` }),
   // ---- extra first-job skills ----
   panah_es:     sk("mage", "Panah Es", "Cold Bolt", "❄️", 10, { kind: "bolt", target: true, range: 8, sp: R(10, 2), magic: true, element: "Water",
                   hits: lv => Math.min(5, Math.ceil(lv / 2)), mult: () => 1.0, color: "#9fe6ff", proj: "ice", slow: 3,

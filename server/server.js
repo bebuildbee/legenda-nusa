@@ -223,7 +223,7 @@ function killMonster(inst, m) {
 }
 
 // ------------------------------------------------------------------ players
-function playerView(c) { return { id: c.id, name: c.name, app: c.app, x: c.x, z: c.z, ry: c.ry, party: c.partyId || null, dead: !!c.dead }; }
+function playerView(c) { return { id: c.id, name: c.name, app: c.app, x: c.x, z: c.z, ry: c.ry, party: c.partyId || null, dead: !!c.dead, sit: !!c.sit }; }
 function leaveInstance(c) {
   if (c.trade) cancelTrade(c, "Tukar batal: pindah peta. (Trade cancelled: changed map.)");
   const inst = c.inst;
@@ -248,7 +248,7 @@ function enter(c, msg) {
   }
   const inst = getInstance(msg.map, runId);
   if (!inst) return send(c, { t: "needinfo", map: msg.map });
-  c.inst = inst; c.map = msg.map; c.x = +msg.x || 0; c.z = +msg.z || 0; c.ry = 0; c.mv = 0; c.dead = false;
+  c.inst = inst; c.map = msg.map; c.x = +msg.x || 0; c.z = +msg.z || 0; c.ry = 0; c.mv = 0; c.dead = false; c.sit = false;
   if (msg.app) c.app = msg.app;
   inst.players.add(c);
   send(c, { t: "map", map: msg.map, players: [...inst.players].filter(o => o !== c).map(playerView),
@@ -331,6 +331,7 @@ function handle(c, msg) {
       c.x = +msg.x || 0; c.z = +msg.z || 0; c.ry = +(+msg.ry || 0).toFixed(2); c.mv = msg.mv ? 1 : 0; c.moved = true;
       return;
     case "app": c.app = msg.app; if (c.inst) toInst(c.inst, { t: "papp", id: c.id, app: c.app }, c); return;
+    case "sit": c.sit = !!msg.on; if (c.inst) toInst(c.inst, { t: "psit", id: c.id, on: c.sit }, c); return;
     case "act": if (c.inst) toInst(c.inst, { t: "pa", id: c.id, name: String(msg.name).slice(0, 20), to: msg.to || null }, c); return;
     case "hp": {
       c.hp = +msg.hp || 0; c.maxHp = +msg.max || 1;

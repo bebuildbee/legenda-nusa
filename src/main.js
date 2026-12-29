@@ -1361,6 +1361,7 @@ function die() {
     }]]);
 }
 
+function learnedLv(id) { const sk = SKILLS[id], lv = P.skills[id] || 0; return lv && sk && (sk.job === P.job || sk.job === P.job1) ? lv : 0; }
 function swing(obj) { obj.userData.swing = 0.3; }
 
 // =====================================================================
@@ -1374,11 +1375,12 @@ function useHotbar(i) {
 }
 
 function useItem(id) {
-  const it = ITEMS[id];
+  let it = ITEMS[id];
   if (!P.inv[id]) { log(`${it.name} habis. (Out of ${it.en}.)`, "sys"); return; }
   if (it.type === "heal") {
     const D = derived();
-    const hp = (it.hp || 0) + Math.round((it.hpPct || 0) * D.maxHp);
+    const hp = Math.round(((it.hp || 0) + Math.round((it.hpPct || 0) * D.maxHp)) * (1 + learnedLv("napas_pendekar") * 0.1));
+    if (it.sp) it = { ...it, sp: Math.round(it.sp * (1 + Math.max(learnedLv("semedi_batin"), learnedLv("doa_hening")) * 0.02)) };
     if (hp) { P.hp = Math.min(D.maxHp, P.hp + hp); floatText(headPos(player), "+" + hp, "heal"); }
     if (it.sp) { P.sp = Math.min(D.maxSp, P.sp + it.sp); floatText(headPos(player), "+" + it.sp + " SP", "heal"); }
     removeItem(id, 1);
@@ -2149,7 +2151,7 @@ function frame(now) {
   player.combatT = Math.max(0, (player.combatT || 0) - dt);
   const inCombat = player.combatT > 0 || (player.target && player.target.type === "monster");
   animateRig(me, dt, {
-    moving: moving && !player.dead, speed: 1.1, sit: player.sitting, action: player.dead ? null : actionState, dead: player.dead,
+    moving: moving && !player.dead, speed: 1.1, sit: player.sitting, sitStyle: P.job, action: player.dead ? null : actionState, dead: player.dead,
     combat: inCombat && !player.dead, style: styleOf(P.job, P.equip.weapon),
     flinch: player.dead ? 0 : Math.max(0, player.flinch || 0) / 0.2, dodge,
   });
@@ -2187,6 +2189,17 @@ function frame(now) {
       player.regenT = 0;
       P.hp = Math.min(D.maxHp, P.hp + Math.max(1, Math.floor(D.maxHp / 200 + P.vit / 5)) + toughness * 2);
       updateHud();
+    }
+    // Napas Pendekar / Semedi Batin / Doa Hening: extra recovery every 10 s while standing still
+    const hpLv = learnedLv("napas_pendekar"), spLv = Math.max(learnedLv("semedi_batin"), learnedLv("doa_hening"));
+    if ((hpLv || spLv) && !moving && !player.action) {
+      player.passRegenT = (player.passRegenT || 0) + dt * (player.sitting ? 2 : 1);
+      if (player.passRegenT >= 10) {
+        player.passRegenT = 0;
+        if (hpLv && P.hp < D.maxHp) { const a = hpLv * 5 + Math.floor(D.maxHp * hpLv * 0.002); P.hp = Math.min(D.maxHp, P.hp + a); floatText(headPos(player), "+" + a, "heal"); }
+        if (spLv && P.sp < D.maxSp) { const a = spLv * 3 + Math.floor(D.maxSp * spLv * 0.002); P.sp = Math.min(D.maxSp, P.sp + a); floatText(headPos(player).add(new THREE.Vector3(0, 0.3, 0)), "+" + a + " SP", "heal"); }
+        updateHud();
+      }
     }
     player.spRegenT += dt * (player.sitting ? 2 : 1);
     if (player.spRegenT >= 6 && P.sp < D.maxSp) {
@@ -2536,6 +2549,7 @@ function bossSlam(m, dt) {
 // =====================================================================
 let partyMembers = [], netPosT = 0, netHpT = 0, lastSent = "", lastHp = "";
 const byNet = id => entities.find(e => e.netId === id);
+let netSit = false;
 function netTick(dt) {
   if (!player.obj) return;
   netPosT -= dt; netHpT -= dt;
@@ -2546,6 +2560,7 @@ function netTick(dt) {
     const msg = `${me.position.x.toFixed(2)},${me.position.z.toFixed(2)},${me.rotation.y.toFixed(2)},${mv}`;
     if (msg !== lastSent) { lastSent = msg; NET.send({ t: "pos", x: +me.position.x.toFixed(2), z: +me.position.z.toFixed(2), ry: +me.rotation.y.toFixed(2), mv }); }
   }
+  if (!!player.sitting !== netSit) { netSit = !!player.sitting; NET.send({ t: "sit", on: netSit }); }
   if (netHpT <= 0) {
     netHpT = 0.5;
     const D = derived(), exp = +(100 * P.bexp / baseExpNeed(P.baseLv)).toFixed(1);
@@ -2562,7 +2577,7 @@ function addRemote(p) {
   if (!G.outlines) setOutlines(obj);
   world.add(obj);
   const party = partyMembers.some(m => m.name === p.name);
-  const e = { type: "pc", netId: p.id, name: p.name, obj, app: p.app, tx: p.x, tz: p.z, try: p.ry || 0, mv: 0, party, dead: !!p.dead, partyId: p.party || null,
+  const e = { type: "pc", netId: p.id, name: p.name, obj, app: p.app, tx: p.x, tz: p.z, try: p.ry || 0, mv: 0, party, dead: !!p.dead, sit: !!p.sit, partyId: p.party || null,
               height: obj.userData.height + 0.2, label: makeLabel(party ? "pc party" : "pc", p.name), combatT: 0, action: null };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
@@ -2577,7 +2592,8 @@ function updateRemote(e, dt) {
   let act = null;
   if (e.action) { e.action.t += dt; act = { name: e.action.name, k: Math.min(1, e.action.t / e.action.dur) }; if (e.action.t >= e.action.dur) e.action = null; }
   e.combatT = Math.max(0, e.combatT - dt);
-  animateRig(o, dt, { moving: !e.dead && (dd > 0.08 || e.mv), speed: 1.1, action: act, dead: !!e.dead, combat: e.combatT > 0 && !e.dead, style: styleOf(e.app?.job || "novice", e.app?.equip?.weapon) });
+  const sitting = e.sit && dd < 0.3 && !e.dead;
+  animateRig(o, dt, { moving: !e.dead && !sitting && (dd > 0.08 || e.mv), speed: 1.1, action: act, dead: !!e.dead, sit: sitting, sitStyle: e.app?.job, combat: e.combatT > 0 && !e.dead, style: styleOf(e.app?.job || "novice", e.app?.equip?.weapon) });
 }
 function pcMenu(e) {
   const opts = [];
@@ -2729,8 +2745,9 @@ Object.assign(NET.handlers, {
   pj(msg) { addRemote(msg.p); },
   pl(msg) { removeRemote(msg.id); },
   ps(msg) { for (const [id, x, z, ry, mv] of msg.l) { const e = byNet(id); if (e) { e.tx = x; e.tz = z; e.try = ry; e.mv = mv; } } },
-  papp(msg) { const e = byNet(msg.id); if (e) { const p = { id: e.netId, name: e.name, app: msg.app, x: e.obj.position.x, z: e.obj.position.z, ry: e.obj.rotation.y, dead: e.dead, party: e.partyId }; removeEntity(e); addRemote(p); } },
+  papp(msg) { const e = byNet(msg.id); if (e) { const p = { id: e.netId, name: e.name, app: msg.app, x: e.obj.position.x, z: e.obj.position.z, ry: e.obj.rotation.y, dead: e.dead, sit: e.sit, party: e.partyId }; removeEntity(e); addRemote(p); } },
   pdead(msg) { const e = byNet(msg.id); if (e) e.dead = msg.dead; },
+  psit(msg) { const e = byNet(msg.id); if (e) e.sit = msg.on; },
   ppty(msg) { const e = byNet(msg.id); if (e) e.partyId = msg.party; },
   pa(msg) { const e = byNet(msg.id); if (e) { e.action = { name: msg.name, t: 0, dur: 0.6 }; e.combatT = 5; } },
   ms(msg) {
