@@ -74,6 +74,8 @@ export const LOOKS = {
   kuskus: ["Cuscus", { k: "quad", c: "#d8c8a8", c2: "#f2efe6", s: 0.7, snout: 0.05, tail: "curl", ears: "round", eye: "#ff8a3a" }],
   rusa_timor: ["Timor Deer", { k: "quad", c: "#a8703a", c2: "#e8d8c0", s: 1.1, snout: 0.12, legLong: true, antlers: true }],
   cendrawasih: ["Bird-of-Paradise", { k: "bird", c: "#8a2a1a", c2: "#f2c230", s: 0.85, beak: "#c9d870", fan: "#f2c230", fly: 0.7 }],
+  kuda_sembrani: ["Sembrani Winged Horse", { k: "quad", c: "#f4f2ec", c2: "#e8dcb8", s: 1.4, snout: 0.16, legLong: true, mane: true, tail: "long" }],
+  macan_siliwangi: ["Siliwangi White Tiger", { k: "quad", c: "#f4f0e6", c2: "#ffffff", s: 1.5, snout: 0.08, tail: "long", ears: "round", stripes: "#2a2a30", eye: "#7ad0ff" }],
   kuda_sumba: ["Sumba Horse", { k: "quad", c: "#6a4a2a", c2: "#3a2a1a", s: 1.4, snout: 0.16, legLong: true, mane: true, tail: "long" }],
   babirusa: ["Babirusa", { k: "quad", c: "#8a8a8a", c2: "#a8a8a8", s: 1.0, snout: 0.15, tusks: true, tusksUp: true }],
   anoa: ["Anoa", { k: "quad", c: "#3a3028", c2: "#5a5048", s: 1.1, snout: 0.12, horns: "straight" }],

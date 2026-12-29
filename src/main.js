@@ -204,8 +204,9 @@ function bonusSources() {
     const S = SKILLS[sid];
     if (!lv || !S?.passive || !S.bonus) continue;
     if (S.weapon && !S.weapon.includes(wt)) continue;
-    out.push(S.bonus(lv));
+    out.push(S.bonus(lv, { riding: !!P.riding }));
   }
+  if (P.riding) { const mast = Math.max(P.skills.tunggang_mahir_k || 0, P.skills.tunggang_mahir_h || 0); out.push({ speedPct: 25, aspd: -(30 - 6 * mast) }); }
   for (const b of Object.values(player.buffs || {})) if (b.bonus) out.push(b.bonus);
   if (P.petOut && P.pets?.[P.petOut] && petActive()) out.push(PETS[P.petOut].bonus);
   return out;
@@ -234,14 +235,14 @@ function derived() {
     armorElem: last("armorElem"), weaponElem: last("weaponElem"), magicPct: bon("magicPct"), reflect: bon("reflect"), dropPct: bon("dropPct"),
     block: bon("block"), sellPct: bon("sellPct"), regenPct: bon("regenPct"), poisonPct: bon("poisonPct"),
     def, softDef: Math.floor(VIT / 2),
-    hit: lv + DEX + 25,                                         // database rule: Lv + DEX + 25
+    hit: lv + DEX + 25 + bon("hit"),                           // database rule: Lv + DEX + 25
     flee: lv + AGI + 25 + bon("flee") + (P.job === "thief" ? 10 : 0),
     crit: 1 + LUK * 0.3 + (P.job === "thief" ? 3 : 0) + (wItem?.crit || 0) + bon("crit"),
     maxHp: Math.floor(((40 + lv * 9) * (1 + VIT / 100) * (1 + toughness * 0.04) * J.hpMul + bon("hp")) * (1 + bon("hpPct") / 100)),
     maxSp: Math.floor(((10 + lv * 2.2) * (1 + INT / 100) * J.spMul + bon("sp")) * (1 + bon("spPct") / 100)),
     delay: Math.max(0.3, (1.45 - AGI * 0.011 - DEX * 0.003) / (1 + bon("aspd") / 100)),
     speed: 4.6 * (1 + Math.min(40, bon("speedPct")) / 100),
-    range: J.range,
+    range: J.range + (J.range > 2 ? bon("range") : 0), dblPct: bon("dblPct"), buyPct: Math.min(30, bon("buyPct")),
   };
 }
 
@@ -604,7 +605,8 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
-const appearance = () => ({ look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const appearance = () => ({ mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const MOUNTS = { kuda_sembrani: { scale: 1.0, saddle: 0.78, z: -0.1 }, macan_siliwangi: { scale: 1.0, saddle: 0.5, z: -0.05 } };
 function charFromApp(app) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
@@ -628,6 +630,12 @@ function charFromApp(app) {
                           sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
+  if (app.mount && MOUNTS[app.mount]) {                   // the rider sits on the mount; the rig lifts the hips (rig.js)
+    const MT = MOUNTS[app.mount], mob = rosterBody(app.mount, MONSTERS[app.mount]);
+    mob.scale.multiplyScalar(MT.scale / (obj.scale.x || 1)); mob.position.set(0, 0, MT.z || 0);
+    mob.traverse(o => { o.userData.mountPart = true; });
+    obj.add(mob); obj.userData.mount = { obj: mob, saddle: MT.saddle };
+  }
   return obj;
 }
 function buildPlayerModel() {
@@ -951,6 +959,7 @@ addEventListener("keyup", ev => { if (ev.key === "Alt") ev.preventDefault(); });
 
 function toggleSit() {
   if (player.dead) return;
+  if (P.riding && !player.sitting) return log("Turun dulu dari tunggangan untuk duduk. (Step down from your mount to sit.)", "sys");
   player.sitting = !player.sitting;
   player.dest = null; player.target = null;
   log(player.sitting ? "Kamu duduk. (Sitting: faster recovery.)" : "Kamu berdiri. (Standing up.)", "sys");
@@ -1152,12 +1161,14 @@ const handPos = () => player.obj.position.clone().add(new THREE.Vector3(0, 1.4, 
 // normal attack, different for each job
 function doAttack(m) {
   player.combatT = 6;
+  breakHide();
   const D = derived();
   const dur = Math.min(D.delay * 0.92, 0.7);
+  if (D.dblPct && Math.random() * 100 < D.dblPct) setTimeout(() => { if (m.hp > 0) { floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), "Ganda!", "lvl"); playerHit(m, 1); } }, dur * 650);
   const st = styleOf(P.job, P.equip.weapon);
   // passive procs: the Hunter's hawk, the Pesilat triple attack
   const hawkLv = P.job === "hunter" && P.skills.serangan_elang;
-  if (hawkLv && Math.random() * 100 < 1 + hawkLv + P.luk / 10) setTimeout(() => m.hp > 0 && genericArea("serangan_elang", Math.max(1, hawkLv), m, true), 350);
+  if (hawkLv && Math.random() * 100 < 1 + hawkLv + (P.skills.ikatan_elang || 0) + P.luk / 10) setTimeout(() => m.hp > 0 && genericArea("serangan_elang", Math.max(1, hawkLv), m, true), 350);
   const triLv = P.skills.pukulan_tiga_rangkai;
   if (triLv && st === "fist" && Math.random() * 100 < 3 + triLv * 1.5) {
     floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), "Tiga Rangkai!", "lvl");
@@ -1755,6 +1766,7 @@ function talkSmith() { talkRefiner("Pak Pandai Besi"); }
 const SHOP_DEF = buildShops(BASE_ITEMS, PETS);
 const SHOPS = Object.fromEntries(Object.entries(SHOP_DEF).map(([k, v]) => [k, v.items]));
 let shopTab = "buy", shopId = null;
+const buyPrice = id => Math.max(1, Math.round(ITEMS[id].price * (1 - derived().buyPct / 100)));
 function openShop(id) { shopId = id; shopTab = "buy"; openWin("shopWin"); }
 function renderShop() {
   const w = $("shopWin");
@@ -1764,9 +1776,9 @@ function renderShop() {
   let html = `<button class="x" data-close>✕</button><div class="tabs"><button data-tab="buy" class="${shopTab === "buy" ? "on" : ""}">Beli (Buy)</button>` +
              `<button data-tab="sell" class="${shopTab === "sell" ? "on" : ""}">Jual (Sell)</button></div>`;
   if (shopTab === "buy") {
-    html += SHOPS[shopId].map(id => { const it = ITEMS[id];
+    html += SHOPS[shopId].map(id => { const it = ITEMS[id], pr = buyPrice(id);
       return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.desc}${it.jobs ? " · " + it.jobs.map(j => JOBS[j].name).join(", ") : ""}</small></span>` +
-             `<button data-buy="${id}" ${P.zeny < it.price ? "disabled" : ""}>${fmt(it.price)} Ruple</button></div>`; }).join("");
+             `<button data-buy="${id}" ${P.zeny < pr ? "disabled" : ""}>${fmt(pr)} Ruple</button></div>`; }).join("");
   } else {
     const ids = Object.keys(P.inv).filter(id => !Object.values(P.equip).includes(id) || P.inv[id] > 1);
     html += ids.length ? ids.map(id => { const it = ITEMS[id];
@@ -1778,10 +1790,10 @@ function renderShop() {
   w.innerHTML = html;
   w.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
   w.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
-    const id = b.dataset.buy, it = ITEMS[id]; if (P.zeny < it.price) return;
-    askQty({ id, title: `Beli ${it.name} (Buy)`, max: Math.min(999, Math.floor(P.zeny / Math.max(1, it.price))), price: it.price, ok: n => {
-      if (P.zeny < it.price * n) return;
-      P.zeny -= it.price * n; addItem(id, n); log(`Membeli ${it.name} x${n}. (Bought)`, "loot"); afterTrade(); } });
+    const id = b.dataset.buy, it = ITEMS[id], pr = buyPrice(id); if (P.zeny < pr) return;
+    askQty({ id, title: `Beli ${it.name} (Buy)`, max: Math.min(999, Math.floor(P.zeny / Math.max(1, pr))), price: pr, ok: n => {
+      if (P.zeny < pr * n) return;
+      P.zeny -= pr * n; addItem(id, n); log(`Membeli ${it.name} x${n}. (Bought)`, "loot"); afterTrade(); } });
   });
   const sellPrice = id => Math.round(ITEMS[id].sell * (1 + derived().sellPct / 100));
   const sell = (id, n) => { const v = sellPrice(id) * n; P.zeny += v; trialProgress("sell", null, v); removeItem(id, n); log(`Menjual ${ITEMS[id].name} x${n}. (Sold)`, "loot"); afterTrade(); };
@@ -2075,6 +2087,7 @@ function switchJob(id) {
   P.hotbar = P.hotbar.map(s => (s && s.t === "skill" && !keep.has(SKILLS[s.id]?.job) ? null : s));
   P.job1 = J.from || null;
   P.job = id;
+  P.riding = null;
   P.jobLv = Math.min(P.jobLv, jobMax());
   P.jexp = 0;
   const noviceSpent = (P.skills.bash || 0) + (P.skills.regen || 0);
@@ -3561,9 +3574,11 @@ requestAnimationFrame(frame);
 // =====================================================================
 const fnv = (v, lv, m) => (typeof v === "function" ? v(lv, m) : v);
 function spendSp(sk, lv) {
-  const c = sk.sp(lv);
+  const c = sk.sp(lv), z = sk.zeny ? sk.zeny(lv) : 0;
   if (P.sp < c) { log("SP tidak cukup. (Not enough SP.)", "sys"); return false; }
-  P.sp -= c; updateHud();
+  if (P.zeny < z) { log(`Ruple tidak cukup: butuh ${fmt(z)}. (Not enough Ruple.)`, "sys"); return false; }
+  if (!sk.hide) breakHide();
+  P.sp -= c; P.zeny -= z; updateHud();
   floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), sk.name + "!", "lvl");
   player.combatT = Math.max(player.combatT || 0, 4);
   return true;
@@ -3700,6 +3715,7 @@ function genericSelf(id, lv) {
   const sk = SKILLS[id];
   if (player.action) return;
   if (sk.kind === "area") { if (!spendSp(sk, lv)) return; return genericArea(id, lv, null); }
+  if (sk.kind === "mount") return toggleMount(sk.mount);
   if (!spendSp(sk, lv)) return;
   if (sk.kind === "buff") {
     startAction(sk.anim || "pray", 0.8, [[0.45, () => {
@@ -3735,6 +3751,15 @@ function genericAlly(id, lv, t) {
     }
   }]]);
 }
+// Ksatria rides Kuda Sembrani, Jawara rides Macan Siliwangi
+function toggleMount(kind) {
+  if (player.dead) return;
+  standUp();
+  P.riding = P.riding ? null : kind;
+  log(P.riding ? `Kamu menunggang ${MONSTERS[kind]?.name || kind}. (Riding: faster walking.)` : "Kamu turun dari tunggangan. (You step down.)", "sys");
+  fx.sparkles(player.obj, "#fff2a0", 16, 1); sfx("buff");
+  rebuildPlayerKeepPos(); updateHud(); renderOpenWindows(); save();
+}
 function healSelf(amt) {
   const D = derived();
   P.hp = Math.min(D.maxHp, P.hp + amt); floatText(headPos(player), "+" + amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); updateHud();
@@ -3744,6 +3769,10 @@ function applyBuff(id, lv, announce, dur, bonus) {
   const sk = SKILLS[id] || {};
   endBuff(id, true);
   const b = { lv, t: dur || fnv(sk.dur, lv) || 60, bonus: bonus || (sk.buff ? sk.buff(lv) : {}), name: sk.name || id };
+  if (sk.hide) {                                   // Sembunyi / Selubung Gelap: monsters lose track of you
+    player.safeT = Math.max(player.safeT || 0, b.t); b.hide = true;
+    entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; e.provoked = 0; } });
+  }
   b.fx = fx.aura(player.obj, sk.color || "#ffd86b"); sfx("buff");
   player.buffs[id] = b;
   fx.sparkles(player.obj, sk.color || "#ffd86b", 18, 1.1);
@@ -3751,6 +3780,7 @@ function applyBuff(id, lv, announce, dur, bonus) {
   P.hp = Math.min(P.hp, derived().maxHp);
   updateHud(); renderOpenWindows();
 }
+function breakHide() { for (const [id, b] of Object.entries(player.buffs || {})) if (b.hide) { endBuff(id); player.safeT = 0; } }
 function endBuff(id, quiet) {
   const b = player.buffs[id];
   if (!b) return;

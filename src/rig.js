@@ -802,6 +802,7 @@ function handShapes(J, s) {
     o.visible = !f; h.userData.fist.visible = f;
   }
 }
+const RIDE = { lHip: [-1.3, 0, 0.42], rHip: [-1.3, 0, -0.42], lKn: [1.5, 0, 0], rKn: [1.5, 0, 0] };
 export function animateRig(obj, dt, s) {
   if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
@@ -839,6 +840,19 @@ export function animateRig(obj, dt, s) {
     for (const k of Object.keys(h)) {
       if (Array.isArray(h[k])) target[k] = (target[k] || [0, 0, 0]).map((v, i) => v + h[k][i]);
       else target[k] = (target[k] || 0) + h[k];
+    }
+  }
+  // riding: legs astride the mount, hips lifted to the saddle, a gentle gallop bob
+  const MT = obj.userData.mount;
+  if (MT) {
+    MT.obj.visible = !s.dead;
+    if (!s.dead) {
+      const bob = s.moving ? Math.abs(Math.sin(A.walkT * 0.8)) * 0.07 : Math.sin(A.t * 1.6) * 0.012;
+      Object.assign(target, RIDE);
+      target.y = (target.y || 0) + MT.saddle + bob;
+      MT.obj.position.y = bob * 0.6;
+      MT.obj.rotation.x = s.moving ? Math.sin(A.walkT * 0.8) * 0.05 : 0;
+      const head = MT.obj.userData.parts?.headG; if (head) { head.userData.r0 ??= head.rotation.x; head.rotation.x = head.userData.r0 + (s.moving ? Math.sin(A.walkT * 0.8 + 1) * 0.12 : Math.sin(A.t * 0.7) * 0.05); }
     }
   }
   // blend toward the target pose (fast for attacks, soft otherwise)

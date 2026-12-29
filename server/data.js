@@ -74,6 +74,7 @@ export const ITEMS = {
 import { MONSTER_DB, ITEM_DB, ELEMENTS } from "./db.js";
 import { LOOKS } from "./monster_looks.js";
 export { ELEMENTS };
+import { SKILLS3 } from "./skills3.js";
 import { JOBS2, SKILLS2, JOB1_BONUS, STYLE_BY_1, PETS, INTIMACY, TRIALS1, TRIALS2, HERB_QUIZ } from "./jobs2.js";
 const FLOAT = { ghost: 0.35, mermaid: 0.35, jelly: 0.4, head: 0.2, fire: 0.3, bade: 0.5, jelangkung: 0.3, fish: 0.35, garuda: 0.6 };
 export const MONSTERS = {};
@@ -143,7 +144,7 @@ export const JOBS = {
 // second jobs join the table (tier 2), with their skills
 for (const [id, J] of Object.entries(JOBS2)) JOBS[id] = { ...J, tier: 2 };
 for (const [id, J] of Object.entries(JOBS)) { if (!J.tier) J.tier = id === "novice" ? 0 : 1; if (JOB1_BONUS[id]) J.bonus = JOB1_BONUS[id]; if (STYLE_BY_1[id]) J.styleBy = STYLE_BY_1[id]; }
-Object.assign(SKILLS, SKILLS2);
+Object.assign(SKILLS, SKILLS2, SKILLS3);
 const DESC_ID = {
   swordsman: "Petarung pedang silat. HP tinggi, kombo pedang 3 pukulan", mage: "Pemanggil roh. Menembak bola sihir dari jauh, kerusakan sihir besar",
   archer: "Pemburu busur bambu. Menembak dari jauh", thief: "Pencuri pisau kembar yang cepat. Menyerang dua kali, sering menghindar",

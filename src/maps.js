@@ -106,11 +106,11 @@ export function createMaps(A) {
   const AREAS = [
     ["sawah", "Sawah & Desa", "sawah", [4, 4, 4], [["Sawah Pinggir", "Outskirt Paddies"], ["Pematang Sawah", "Paddy Dikes"], ["Desa Ujung", "Far Village"]]],
     ["pasar", "Kota & Pasar", "pasar", [5, 5, 5], [["Gang Pasar", "Market Alleys"], ["Pasar Raya", "Grand Market"], ["Terminal Bus", "Bus Terminal"]]],
-    ["hutan", "Hutan Jawa", "hutan", [4, 4, 3], [["Tepi Hutan Jawa", "Java Forest Edge"], ["Hutan Jati", "Teak Forest"], ["Hutan Dalam", "Deep Forest"]]],
+    ["hutan", "Hutan Jawa", "hutan", [4, 4, 4], [["Tepi Hutan Jawa", "Java Forest Edge"], ["Hutan Jati", "Teak Forest"], ["Hutan Dalam", "Deep Forest"]]],
     ["pantai", "Pantai & Pesisir", "pantai", [4, 5], [["Pantai Pasir Putih", "White Sand Beach"], ["Karang Selatan", "Southern Reef"]]],
     ["rawa", "Rawa & Sungai", "rawa", [4, 4], [["Tepi Sungai", "Riverside"], ["Rawa Bakau", "Mangrove Swamp"]]],
     ["hujan", "Hutan Hujan Kalimantan & Sumatra", "hujan", [4, 4], [["Rimba Tepian", "Jungle Edge"], ["Rimba Raya", "Great Jungle"]]],
-    ["savana", "Savana & Pulau Timur", "savana", [4, 4], [["Padang Sumba", "Sumba Grassland"], ["Lembah Komodo", "Komodo Valley"]]],
+    ["savana", "Savana & Pulau Timur", "savana", [5, 4], [["Padang Sumba", "Sumba Grassland"], ["Lembah Komodo", "Komodo Valley"]]],
     ["merapi", "Gunung & Kawah", "merapi", [4, 3], [["Lereng Merapi", "Merapi Slopes"], ["Puncak Merapi", "Merapi Summit"]]],
   ];
   // The world grid (see the world map): which map lies on which side of which. [a, side of a, b, side of b, ferry]

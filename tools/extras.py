@@ -211,3 +211,22 @@ for mid, iid, ch in SOURCE_DROPS:
     if mid in monsters and not any(d[0] == iid for d in monsters[mid]["drops"]): monsters[mid]["drops"].append([iid, ch])
 for iid, price in [("jamu_ajaib_pekat", 800), ("balsem_macan", 600), ("jamu_tenaga_kuda", 2000)]:   # now sold by Mbok Jamu
     if iid in items: items[iid]["shop"] = True; items[iid]["price"] = price; items[iid].pop("dropOnly", None)
+
+# ---------- the ride animals (Dec 2026): Knight rides Kuda Sembrani, Hero rides Macan Siliwangi; both roam the fields ----------
+def field_mon(mid, name, en, area, lv, hp, atk, d, md, st, elem, size, speed, delay, exp, jexp, aggressive, motion, drops, card):
+    s = dict(zip(["str", "agi", "vit", "int", "dex", "luk"], st))
+    monsters[mid] = {"name": name, "en": en, "area": area, "lv": lv, "hp": hp, "atk": atk, "def": d, "mdef": md, **s,
+        "hit": lv + s["dex"] + 25, "flee": lv + s["agi"] + 25, "race": "Animal", "element": elem, "size": size, "speed": speed, "delay": delay,
+        "exp": exp, "jexp": jexp, "zeny": [lv * 2, lv * 5], "range": 2.2, "ranged": False, "aggressive": aggressive,
+        "behaviour": "Aggressive" if aggressive else "Passive", "sight": 9, "motion": motion, "respawn": [20, 20],
+        "drops": drops + [[card[0], 0.0002]], "model": mid}
+    items[card[0]] = {"name": card[1], "en": "Jimat card · " + card[2], "type": "card", "cslot": card[3], "bonus": card[4], "price": 0, "sell": 10,
+                      "desc": f"Jimat card ({card[2]}): {card[5]}", "monster": mid}
+field_mon("macan_siliwangi", "Macan Siliwangi", "Siliwangi White Tiger", "Hutan Jawa", 46, 4600, [175, 262], 16, 12, [44, 34, 22, 18, 32, 30], "Holy", "Large",
+          3.75, 1.3, 1800, 1350, True, "Proud prowl, white fur glowing · pounce and maul",
+          [["gigi_taring", 0.5], ["tulang_belulang", 0.2], ["jamu_kuning", 0.05], ["jamu_ajaib", 0.02], ["kuku_macan", 0.004], ["blangkon", 0.003]],
+          ("jimat_macan_siliwangi", "Jimat Macan Siliwangi", "Armor", "armor", {"str": 2, "hp": 300}, "+2 STR, +300 max HP"))
+field_mon("kuda_sembrani", "Kuda Sembrani", "Sembrani Winged Horse", "Savana & Pulau Timur", 57, 5600, [140, 210], 17, 22, [30, 60, 24, 32, 44, 50], "Holy", "Large",
+          4.62, 1.1, 2900, 2170, False, "Gallops and glides on white wings · rear-up kick",
+          [["bulu_elang", 0.5], ["bulu_ayam", 0.2], ["jamu_kuning", 0.05], ["jamu_ajaib", 0.02], ["selendang_bidadari", 0.002], ["bijih_besi", 0.1]],
+          ("jimat_kuda_sembrani", "Jimat Kuda Sembrani", "Shoes", "shoes", {"agi": 2, "flee": 8}, "+2 AGI, +8 FLEE"))
