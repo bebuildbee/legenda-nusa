@@ -49,9 +49,12 @@ import { createMaps, DUNGEONS } from "./maps.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
-import { initI18n, startI18n, setLang, getLang } from "./i18n.js";
+import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
-const nm = o => { if (!o) return ""; const L = getLang(); return L === "en" ? o.en || o.name : L === "mix" && o.en && o.en !== o.name ? `${o.name} (${o.en})` : o.name; };
+// items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
+const nm = (o, skill) => { if (!o) return ""; const L = getLang(); if (L === "id") return o.name;
+  const en = skill ? o.en || o.name : (() => { const t = tr(o.name); return t !== o.name ? t : o.en || o.name; })();
+  return L === "en" ? en : en !== o.name ? `${o.name} (${en})` : o.name; };
 import { sfx, startMusic, getVolume, setVolume } from "./audio.js";
 // which music each map plays
 const moodFor = id => {
@@ -463,6 +466,7 @@ function makeLabel(cls, html) {
   return d;
 }
 
+const subLang = t => { const m = /^(.+?) · (.+)$/.exec(t || ""); const L = getLang(); return !m || L === "mix" ? t : L === "en" ? m[2] : m[1]; };
 function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   const obj = character({ ...look, skinColor: look.skin });
   obj.position.set(x, 0, z);
@@ -470,7 +474,7 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   world.add(obj);
   if (!wander) obstacles.push({ x, z, r: 0.7 });
   const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2,
-    idle: look.outfit || ["sprawl", "novice", "lean", "pray", "warrior"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], label: makeLabel("npc", `${name}<span class="en">${en}</span>`),
+    idle: look.outfit || ["sprawl", "novice", "lean", "pray", "warrior"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], label: makeLabel("npc", `${name}<span class="en">${subLang(en)}</span>`),
               wander: wander ? { home: { x, z }, r: wander, dest: null, wait: rand(1, 3) } : null };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
@@ -488,7 +492,7 @@ function addPortal(x, z, to, toPos, name, en, color) {
   if (color) obj.traverse(o => { if (o.material?.color && o.material.transparent) { o.material = o.material.clone(); o.material.color.set(color); } });
   obj.position.set(x, 0, z);
   world.add(obj);
-  const e = { type: "portal", obj, to, toPos, name, height: 2.7, label: makeLabel("npc", `${name}<span class="en">${en}</span>`) };
+  const e = { type: "portal", obj, to, toPos, name, height: 2.7, label: makeLabel("npc", `${name}<span class="en">${subLang(en)}</span>`) };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
 }
@@ -1940,7 +1944,7 @@ function renderWin(id) {
     } else html += `<div class="detail muted">Klik barang untuk detail, klik dua kali untuk pakai. (Click: details · double-click: use / wear.)</div>`;
   } else if (id === "equipWin") {
     const row = (slot, label) => { const e = P.equip[slot];
-      return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}">Lepas</button>` : ""}</div>`; };
+      return `<div class="list-row" ${e ? `data-eqrow="${slot}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${label}<small>${e ? ITEMS[e].name + " · " + ITEMS[e].desc : "-"}</small></span>${e ? `<button data-unequip="${slot}" data-en="Take off">Lepas</button>` : ""}</div>`; };
     html += `<div class="tabs">${[["equip", "Perlengkapan", "Equipment"], ["costume", "Kostum", "Costumes"]].map(([t, a, b]) => `<button data-etab="${t}" class="${eqTab === t ? "on" : ""}">${bi(a, b, " (", ")")}</button>`).join("")}</div>`;
     if (eqTab === "equip") {
       html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
@@ -1948,7 +1952,7 @@ function renderWin(id) {
     } else {
       const C = P.costume || {};
       html += COSTUME_SLOTS.map(([k, a, b]) => { const e = C[k];
-        return `<div class="list-row" ${e ? `data-cosrow="${k}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${bi(a, b, " (", ")")}<small>${e ? ITEMS[e].name : "-"}</small></span>${e ? `<button data-uncos="${k}">Lepas</button>` : ""}</div>`; }).join("");
+        return `<div class="list-row" ${e ? `data-cosrow="${k}"` : ""}><span class="ic">${e ? icI(e) : `<span class="sq">${iconSVG("_empty", "empty")}</span>`}</span><span class="nm">${bi(a, b, " (", ")")}<small>${e ? ITEMS[e].name : "-"}</small></span>${e ? `<button data-uncos="${k}" data-en="Take off">Lepas</button>` : ""}</div>`; }).join("");
       html += `<p class="muted small">Kostum hanya mengubah tampilan: Atas, Tengah dan Bawah menggantikan topi yang terlihat, Badan menggantikan baju job. Belum ada kostum, segera hadir! (Costumes only change your look: Top, Mid and Low replace the headgear you see, Body replaces your job outfit. No costumes yet, coming soon!)</p>`;
     }
   } else if (id === "skillWin") {
@@ -2126,7 +2130,7 @@ function renderHotbar() {
     if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
     if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
     d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
-    d.title = s ? nm(s.t === "item" ? ITEMS[s.id] : SKILLS[s.id]) : getLang() === "id" ? "Kosong" : "Empty";
+    d.title = s ? (s.t === "item" ? nm(ITEMS[s.id]) : nm(SKILLS[s.id], true)) : getLang() === "id" ? "Kosong" : "Empty";
     d.onclick = () => useHotbar(i);
     d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
     let lp = null;
@@ -2774,7 +2778,7 @@ function renderStore() {
   const row = (id, n, act, lbl) => `<div class="list-row store-row" data-name="${(ITEMS[id].name + " " + (ITEMS[id].en || "") + " " + id).toLowerCase().replace(/"/g, "")}" ${match(id) ? "" : 'style="display:none"'}><span class="ic">${icI(id)}</span><span class="nm">${ITEMS[id].name} x${n}<small>${ITEMS[id].en || ""}</small></span><button data-${act}="${id}">${lbl}</button>${n > 1 ? `<button data-${act}all="${id}">All</button>` : ""}</div>`;
   w.innerHTML = `<button class="x" data-close>✕</button><input id="storeSearch" class="store-search" placeholder="Cari barang... (Search items)" value="${storeQ.replace(/"/g, "&quot;")}" autocomplete="off">
     <div class="store-cols"><div><b class="store-h">Gudang (Storage) · ${stored.length}</b><div class="store-list">${stored.map(id => row(id, P.storage[id], "take", "Ambil")).join("") || `<p class="muted small">Gudang masih kosong. (Storage is empty.)</p>`}</div></div>
-    <div><b class="store-h">Tas (Bag) · ${bag.length}</b><div class="store-list">${bag.map(id => row(id, free(id), "put", "Simpan")).join("") || `<p class="muted small">Tas kosong. (Bag is empty.)</p>`}</div></div></div>`;
+    <div><b class="store-h">${getLang() === "en" ? "Bag" : getLang() === "id" ? "Tas" : "Tas (Bag)"} · ${bag.length}</b><div class="store-list">${bag.map(id => row(id, free(id), "put", getLang() === "en" ? "Store" : "Simpan")).join("") || `<p class="muted small">Tas kosong. (Bag is empty.)</p>`}</div></div></div>`;
   const move = (id, n, into) => {
     if (into) { n = Math.min(n, free(id)); if (n < 1) return; removeItem(id, n); P.storage[id] = (P.storage[id] || 0) + n; }
     else { n = Math.min(n, P.storage[id] || 0); if (n < 1) return; P.storage[id] -= n; if (P.storage[id] <= 0) delete P.storage[id]; addItem(id, n); }
@@ -3514,9 +3518,9 @@ let onlineNew = false;
 // =====================================================================
 function renderCreator(box, look, onChange) {
   const row = (label, inner) => `<div class="cr-row"><span>${label}</span>${inner}</div>`;
-  const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${list[look[key]]}<br><small class="muted">${en[look[key]]}</small></b><button data-next="${key}">›</button></div>`;
+  const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${getLang() === "en" ? en[look[key]] : getLang() === "id" ? list[look[key]] : `${list[look[key]]}<br><small class="muted">${en[look[key]]}</small>`}</b><button data-next="${key}">›</button></div>`;
   box.innerHTML =
-    row("Jenis kelamin<br><small class='muted'>Gender</small>", `<div class="cr-pick cr-seg"><button data-g="m" class="${look.gender === "m" ? "on" : ""}">Laki-laki</button><button data-g="f" class="${look.gender === "f" ? "on" : ""}">Perempuan</button></div>`) +
+    row("Jenis kelamin (Gender)", `<div class="cr-pick cr-seg"><button data-g="m" class="${look.gender === "m" ? "on" : ""}">Laki-laki (Male)</button><button data-g="f" class="${look.gender === "f" ? "on" : ""}">Perempuan (Female)</button></div>`) +
     row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN)) +
     row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" style="background:${c}"></button>`).join("")}</div>`) +
     row("Wajah<br><small class='muted'>Face</small>", pick("face", FACES, FACES_EN)) +
@@ -3539,7 +3543,7 @@ function talkSalon() {
 function renderSalon() {
   const w = $("salonWin");
   w.innerHTML = `<button class="x" data-close>✕</button><div id="salonCreator"></div><div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>Simpan (${SALON_PRICE} Ruple)</button><button id="salonCancel">Batal</button></div>`;
+    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>${getLang() === "en" ? "Save" : "Simpan"} (${SALON_PRICE} Ruple)</button><button id="salonCancel">Batal</button></div>`;
   const look = P.look;
   renderCreator($("salonCreator"), look, () => rebuildPlayerKeepPos());
   const restore = () => { if (salonBackup) { P.look = salonBackup; salonBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
@@ -4585,4 +4589,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { character, charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

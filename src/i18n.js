@@ -107,6 +107,11 @@ const PHRASE_EN = [
   ["Tempa gagal", "Refine failed"], ["hancur", "broke"], ["Melebur", "Smelted"], ["Dipasang di", "Set to"], ["Sudah ada di hotbar", "Already on the hotbar"], ["Perintah", "Commands"],
   ["untukmu", "for you"], ["Boneka", "Dummy"], ["api", "fire"], ["es", "ice"], ["petir", "lightning"], ["Info bos lapangan", "Field boss info"], ["Bos lapangan", "Field bosses"],
   ["Waktu habis! Ulangi dari awal.", "Time's up! Starting over."], ["Tugas ujian selesai!", "Trial task done!"],
+  ["Terus berlatih.", "Keep training."], ["Lepas", "Take off"], ["Kue Nenek", "Granny's Cakes"], ["Pandai Besi", "Blacksmith"], ["Penjahit", "Tailor"], ["Hewan", "Pets"],
+  ["Senjata", "Weapons"], ["Kepala Atas", "Upper Headgear"], ["Kepala Tengah", "Mid Headgear"], ["Kepala Bawah", "Lower Headgear"],
+  ["Pesisir Jawa", "Java Coast"], ["Kerajaan Jawa", "Javanese Kingdom"], ["Tanah Sumatera", "Sumatra Highlands"], ["Tanah Bali", "Bali"], ["Pulau Timur", "Eastern Isles"],
+  ["Pak Nelayan Tua", "Old Fisherman"], ["Pak Dayak Muda", "Young Dayak"], ["Jelajahi Legenda. Ukir Takdirmu.", "Explore the Legend. Carve Your Fate."],
+  ["Laki-laki", "Male"], ["Perempuan", "Female"], ["Jenis kelamin", "Gender"],
 ];
 // whole sentences that only exist in Indonesian
 const TEMPL_EN = [
@@ -115,7 +120,7 @@ const TEMPL_EN = [
   [/^Bicara dengan Pak Kades.*$/, "Talk to Pak Kades, the man in the peci hat, to get your first quest."],
   [/^Online sebagai (\S+)\. Ketik di chat untuk bicara/, "Online as $1. Type in chat to talk"],
   [/^Kamu duduk\.?/, "You sit down."], [/^Kamu berdiri\.?/, "You stand up."],
-  [/^Guru (\S+) \((.+)\)$/, "$2 Master"], [/^Ujian (\S+)/, "$1 trial"],
+  [/^Guru (\S+) \((.+)\)$/, "$2 Master"], [/^Selamat! Kamu sekarang (.+?)(?: \((.+?)\))?\. Skill baru: (.+)\.$/, (m, a, b, c) => `Congratulations! You are now a ${b || a}. New skill: ${c}.`], [/^Ujian (\S+)/, "$1 trial"],
 ];
 const EN_WORDS = new Set(("the a an to of and or is are you your yours for in on at it its this that with from by be was were not no yes back close buy sell open start join run leave later " +
   "cancel next quest quests done defeat defeated within minutes seconds level up down exit enter town map shop items item weapon armor skill skills hp sp atk def damage heal heals healed " +
@@ -251,7 +256,20 @@ function walk(root) {
   const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let n; while ((n = it.nextNode())) fixNode(n);
 }
+function fixAttrs() {
+  for (const [attr, key] of [["title", "tOrig"], ["placeholder", "pOrig"]])
+    document.querySelectorAll(`[${attr}]`).forEach(el => {
+      if (SKIP(el) && attr === "title") return;
+      const cur = el.getAttribute(attr); if (!cur) return;
+      if (cur !== el.dataset[key + "Tr"]) el.dataset[key] = cur;
+      const o = el.dataset[key]; let t = mode === "mix" ? o : tr(o); if (!t.trim()) t = o;
+      el.dataset[key + "Tr"] = t; if (cur !== t) el.setAttribute(attr, t);
+    });
+}
+let attrT = 0, attrQ = null;
 function fixTitles() {
+  const now = performance.now();                   // tooltips change rarely: rewrite them at most a few times a second
+  if (now - attrT > 250) { attrT = now; fixAttrs(); } else if (!attrQ) attrQ = setTimeout(() => { attrQ = null; attrT = performance.now(); fixAttrs(); }, 260);
   document.querySelectorAll("[data-title]").forEach(el => {
     if (el.dataset.title !== el.dataset.titleTr) el.dataset.titleOrig = el.dataset.title;
     const o = el.dataset.titleOrig;
@@ -273,11 +291,12 @@ export function startI18n() {
   new MutationObserver(list => {
     if (mode === "mix") return;
     for (const m of list) {
+      if (m.type === "attributes" && m.attributeName !== "data-title") continue;
       if (m.type === "characterData") fixNode(m.target);
       else m.addedNodes.forEach(walk);
     }
     fixTitles();
-  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-title"] });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-title", "title", "placeholder"] });
   fixTitles();
   if (mode !== "mix") walk(document.body);
 }
