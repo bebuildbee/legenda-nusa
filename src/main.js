@@ -1747,7 +1747,7 @@ function renderOpenWindows() { document.querySelectorAll(".panel.open").forEach(
 function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => w.classList.remove("open")); }
 document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => toggleWin(b.dataset.win));
 
-let invSel = null;
+let invSel = null, skillTab = null;
 function renderWin(id) {
   const w = $(id);
   if (id === "shopWin") return renderShop();
@@ -1785,12 +1785,20 @@ function renderWin(id) {
     html += EQUIP_SLOTS.map(([k, label]) => row(k, label)).join("");
     html += `<p class="muted small">Klik dua kali untuk melepas, pakai dari jendela Barang. (Double-click to take off; equip from Items.)</p>`;
   } else if (id === "skillWin") {
-    html += `<p>Skill points: <b>${P.skillPts}</b></p>` + Object.entries(SKILLS).filter(([, sk]) => sk.job === "novice" || sk.job === P.job || sk.job === P.job1).map(([sid, sk]) => {
+    // tabs like RO: Pengangguran, first job, second job. Skills learned in earlier jobs stay.
+    const tiers = [["novice", "novice"]];
+    const first = P.job1 || (P.job !== "novice" ? P.job : null), second = P.job1 ? P.job : null;
+    if (first) tiers.push(["first", first]);
+    if (second) tiers.push(["second", second]);
+    if (!tiers.some(t => t[0] === skillTab)) skillTab = tiers[tiers.length - 1][0];
+    const tabJob = tiers.find(t => t[0] === skillTab)[1];
+    html += `<div class="tabs">${tiers.map(([t, j]) => `<button data-stab="${t}" class="${skillTab === t ? "on" : ""}">${JOBS[j]?.name || j}</button>`).join("")}</div>` +
+      `<p>Skill points: <b>${P.skillPts}</b></p>` + Object.entries(SKILLS).filter(([, sk]) => sk.job === tabJob).map(([sid, sk]) => {
       const lv = P.skills[sid] || 0;
       return `<div class="list-row"><span class="ic">${icS(sid)}</span><span class="nm">${sk.name} <b>Lv${lv}/${sk.max}</b><small>${sk.en} · ${sk.desc(Math.max(1, lv))}</small></span>` +
-        `<button data-learn="${sid}" ${P.skillPts < 1 || lv >= sk.max ? "disabled" : ""}>+</button>` +
-        (!sk.passive && lv ? `<button data-hotskill="${sid}">F</button>` : "") + `</div>`;
-    }).join("") + `<p class="muted small">Naik Job Level = +1 poin skill. Tombol "F" menaruh jurus di hotbar. (Job level up = +1 skill point. "F" puts the skill on the hotbar.)</p>`;
+        (!sk.passive && lv ? `<button data-hotskill="${sid}">F</button>` : "") +
+        `<button data-learn="${sid}" ${P.skillPts < 1 || lv >= sk.max ? "disabled" : ""}>+</button></div>`;
+    }).join("") + `<p class="muted small">Naik Job Level = +1 poin skill. Tombol "F" menaruh jurus di hotbar. Skill job sebelumnya tetap bisa dipakai. (Job level up = +1 skill point. "F" puts the skill on the hotbar. Skills from earlier jobs stay.)</p>`;
   } else if (id === "questWin") {
     const qs = Object.entries(P.quests);
     html += qs.length ? qs.map(([qid, q]) => { const Q = QUESTS[qid];
@@ -1802,6 +1810,7 @@ function renderWin(id) {
   }
   w.innerHTML = html;
   bindClose(w);
+  w.querySelectorAll("[data-stab]").forEach(b => b.onclick = () => { skillTab = b.dataset.stab; renderWin(id); });
   w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
     const s = b.dataset.up, c = statCost(P[s]); if (P.statPts < c) return;
     P.statPts -= c; P[s]++; updateHud(); renderWin(id); });
@@ -1961,8 +1970,10 @@ function findJob(name) {
 // switch job without losing Job Level; that job's skill points start fresh
 function switchJob(id) {
   const J = JOBS[id];
-  Object.keys(P.skills).forEach(sid => { if (SKILLS[sid].job !== "novice") delete P.skills[sid]; });
-  P.hotbar = P.hotbar.map(s => (s && s.t === "skill" && SKILLS[s.id].job !== "novice" ? null : s));
+  const keep = new Set(["novice", id, J.from].filter(Boolean));          // a second job keeps its first job's skills
+  Object.keys(P.skills).forEach(sid => { if (!keep.has(SKILLS[sid]?.job)) delete P.skills[sid]; });
+  P.hotbar = P.hotbar.map(s => (s && s.t === "skill" && !keep.has(SKILLS[s.id]?.job) ? null : s));
+  P.job1 = J.from || null;
   P.job = id;
   P.jobLv = Math.min(P.jobLv, jobMax());
   P.jexp = 0;
