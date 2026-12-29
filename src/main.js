@@ -3133,6 +3133,14 @@ Object.assign(NET.handlers, {
   },
   sys(msg) {
     log(msg.text, "sys");
+    if (msg.kick && msg.reason === "dupe") {            // the same account logged in on another device
+      NET.kicked = true; NET.on = false; setSession(null);
+      const o = document.createElement("div"); o.id = "kickOverlay";
+      o.innerHTML = `<div class="kick-box"><b>Legenda Nusa</b><p>Akun ini baru saja login di perangkat lain, jadi kamu diputus.</p><p class="muted">This account just logged in on another device, so you were disconnected.</p><button>Kembali ke awal (Back to title)</button></div>`;
+      o.querySelector("button").onclick = () => location.reload();
+      document.body.appendChild(o);
+      return;
+    }
     if (msg.kick) {
       NET.kicked = true;
       if (P?.run) { P.run = null; loadMap("kota", [0, 6]); }

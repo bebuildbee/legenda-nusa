@@ -489,3 +489,8 @@ input, select, textarea { font-family: var(--font-ui); }
 .store-list { max-height: 46vh; overflow-y: auto; }
 .store-row .nm small { display: block; }
 @media (max-width: 560px) { .store-cols { grid-template-columns: 1fr; } .store-list { max-height: 30vh; } }
+/* disconnected because the account logged in elsewhere */
+#kickOverlay { position: fixed; inset: 0; z-index: 9999; background: rgba(10, 14, 22, 0.78); display: flex; align-items: center; justify-content: center; }
+#kickOverlay .kick-box { background: #f6efe0; border: 2px solid #b8904a; border-radius: 12px; padding: 18px 20px; max-width: 360px; text-align: center; font-family: Inter, system-ui, sans-serif; color: #2a2420; }
+#kickOverlay .kick-box b { font-family: Cinzel, serif; color: #172B3A; font-size: 18px; }
+#kickOverlay .kick-box button { margin-top: 10px; padding: 8px 14px; border-radius: 8px; border: 1px solid #b8904a; background: #172B3A; color: #e8c77a; font: inherit; }

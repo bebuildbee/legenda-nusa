@@ -355,6 +355,7 @@ function handle(c, msg) {
   if (!c.key) return;                                         // everything below needs a login
   switch (msg.t) {
     case "save":
+      if (c.dupeKicked || byName.get(c.key) !== c) return;         // an older session of this account: never overwrite the new one
       if (msg.data && typeof msg.data === "object") writeJSON(saveFile(c.name), msg.data);
       return;
     case "enter": return enter(c, msg);
@@ -561,14 +562,22 @@ function auth(c, msg) {
     if (!a || !crypto.timingSafeEqual(Buffer.from(a.hash, "hex"), Buffer.from(hashPass(pass, a.salt), "hex")))
       return send(c, { t: "auth", ok: false, msg: "Username atau password salah. (Wrong username or password.)" });
   }
+  // one character per account: a new login disconnects the older one, and that device must enter the password again
   const old = byName.get(k);
-  if (old && old !== c) { send(old, { t: "sys", text: "Akun ini login di tempat lain. (Logged in somewhere else.)", kick: true }); old.ws.close(); }
+  if (old && old !== c) {
+    if (old.token && msg.token !== old.token) accounts[k].tokens = (accounts[k].tokens || []).filter(t => t !== old.token);
+    old.dupeKicked = true;
+    send(old, { t: "sys", text: "Akun ini baru saja login di perangkat lain, jadi kamu diputus.\n(This account just logged in on another device, so you were disconnected.)", kick: true, reason: "dupe" });
+    setTimeout(() => { try { old.ws.close(); } catch {} }, 150);
+    log(`${accounts[k].name}: logged in on another device, older session disconnected`);
+  }
   c.key = k; c.name = accounts[k].name;
   byName.set(k, c);
   for (const p of parties.values()) if (p.members.has(k)) c.partyId = p.id;
   log(`${c.name} logged in (${byName.size} online)`);
   let token = msg.t === "resume" ? String(msg.token) : crypto.randomBytes(24).toString("hex");
   if (msg.t !== "resume") { accounts[k].tokens = [...(accounts[k].tokens || []), token].slice(-5); saveAccounts(); }
+  c.token = token;
   send(c, { t: "auth", ok: true, name: c.name, id: c.id, token, save: readJSON(saveFile(c.name), null) });
   if (c.partyId) partyUpdate(c.partyId);
 }
