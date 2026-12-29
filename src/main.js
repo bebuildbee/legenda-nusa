@@ -668,50 +668,100 @@ function pickUpNearby() {
   }
   if (list.length) { renderOpenWindows(); renderHotbar(); }
 }
+// targets you can pick with Attack / Switch: alive monsters you can see on screen, within 3.5x the pick-up radius
+const TARGET_R = PICK_R * 3.5;
+const _tv = new THREE.Vector3();
+function targetCandidates() {
+  if (!player.obj) return [];
+  const out = [];
+  for (const e of entities) {
+    if (e.type !== "monster" || e.hp <= 0 || !e.obj.visible) continue;
+    const d = distTo(e.obj, player.obj);
+    if (d > TARGET_R) continue;
+    _tv.copy(e.obj.position); _tv.y += (e.height || 1.2) * 0.5; _tv.project(camera);
+    if (_tv.z > 1 || Math.abs(_tv.x) > 1 || Math.abs(_tv.y) > 1) continue;
+    out.push([d, e]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+function setTarget(e) {
+  standUp(); player.support = null; player.cast = null; player.pendingSkill = null;
+  player.target = e; player.dest = null;
+  floatText(headPos(e).add(new THREE.Vector3(0, 0.3, 0)), "◎", "lvl");
+}
 function attackNearest() {
   if (!P || player.dead || !player.obj) return;
   if (player.target?.type === "monster" && player.target.hp > 0) return;       // already fighting
-  let best = null, bd = 14;
-  for (const e of entities) if (e.type === "monster" && e.hp > 0) { const d = distTo(e.obj, player.obj); if (d < bd) { bd = d; best = e; } }
-  if (!best) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
-  standUp(); player.support = null; player.cast = null;
-  player.target = best; player.dest = null;
+  const c = targetCandidates();
+  if (!c.length) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
+  setTarget(c[0]);
 }
-// the attack button's size and place can be changed in Settings (saved on this device)
-const ATK_KEY = "ln-atkbtn";
-let atkCfg = (() => { try { return JSON.parse(localStorage.getItem(ATK_KEY)) || {}; } catch { return {}; } })();
+function switchTarget() {
+  if (!P || player.dead || !player.obj) return;
+  const c = targetCandidates();
+  if (!c.length) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
+  const cur = player.target?.type === "monster" ? c.indexOf(player.target) : -1;
+  setTarget(c[(cur + 1) % c.length] === player.target && c.length === 1 ? c[0] : c[(cur + 1) % c.length]);
+}
+const tgtBtn = document.createElement("button");
+tgtBtn.id = "tgtBtn"; tgtBtn.className = "phoneBtn";
+tgtBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="#fff"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span data-id="Ganti" data-en="Switch">Ganti</span>`;
+document.body.append(tgtBtn);
+// the phone buttons' size and place can be changed in Settings (saved on this device)
+const BTN = {
+  atk: { el: atkBtn, key: "ln-atkbtn", base: 78, icon: 34, font: 12 },
+  tgt: { el: tgtBtn, key: "ln-tgtbtn", base: 54, icon: 24, font: 10 },
+};
+for (const b of Object.values(BTN)) b.cfg = (() => { try { return JSON.parse(localStorage.getItem(b.key)) || {}; } catch { return {}; } })();
+let atkCfg = BTN.atk.cfg;                 // kept for the settings sliders
 let atkEdit = null;
-function applyAtkBtn() {
-  const k = (atkCfg.size || 100) / 100;
-  atkBtn.style.width = atkBtn.style.height = Math.round(78 * k) + "px";
-  atkBtn.style.fontSize = Math.round(12 * k) + "px";
-  const svg = atkBtn.querySelector("svg"); svg.setAttribute("width", Math.round(34 * k)); svg.setAttribute("height", Math.round(34 * k));
-  if (atkCfg.right != null) { atkBtn.style.right = atkCfg.right + "px"; atkBtn.style.bottom = atkCfg.bottom + "px"; }
-  else { atkBtn.style.right = ""; atkBtn.style.bottom = ""; }
+function applyBtn(id) {
+  const b = BTN[id], k = (b.cfg.size || 100) / 100, el = b.el;
+  el.style.width = el.style.height = Math.round(b.base * k) + "px";
+  el.style.fontSize = Math.round(b.font * k) + "px";
+  const svg = el.querySelector("svg"); svg.setAttribute("width", Math.round(b.icon * k)); svg.setAttribute("height", Math.round(b.icon * k));
+  if (b.cfg.right != null) { el.style.right = b.cfg.right + "px"; el.style.bottom = b.cfg.bottom + "px"; }
+  else if (id === "tgt") {                // not moved yet: sits right above the attack button
+    const a = BTN.atk, ak = (a.cfg.size || 100) / 100, aw = Math.round(a.base * ak), tw = Math.round(b.base * k);
+    const r = atkBtn.getBoundingClientRect(), shown = r.width > 0;
+    const ar = shown ? innerWidth - r.right : a.cfg.right ?? 12, ab = shown ? innerHeight - r.bottom : a.cfg.bottom ?? 72;
+    el.style.right = Math.round(ar + (aw - tw) / 2) + "px"; el.style.bottom = Math.round(ab + aw + 10) + "px";
+  } else { el.style.right = ""; el.style.bottom = ""; }
 }
-function saveAtk() { try { localStorage.setItem(ATK_KEY, JSON.stringify(atkCfg)); } catch {} }
+function applyAtkBtn() { applyBtn("atk"); applyBtn("tgt"); }
+function saveBtn(id) { try { localStorage.setItem(BTN[id].key, JSON.stringify(BTN[id].cfg)); } catch {} }
+function saveAtk() { saveBtn("atk"); saveBtn("tgt"); }
 applyAtkBtn();
 function startAtkEdit() {
   document.querySelectorAll(".panel.open").forEach(w => w.classList.remove("open"));
-  atkEdit = { bar: document.createElement("div") };
+  atkEdit = { bar: document.createElement("div"), drag: null };
   atkEdit.bar.id = "atkEditBar";
-  atkEdit.bar.innerHTML = `${bi("Geser tombol Serang ke tempat yang nyaman.", "Drag the Attack button where you like it.", " (", ")")}<button id="atkEditDone">${bi("Selesai", "Done", " (", ")")}</button>`;
+  atkEdit.bar.innerHTML = `${bi("Geser tombol Serang dan Ganti ke tempat yang nyaman.", "Drag the Attack and Switch buttons where you like them.", " (", ")")}<button id="atkEditDone">${bi("Selesai", "Done", " (", ")")}</button>`;
   document.body.appendChild(atkEdit.bar);
-  atkBtn.classList.add("editing");
-  $("atkEditDone").onclick = () => { atkEdit.bar.remove(); atkEdit = null; atkBtn.classList.remove("editing"); saveAtk(); toggleWin("setWin"); };
+  atkBtn.classList.add("editing"); tgtBtn.classList.add("editing");
+  $("atkEditDone").onclick = () => { atkEdit.bar.remove(); atkEdit = null; atkBtn.classList.remove("editing"); tgtBtn.classList.remove("editing"); saveAtk(); toggleWin("setWin"); };
 }
-atkBtn.addEventListener("pointermove", ev => {
-  if (!atkEdit || !atkEdit.drag) return;
-  const w = atkBtn.offsetWidth;
-  atkCfg.right = Math.round(Math.min(innerWidth - w, Math.max(0, innerWidth - ev.clientX - w / 2)));
-  atkCfg.bottom = Math.round(Math.min(innerHeight - w, Math.max(0, innerHeight - ev.clientY - w / 2)));
-  applyAtkBtn();
-});
-atkBtn.addEventListener("pointerup", () => { if (atkEdit) atkEdit.drag = false; });
-for (const [b, f] of [[pickBtn, pickUpNearby], [atkBtn, attackNearest]]) {
+for (const [id, b] of Object.entries(BTN)) {
+  b.el.addEventListener("pointermove", ev => {
+    if (!atkEdit || atkEdit.drag !== id) return;
+    const w = b.el.offsetWidth;
+    if (id === "atk" && BTN.tgt.cfg.right == null) {     // keep the switch button with it until it is moved on its own
+      BTN.tgt.cfg.right = parseFloat(tgtBtn.style.right); BTN.tgt.cfg.bottom = parseFloat(tgtBtn.style.bottom);
+      BTN.tgt.cfg.follow = true;
+    }
+    const oldR = b.cfg.right ?? parseFloat(b.el.style.right || 12), oldB = b.cfg.bottom ?? parseFloat(b.el.style.bottom || 72);
+    b.cfg.right = Math.round(Math.min(innerWidth - w, Math.max(0, innerWidth - ev.clientX - w / 2)));
+    b.cfg.bottom = Math.round(Math.min(innerHeight - w, Math.max(0, innerHeight - ev.clientY - w / 2)));
+    if (id === "atk" && BTN.tgt.cfg.follow) { BTN.tgt.cfg.right += b.cfg.right - oldR; BTN.tgt.cfg.bottom += b.cfg.bottom - oldB; }
+    if (id === "tgt") delete b.cfg.follow;
+    applyAtkBtn();
+  });
+  b.el.addEventListener("pointerup", () => { if (atkEdit) atkEdit.drag = null; });
+}
+for (const [b, f] of [[pickBtn, pickUpNearby], [atkBtn, attackNearest], [tgtBtn, switchTarget]]) {
   b.addEventListener("pointerdown", ev => {
     ev.stopPropagation(); ev.preventDefault();
-    if (b === atkBtn && atkEdit) { atkEdit.drag = true; atkBtn.setPointerCapture(ev.pointerId); return; }
+    if (atkEdit && (b === atkBtn || b === tgtBtn)) { atkEdit.drag = b === atkBtn ? "atk" : "tgt"; b.setPointerCapture(ev.pointerId); return; }
     f();
   });
   b.addEventListener("contextmenu", ev => ev.preventDefault());
@@ -719,6 +769,8 @@ for (const [b, f] of [[pickBtn, pickUpNearby], [atkBtn, attackNearest]]) {
 function phoneButtonsTick() {
   const on = touchUI && P && player.obj && !document.body.classList.contains("titling");
   atkBtn.style.display = on || atkEdit ? "flex" : "none";
+  tgtBtn.style.display = (on && !player.dead) || atkEdit ? "flex" : "none";
+  if (BTN.tgt.cfg.right == null && on) applyBtn("tgt");
   pickBtn.style.display = on && !player.dead && lootNear().length ? "block" : "none";
 }
 
@@ -852,6 +904,10 @@ addEventListener("keydown", ev => {
     document.querySelectorAll(".panel.open").forEach(p => p.classList.remove("open"));
   }
   if (k === "Insert") { ev.preventDefault(); toggleSit(); }
+  if (!ev.ctrlKey && !ev.metaKey && !ev.repeat) {
+    if (k === "a" || k === "A") { ev.preventDefault(); attackNearest(); }        // A: attack the nearest monster on screen
+    if (k === "x" || k === "X") { ev.preventDefault(); switchTarget(); }         // X: switch to the next monster on screen
+  }
   if (k === "PageUp" || k === "PageDown") { ev.preventDefault(); cam.pitch = clamp(cam.pitch + (k === "PageUp" ? 0.1 : -0.1), PITCH_MIN, PITCH_MAX); }
 });
 addEventListener("keyup", ev => { if (ev.key === "Alt") ev.preventDefault(); });
@@ -2642,10 +2698,13 @@ function renderParty() {
   const html = hidden
     ? `<button class="pb-tab" data-pshow title="Party">👥 ${partyMembers.length}</button>`
     : `<div class="pb-head"><b>Party</b><button class="pb-gear" data-pgear title="Party">⚙</button></div>` +
-      (partyMenuOpen ? `<div class="pb-menu"><button data-phide>◀ ${bi("Sembunyikan", "Hide", " (", ")")}</button><button data-pleave>⏻ ${bi("Keluar party", "Leave party", " (", ")")}</button></div>` : "") +
+      (partyMenuOpen ? `<div class="pb-menu"><div class="pb-lab">${bi("Pembagian barang", "Loot sharing")}${partyInfo.leader === NET.name ? "" : ` <small>(${bi("diatur ketua", "set by the leader")})</small>`}</div>` +
+        [["single", bi("Sendiri", "Each own", " (", ")")], ["leader", bi("Ke ketua", "To leader", " (", ")")], ["even", bi("Rata", "Even", " (", ")")]].map(([v, t]) =>
+          `<button data-ploot="${v}" class="${partyInfo.loot === v ? "on" : ""}" ${partyInfo.leader === NET.name ? "" : "disabled"}>${partyInfo.loot === v ? "● " : "○ "}${t}</button>`).join("") +
+        `<div class="sep"></div><button data-phide>◀ ${bi("Sembunyikan", "Hide", " (", ")")}</button><button data-pleave>⏻ ${bi("Keluar party", "Leave party", " (", ")")}</button></div>` : "") +
       partyMembers.map(m =>
         `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
-        `<div class="pm-top"><span class="pm-n">${m.dead ? "💀" : ""}${m.name}${m.name === NET.name ? " ★" : ""}</span><em>Lv ${m.lv || 1} · ${Math.floor(m.exp || 0)}%</em></div>` +
+        `<div class="pm-top"><span class="pm-n">${m.dead ? "💀" : ""}${m.name === partyInfo.leader ? "👑" : ""}${m.name}${m.name === NET.name ? " ★" : ""}</span><em>Lv ${m.lv || 1} · ${Math.floor(m.exp || 0)}%</em></div>` +
         (partySel === m.name ? `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` : "") +
         `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
         `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`).join("");
@@ -2657,6 +2716,8 @@ function renderParty() {
     ev.stopPropagation();
     if (ev.target.closest("[data-pshow]")) { setPartyHidden(false); return renderParty(); }
     if (ev.target.closest("[data-pgear]")) { partyMenuOpen = !partyMenuOpen; return renderParty(); }
+    const pl = ev.target.closest("[data-ploot]");
+    if (pl) { if (!pl.disabled) NET.send({ t: "ploot", mode: pl.dataset.ploot }); return; }
     if (ev.target.closest("[data-phide]")) { partyMenuOpen = false; setPartyHidden(true); return renderParty(); }
     if (ev.target.closest("[data-pleave]")) {
       partyMenuOpen = false; renderParty();
@@ -2674,7 +2735,7 @@ function renderParty() {
     renderParty();
   });
 }
-let partyMenuOpen = false;
+let partyMenuOpen = false, partyInfo = { leader: "", loot: "single" };
 const partyHidden = () => { try { return localStorage.getItem("ln-party-hide") === "1"; } catch { return false; } };
 const setPartyHidden = v => { try { localStorage.setItem("ln-party-hide", v ? "1" : "0"); } catch {} };
 // boss slams arrive from the server: show the red circle, then check if we were inside
@@ -2795,6 +2856,7 @@ Object.assign(NET.handlers, {
   sys(msg) {
     log(msg.text, "sys");
     if (msg.kick) {
+      NET.kicked = true;
       if (P?.run) { P.run = null; loadMap("kota", [0, 6]); }
       else if (!P) dialog("Server", msg.text, [["OK", () => location.reload()]]);
     }
@@ -2815,8 +2877,10 @@ Object.assign(NET.handlers, {
     dialog("Party", `${msg.from} mengajakmu bergabung ke party.\n(${msg.from} invites you to a party.)`, [
       ["Terima (Accept)", () => NET.send({ t: "paccept" })], ["Tolak (Decline)", null]]);
   },
+  lootnote(msg) { log(`${msg.who} mendapat ${ITEMS[msg.item]?.name || msg.item}. (party loot)`, "party"); },
   party(msg) {
     partyMembers = msg.members || [];
+    partyInfo = { leader: msg.leaderName || "", loot: msg.loot || "single" };
     entities.forEach(e => { if (e.type === "pc") { e.party = partyMembers.some(m => m.name === e.name); e.label.className = "lbl " + (e.party ? "pc party" : "pc"); } });
     renderParty();
   },
@@ -2829,8 +2893,8 @@ Object.assign(NET.handlers, {
   },
   clear() { onFloorClear(); renderRunHud(); },
   _closed() {
-    if (NET.leaving) return;
-    dialog("Server", "Koneksi ke server terputus.\n(Disconnected from the server.)", [["Muat ulang (Reload)", () => location.reload()]]);
+    if (NET.leaving || NET.kicked) return;
+    autoReconnect();
   },
 });
 
@@ -2919,43 +2983,89 @@ Object.assign(NET.handlers, {
 });
 
 // ---------- login screen ----------
+// remember this device: a token from the server lets a reload (or a server restart) log straight back in
+const SESSION_KEY = "ln-session";
+const getSession = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; } };
+const setSession = v => { try { v ? localStorage.setItem(SESSION_KEY, JSON.stringify(v)) : localStorage.removeItem(SESSION_KEY); } catch {} };
 function setupLogin() {
   const box = $("loginBox");
   const fromServer = servedByServer();
   $("serverRow").style.display = fromServer ? "none" : "";
   $("serverInput").value = defaultServer();
   const status = t => ($("loginStatus").textContent = t);
+  const host = () => fromServer ? location.host : $("serverInput").value;
+  const onAuth = (msg, user) => {
+    if (!msg.ok) { if (msg.resume) setSession(null); box.style.display = ""; return status(msg.msg); }
+    NET.on = true; NET.id = msg.id; NET.name = msg.name;
+    if (msg.token) setSession({ user: msg.name, token: msg.token, host: host() });
+    box.style.display = "none";
+    if (msg.save && msg.save.name) {
+      msg.save.name = msg.name; msg.save.run = null;
+      return begin(msg.save);
+    }
+    // new account: make the character (the name is the username)
+    onlineNew = true;
+    $("offlineBox").style.display = "block";
+    $("nameInput").value = msg.name; $("nameInput").disabled = true;
+    $("newBtn").style.display = "none";
+    $("startBtn").style.display = ""; $("startBtn").textContent = "Mulai petualangan (Start)";
+    creatingNew = true; previewLook = defaultLook("m");
+    $("creator").style.display = "block";
+    renderCreator($("creator"), previewLook, buildPreview); buildPreview();
+  };
   const go = async kind => {
     const user = $("userInput").value.trim(), pass = $("passInput").value;
     if (!user || !pass) return status("Isi username dan password. (Enter a username and password.)");
     status("Menghubungkan... (Connecting...)");
     try {
-      if (!NET.ws || NET.ws.readyState !== 1) await connect(fromServer ? location.host : $("serverInput").value);
+      if (!NET.ws || NET.ws.readyState !== 1) await connect(host());
     } catch (e) { return status(e.message); }
-    NET.handlers.auth = msg => {
-      if (!msg.ok) return status(msg.msg);
-      NET.on = true; NET.id = msg.id; NET.name = msg.name;
-      box.style.display = "none";
-      if (msg.save && msg.save.name) {
-        msg.save.name = msg.name; msg.save.run = null;
-        return begin(msg.save);
-      }
-      // new account: make the character (the name is the username)
-      onlineNew = true;
-      $("offlineBox").style.display = "block";
-      $("nameInput").value = msg.name; $("nameInput").disabled = true;
-      $("newBtn").style.display = "none";
-      $("startBtn").style.display = ""; $("startBtn").textContent = "Mulai petualangan (Start)";
-      creatingNew = true; previewLook = defaultLook("m");
-      $("creator").style.display = "block";
-      renderCreator($("creator"), previewLook, buildPreview); buildPreview();
-    };
+    NET.handlers.auth = msg => onAuth(msg, user);
     NET.send({ t: kind, user, pass });
   };
   $("loginBtn").onclick = () => go("login");
   $("registerBtn").onclick = () => go("register");
   $("passInput").addEventListener("keydown", e => { if (e.key === "Enter") go("login"); });
   $("offlineLink").onclick = ev => { ev.preventDefault(); box.style.display = "none"; $("offlineBox").style.display = "block"; };
+  // saved session on this device: log in without the password
+  const ses = getSession();
+  if (ses?.token && !location.search.includes("nologin")) {
+    $("userInput").value = ses.user;
+    status(`Masuk sebagai ${ses.user}... (Logging in as ${ses.user}...)`);
+    (async () => {
+      try { await connect(fromServer ? location.host : ses.host || host()); }
+      catch (e) { return status(e.message); }
+      NET.handlers.auth = msg => onAuth(msg, ses.user);
+      NET.send({ t: "resume", user: ses.user, token: ses.token });
+    })();
+  }
+}
+// the server went away (restart, shutdown, network): keep playing the same character and reconnect quietly
+let reconnecting = false;
+async function autoReconnect() {
+  if (reconnecting) return;
+  const ses = getSession();
+  if (!ses?.token) {
+    return dialog("Server", "Koneksi ke server terputus.\n(Disconnected from the server.)", [["Muat ulang (Reload)", () => location.reload()]]);
+  }
+  reconnecting = true;
+  const bar = document.createElement("div"); bar.id = "netBar"; bar.textContent = "Menyambung ulang ke server... (Reconnecting...)";
+  document.body.appendChild(bar);
+  for (let i = 0; ; i++) {
+    await new Promise(r => setTimeout(r, Math.min(10000, 1500 + i * 1000)));
+    if (NET.kicked) break;
+    try {
+      await connect(servedByServer() ? location.host : ses.host || defaultServer());
+      const ok = await new Promise(res => { NET.handlers.auth = msg => res(msg); NET.send({ t: "resume", user: ses.user, token: ses.token }); setTimeout(() => res(null), 6000); });
+      if (!ok) continue;
+      if (!ok.ok) { setSession(null); bar.remove(); reconnecting = false; return dialog("Server", ok.msg, [["Muat ulang (Reload)", () => location.reload()]]); }
+      NET.on = true; NET.id = ok.id; NET.name = ok.name;
+      if (P) { loadMap(mapId, MAPS[mapId]?.dungeon ? null : [player.obj.position.x, player.obj.position.z]); save(); }
+      log("Tersambung lagi ke server. (Reconnected.)", "sys");
+      break;
+    } catch { /* try again */ }
+  }
+  bar.remove(); reconnecting = false;
 }
 let onlineNew = false;
 
@@ -3745,8 +3855,9 @@ function renderSettings() {
      ["med", bi("Sedang", "Medium", " (", ")"), bi("untuk tablet dan HP baru", "for tablets and newer phones")],
      ["low", bi("Ringan", "Low", " (", ")"), bi("paling lancar, tanpa bayangan", "smoothest, no shadows")]].map(([v, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="radio" name="gfx" value="${v}" ${gfxChoice === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
-    `<div class="sep"></div><p><b>${bi("Tombol Serang", "Attack button")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
-    `<label class="list-row"><span class="nm">${bi("Ukuran", "Size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
+    `<div class="sep"></div><p><b>${bi("Tombol Serang & Ganti", "Attack & Switch buttons")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
+    `<label class="list-row"><span class="nm">${bi("Ukuran tombol Serang", "Attack button size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
+    `<label class="list-row"><span class="nm">${bi("Ukuran tombol Ganti target", "Switch target button size", " (", ")")} <small id="tgtSizeV">${BTN.tgt.cfg.size || 100}%</small></span><input type="range" id="tgtSize" min="60" max="180" step="5" value="${BTN.tgt.cfg.size || 100}"></label>` +
     `<div class="list-row" style="gap:6px"><button id="atkMove">✥ ${bi("Atur posisi", "Move", " (", ")")}</button><button id="atkReset">↺ ${bi("Kembalikan", "Reset", " (", ")")}</button></div>` +
     `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
@@ -3757,9 +3868,10 @@ function renderSettings() {
     log(needReload ? "Grafis diubah. Muat ulang halaman untuk tepi yang halus. (Graphics changed. Reload for smooth edges.)" : "Grafis diubah. (Graphics changed.)", "sys");
     renderSettings();
   });
-  $("atkSize").oninput = e => { atkCfg.size = +e.target.value; $("atkSizeV").textContent = atkCfg.size + "%"; applyAtkBtn(); saveAtk(); };
+  $("atkSize").oninput = e => { atkCfg = BTN.atk.cfg; atkCfg.size = +e.target.value; $("atkSizeV").textContent = atkCfg.size + "%"; applyAtkBtn(); saveAtk(); };
   $("atkMove").onclick = startAtkEdit;
-  $("atkReset").onclick = () => { atkCfg = {}; saveAtk(); applyAtkBtn(); renderSettings(); };
+  $("tgtSize").oninput = e => { BTN.tgt.cfg.size = +e.target.value; $("tgtSizeV").textContent = BTN.tgt.cfg.size + "%"; applyAtkBtn(); saveAtk(); };
+  $("atkReset").onclick = () => { BTN.atk.cfg = atkCfg = {}; BTN.tgt.cfg = {}; saveAtk(); applyAtkBtn(); renderSettings(); };
   $("logoutBtn2").onclick = logout;
   $("volMusic").oninput = e => setVolume("music", e.target.value / 100);
   $("volSfx").oninput = e => { setVolume("sfx", e.target.value / 100); sfx("pickup"); };
@@ -3769,6 +3881,7 @@ function logout() {
   dialog("Keluar", "Simpan dan keluar dari permainan?\n(Save and log out?)", [["Ya, keluar (Log out)", () => {
     save();
     NET.leaving = true;
+    const ses = getSession(); if (ses && NET.on) NET.send({ t: "logout", token: ses.token }); setSession(null);
     setTimeout(() => location.reload(), 400);
   }], ["Batal (Cancel)", null]]);
 }

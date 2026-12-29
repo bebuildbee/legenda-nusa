@@ -55,7 +55,11 @@ const clients = new Map();            // id -> client
 const byName = new Map();             // lower username -> client
 const instances = new Map();          // key -> instance
 const mapInfoCache = new Map();       // map id -> { bounds, obstacles, spawns, dungeon, avoid }
-const parties = new Map();            // party id -> { id, leader, members: Set<lower name> }
+const parties = new Map();            // party id -> { id, leader, members: Set<lower name>, loot }
+const PARTY_FILE = path.join(DATA, "parties.json");
+for (const p of readJSON(PARTY_FILE, [])) parties.set(p.id, { id: p.id, leader: p.leader, members: new Set(p.members), loot: p.loot || "single", rr: 0 });
+const saveParties = () => writeJSON(PARTY_FILE, [...parties.values()].map(p => ({ id: p.id, leader: p.leader, members: [...p.members], loot: p.loot })));
+const newPartyId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const runs = new Map();               // run id -> { id, kind, floor, partyId, owner }
 let nextId = 1;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -197,8 +201,18 @@ function killMonster(inst, m) {
       send(c, { t: "reward", kind: m.kind, exp: Math.ceil(m.def.exp * bonus / sharers.length), jexp: Math.ceil(m.def.jexp * bonus / sharers.length),
                 zeny: c === killer ? randi(m.def.zeny[0], m.def.zeny[1]) : 0, share: sharers.length > 1, killer: c === killer });
     }
+    const mode = party ? party.loot || "single" : "single";
     for (const [id, ch] of m.def.drops) if (Math.random() < ch) {
-      const l = { id: nextId++, item: id, x: m.x + rand(-0.7, 0.7), z: m.z + rand(-0.7, 0.7), owner: killer.id, party: killer.partyId, t: Date.now(), life: 60 };
+      if (mode !== "single") {             // party share: the item goes straight into someone's bag
+        const here = [...inst.players].filter(c => c.partyId === killer.partyId && !c.dead);
+        let to = killer;
+        if (mode === "leader") { const L = byName.get(party.leader); if (L && L.inst === inst) to = L; }
+        else if (here.length) { party.rr = ((party.rr || 0) + 1) % here.length; to = here[party.rr]; }
+        send(to, { t: "got", item: id, share: true });
+        for (const o of here) if (o !== to) send(o, { t: "lootnote", who: to.name, item: id });
+        continue;
+      }
+      const l = { id: nextId++, item: id, x: m.x + rand(-0.7, 0.7), z: m.z + rand(-0.7, 0.7), owner: killer.id, party: null, t: Date.now(), life: 60 };
       inst.loot.set(l.id, l);
       toInst(inst, { t: "loot", l: { id: l.id, item: l.item, x: l.x, z: l.z } });
       setTimeout(() => { if (inst.loot.delete(l.id)) toInst(inst, { t: "unloot", id: l.id }); }, 60000);
@@ -264,7 +278,8 @@ function partyUpdate(pid) {
   const p = pid && parties.get(pid);
   if (!p) return;
   const members = [...p.members].map(k => { const c = byName.get(k); return { name: c?.name || k, id: c?.id || null, online: !!c, map: c?.map || "", hp: c?.hp || 0, max: c?.maxHp || 1, sp: c?.sp || 0, maxSp: c?.maxSp || 1, lv: c?.lv || 1, exp: c?.exp || 0, job: c?.job || "novice", dead: !!c?.dead }; });
-  for (const k of p.members) { const c = byName.get(k); if (c) send(c, { t: "party", leader: p.leader, members }); }
+  const leaderName = byName.get(p.leader)?.name || accounts[p.leader]?.name || p.leader;
+  for (const k of p.members) { const c = byName.get(k); if (c) send(c, { t: "party", leader: p.leader, leaderName, loot: p.loot || "single", members }); }
 }
 function pptyNotify(c) { if (c?.inst) toInst(c.inst, { t: "ppty", id: c.id, party: c.partyId || null }, c); }
 function leaveParty(c, quiet) {
@@ -281,6 +296,7 @@ function leaveParty(c, quiet) {
     if (p.leader === c.key) p.leader = [...p.members][0];
     partyUpdate(p.id);
   }
+  saveParties();
 }
 setInterval(() => { for (const id of parties.keys()) partyUpdate(id); }, 2000);
 
@@ -319,7 +335,8 @@ wss.on("connection", (ws, req) => {
 });
 
 function handle(c, msg) {
-  if (msg.t === "register" || msg.t === "login") return auth(c, msg);
+  if (msg.t === "register" || msg.t === "login" || msg.t === "resume") return auth(c, msg);
+  if (msg.t === "logout") { const a = c.key && accounts[c.key]; if (a?.tokens) { a.tokens = a.tokens.filter(t => t !== msg.token); saveAccounts(); } return; }
   if (!c.key) return;                                         // everything below needs a login
   switch (msg.t) {
     case "save":
@@ -421,13 +438,23 @@ function handle(c, msg) {
       if (!from) return send(c, { t: "sys", text: "Undangan sudah tidak berlaku. (Invite expired.)" });
       if (c.partyId) leaveParty(c, true);
       let p = from.partyId && parties.get(from.partyId);
-      if (!p) { p = { id: "p" + nextId++, leader: from.key, members: new Set([from.key]) }; parties.set(p.id, p); from.partyId = p.id; }
+      if (!p) { p = { id: newPartyId(), leader: from.key, members: new Set([from.key]), loot: "single", rr: 0 }; parties.set(p.id, p); from.partyId = p.id; }
       if (p.members.size >= 6) return send(c, { t: "sys", text: "Party penuh. (Party is full.)" });
-      p.members.add(c.key); c.partyId = p.id; pptyNotify(c); pptyNotify(from);
+      p.members.add(c.key); c.partyId = p.id; pptyNotify(c); pptyNotify(from); saveParties();
       for (const k of p.members) { const o = byName.get(k); if (o) send(o, { t: "sys", text: `${c.name} bergabung ke party! (joined the party)` }); }
       return partyUpdate(p.id);
     }
     case "pleave": return leaveParty(c);
+    case "ploot": {
+      const p = c.partyId && parties.get(c.partyId);
+      if (!p) return;
+      if (p.leader !== c.key) return send(c, { t: "sys", text: "Hanya ketua party yang bisa mengubah. (Only the party leader can change this.)" });
+      p.loot = ["single", "leader", "even"].includes(msg.mode) ? msg.mode : "single";
+      saveParties(); partyUpdate(p.id);
+      const label = { single: "Sendiri-sendiri (Each takes their own)", leader: "Semua ke ketua (All to the leader)", even: "Dibagi rata (Shared evenly)" }[p.loot];
+      for (const k of p.members) { const o = byName.get(k); if (o) send(o, { t: "sys", text: `Pembagian barang: ${label}` }); }
+      return;
+    }
     // ---------------------------------------------------------------- trading between two players
     case "treq": {
       const o = byName.get(key(String(msg.name || "")));
@@ -503,9 +530,12 @@ function auth(c, msg) {
   const user = String(msg.user || "").trim(), pass = String(msg.pass || "");
   if (c.tries++ > 20) return send(c, { t: "auth", ok: false, msg: "Terlalu banyak percobaan. (Too many tries, reload the page.)" });
   if (!validName(user)) return send(c, { t: "auth", ok: false, msg: "Username 3-16 huruf/angka/_ (letters, numbers or _)." });
-  if (pass.length < 4 || pass.length > 64) return send(c, { t: "auth", ok: false, msg: "Password minimal 4 karakter. (At least 4 characters.)" });
+  if (msg.t !== "resume" && (pass.length < 4 || pass.length > 64)) return send(c, { t: "auth", ok: false, msg: "Password minimal 4 karakter. (At least 4 characters.)" });
   const k = key(user);
-  if (msg.t === "register") {
+  if (msg.t === "resume") {                     // same device coming back: a saved token instead of the password
+    const a = accounts[k];
+    if (!a || !a.tokens?.includes(String(msg.token || ""))) return send(c, { t: "auth", ok: false, resume: true, msg: "Sesi berakhir, silakan login. (Session expired, please log in.)" });
+  } else if (msg.t === "register") {
     if (accounts[k]) return send(c, { t: "auth", ok: false, msg: "Username sudah dipakai. (Username taken.)" });
     const salt = crypto.randomBytes(16).toString("hex");
     accounts[k] = { name: user, salt, hash: hashPass(pass, salt), created: new Date().toISOString() };
@@ -522,7 +552,10 @@ function auth(c, msg) {
   byName.set(k, c);
   for (const p of parties.values()) if (p.members.has(k)) c.partyId = p.id;
   log(`${c.name} logged in (${byName.size} online)`);
-  send(c, { t: "auth", ok: true, name: c.name, id: c.id, save: readJSON(saveFile(c.name), null) });
+  let token = msg.t === "resume" ? String(msg.token) : crypto.randomBytes(24).toString("hex");
+  if (msg.t !== "resume") { accounts[k].tokens = [...(accounts[k].tokens || []), token].slice(-5); saveAccounts(); }
+  send(c, { t: "auth", ok: true, name: c.name, id: c.id, token, save: readJSON(saveFile(c.name), null) });
+  if (c.partyId) partyUpdate(c.partyId);
 }
 
 server.listen(CONFIG.port, CONFIG.host, () => {
