@@ -2,6 +2,7 @@
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair } from "./anime.js";
+import { paint, outlineMat, inflate, limb, smoothLathe } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
@@ -9,30 +10,21 @@ import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
 // ---------------------------------------------------------------------
 // materials: cel shading + dark outline (inverted hull)
 // ---------------------------------------------------------------------
-const grad = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 190, 190, 190, 255, 255, 255, 255, 255]), 3, 1);
-grad.magFilter = grad.minFilter = THREE.NearestFilter;
-grad.needsUpdate = true;
-const toonCache = new Map();
-export function toon(color, extra = {}) {
-  const key = color + JSON.stringify(extra);
-  if (!toonCache.has(key)) toonCache.set(key, new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra }));
-  return toonCache.get(key);
-}
-const OUTLINE = new THREE.MeshBasicMaterial({ color: "#2a1d17", side: THREE.BackSide });
+export function toon(color, extra = {}) { return paint(color, extra); }
 function part(geo, material, x = 0, y = 0, z = 0, outline = 1.07) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
   m.castShadow = true;
   if (outline) {
-    const o = new THREE.Mesh(geo, OUTLINE);
-    o.scale.setScalar(outline);
-    o.userData.noFlash = true;
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    const o = new THREE.Mesh(inflate(geo, 0.0075 * Math.min(1.6, (outline - 1) / 0.05 + 0.4)), outlineMat(material));
+    o.userData.noFlash = true; o.raycast = () => {};
     m.add(o);
   }
   return m;
 }
 const sph = (r, w = 20, h = 14, ...a) => new THREE.SphereGeometry(r, w, h, ...a);
-const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 14);
+const cap = (r, len) => new THREE.CapsuleGeometry(r, len, 8, 18);
 const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
 // ---------------------------------------------------------------------
@@ -57,8 +49,8 @@ export function character(o = {}) {
   const look = { ...defaultLook("m"), ...(o.look || {}) };
   const female = look.gender === "f";
   const skinC = o.skinColor || SKINS[look.skin];
-  const skin = toon(skinC), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
-  const shoes = toon(o.shoes || "#3b2a20"), hairM = toon(o.hairColor || HAIR_COLORS[look.hairColor]);
+  const skin = toon(skinC, { kind: "skin" }), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
+  const shoes = toon(o.shoes || "#3b2a20", { kind: "leather" });
   const tuyul = !!o.tuyul;
 
   const root = new THREE.Group();
@@ -80,7 +72,7 @@ export function character(o = {}) {
     : [[0.16, 0], [0.17, 0.1], [0.17, 0.22], [0.21, 0.36], [0.22, 0.45], [0.15, 0.54], [0.07, 0.57]];
   const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 1.1 : 1;
   const outfit = !tuyul && o.outfit;
-  const torsoGeo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28);
+  const torsoGeo = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22), 36);
   if (female && !tuyul) {                         // fuller chest: push the front of the torso out in two soft lobes
     const p = torsoGeo.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -111,10 +103,10 @@ export function character(o = {}) {
   // neck + head
   J.neck = grp(0, top, 0);
   J.spine.add(J.neck);
-  J.neck.add(part(cap(TALL ? 0.058 : 0.05, 0.05), skin, 0, 0.03, 0, 0));
+  { const nk = part(limb(TALL ? 0.066 : 0.05, TALL ? 0.074 : 0.05, 0.11, 0, 0.5, 16), skin, 0, 0.09, 0, 0); J.neck.add(nk); }
   const headR = tuyul ? 0.34 : 0.27;
-  const HK = TALL ? 0.8 : 1;                          // head scale (face, hair and hats scale with it)
-  J.head = grp(0, 0.08 + headR * 0.9 * HK, 0.01);
+  const HK = TALL ? 0.9 : 1;                          // head scale (face, hair and hats scale with it)
+  J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
   J.head.scale.setScalar(HK);
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
@@ -132,20 +124,16 @@ export function character(o = {}) {
     J.spine.add(sh);
     sh.rotation.z = side * 0.12;
     const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15, aw = TALL ? (female ? 0.058 : 0.066) : 0.052;
-    sh.add(part(sph(aw * 1.35, 14, 12), tuyul ? skin : shirt, 0, 0, 0, 0));                       // round shoulder
-    sh.add(part(cap(aw, UA), tuyul ? skin : shirt, 0, -0.04 - UA / 2, 0));
-    if (TALL) {                                                                                     // loose sleeve hides the thin arm
-      const sl = part(new THREE.CylinderGeometry(aw * 1.18, aw * 1.42, UA * 0.95, 14, 1, true), toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, -0.03 - UA * 0.5, 0, 1.04);
-      sh.add(sl);
-    }
+    const sleeveM = tuyul ? skin : shirt;
+    const puff = part(sph(aw * (TALL ? 1.55 : 1.3), 18, 14), sleeveM, 0, -0.005, 0, TALL ? 1.04 : 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff);   // round shoulder
+    sh.add(part(limb(aw * (TALL ? 1.28 : 1), aw * (TALL ? 1.2 : 0.9), UA + 0.06, TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
-    el.add(part(sph(aw * 0.92, 10, 8), skin, 0, 0.01, 0, 0));                                       // elbow
-    el.add(part(new THREE.CylinderGeometry(aw * 0.92, aw * 0.72, FA + 0.03, 12), skin, 0, -0.025 - FA / 2, 0));
+    el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
     const hand = grp(0, -(FA + 0.07), 0);
     el.add(hand);
-    const palm = part(sph(0.06, 12, 10), skin, 0, -0.01, 0.005); palm.scale.set(0.85, 1.15, 0.7); hand.add(palm);
-    const thumb = part(cap(0.02, 0.04), skin, side * -0.0, -0.0, 0.04); thumb.rotation.set(0.6, 0, side * 0.5); hand.add(thumb);
+    const palm = part(sph(0.058, 16, 12), skin, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); hand.add(palm);
+    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), skin, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); hand.add(thumb);
     return { sh, el, hand };
   };
   const L = arm(-1), R = arm(1);
@@ -178,23 +166,20 @@ export function character(o = {}) {
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
     const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
-    hip.add(part(new THREE.CylinderGeometry(tw * 1.05, tw * 0.82, thighLen + 0.12, 14), legMat, 0, -(thighLen / 2 + 0.06), 0));
-    if (TALL && legMat === pants) {                       // trouser leg, a little loose, down past the knee
-      const tr = part(new THREE.LatheGeometry([[tw * 1.1, 0.03], [tw * 1.16, -0.1], [tw * 1.08, -thighLen], [tw * 1.02, -thighLen - 0.16]].reverse().map(([x, y]) => new THREE.Vector2(x, y)), 14), toon(o.pants || "#4a5a78", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
-      hip.add(tr);
-    }
+    const baggy = TALL && legMat === pants, bare = legMat === skin;
+    // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
+    hip.add(part(limb(tw * (baggy ? 1.22 : 1.02), tw * (baggy ? 1.08 : 0.8), thighLen + 0.11, baggy ? 0.08 : 0.06, 0.3), legMat, 0, 0.02, 0, 1.035));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(sph(tw * 0.85, 10, 8), legMat, 0, 0.01, 0, 0));
-    kn.add(part(new THREE.CylinderGeometry(sw * 1.08, sw * 0.82, shinLen + 0.08, 12), legMat, 0, -(shinLen / 2 + 0.05), 0));
+    kn.add(part(limb(tw * (baggy ? 1.06 : 0.8), baggy ? sw * 1.12 : sw * 0.62, shinLen + 0.08, baggy ? 0.18 : 0.22, baggy ? 0.45 : 0.28), legMat, 0, 0.03, 0, 1.035));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
-    else {                                   // boot: a shaft up the shin, a shaped foot with a toe and a darker sole
-      foot.add(part(new THREE.CylinderGeometry(female ? 0.06 : 0.066, female ? 0.056 : 0.062, 0.16, 14), shoes, 0, 0.07, 0, 1.05));
-      const ft = part(sph(0.066, 16, 12), shoes, 0, -0.01, 0.05); ft.scale.set(0.95, 0.62, 1.7); foot.add(ft);
-      const sole = part(new THREE.CylinderGeometry(0.062, 0.062, 0.022, 14), toon("#1e1612"), 0, -0.045, 0.05, 0); sole.scale.set(0.95, 1, 1.75); foot.add(sole);
-      const cuffB = part(new THREE.TorusGeometry(female ? 0.061 : 0.067, 0.012, 5, 16), shoes, 0, 0.15, 0, 0); cuffB.rotation.x = Math.PI / 2; foot.add(cuffB);
+    else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
+      const rb = female ? 0.062 : 0.07;
+      foot.add(part(smoothLathe([[rb * 1.42, 0.21], [rb * 1.38, 0.175], [rb * 1.1, 0.15], [rb * 1.0, 0.08], [rb * 0.98, 0.0], [rb * 1.02, -0.04]], 22), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
+      foot.add(part(bootFoot(rb), shoes, 0, -0.012, 0.035, 1.03));
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.02, 0.035, 0); foot.add(sole);
     }
     return { hip, kn };
   };
@@ -253,6 +238,23 @@ export function character(o = {}) {
   for (const k of Object.keys(J)) if (J[k]?.rotation) root.userData.anim.rest[k] = J[k].rotation.clone();
   root.userData.anim.hipsY = J.hips.position.y;
   return root;
+}
+
+// a rounded boot foot: flat underneath, the toe rising a little at the front; sole = slightly bigger, thin
+function bootFoot(rb, sole = false) {
+  const g = new THREE.SphereGeometry(rb * 1.02, 22, 16), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const fz = z / rb;                               // -1 heel .. 1 toe
+    z = z * (fz > 0 ? 2.0 : 1.25);
+    x *= fz > 0 ? 1.0 - 0.12 * fz : 0.95;
+    y = y < 0 ? Math.max(y * 0.55, -rb * 0.42) : y * (0.75 - 0.2 * Math.max(0, fz));
+    if (fz > 0.3) y += rb * 0.22 * (fz - 0.3) ** 2;
+    if (sole) { x *= 1.07; z *= 1.05; y = Math.min(y, -rb * 0.3); }
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  return g;
 }
 
 // two-handed weapons: where the left hand grips (along the weapon, from the right hand) and how it rides on the back

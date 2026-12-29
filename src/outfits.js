@@ -322,9 +322,9 @@ export function dressUp(job, J, h, c) {
     b.scale.set(1, 0.8, 1.4);
     add(J.spine, part(new THREE.BoxGeometry(0.07, 0.06, 0.025), buckle, 0, y, r * 0.8 + 0.01, 1.1));
   };
-  const cuff = (mat, y = -0.2) => [J.lSh, J.rSh].forEach(s => add(s, part(new THREE.TorusGeometry(0.056, 0.016, 6, 16), mat, 0, y, 0, 0), Math.PI / 2));
+  const cuff = (mat, y = -0.2) => [J.lSh, J.rSh].forEach(s => add(s, part(new THREE.TorusGeometry(0.085, 0.02, 6, 16), mat, 0, y, 0, 0), Math.PI / 2));
   const forearmWrap = (t, both = true) => [both ? J.lEl : null, J.rEl].filter(Boolean).forEach(e =>
-    e.add(part(new THREE.CylinderGeometry(0.054, 0.05, 0.12, 12, 1, true), texMat(toon, stripTex(t, 64, 32), { side: THREE.DoubleSide }), 0, -0.13, 0, 0)));
+    e.add(part(new THREE.CylinderGeometry(0.066, 0.061, 0.12, 12, 1, true), texMat(toon, stripTex(t, 64, 32), { side: THREE.DoubleSide }), 0, -0.13, 0, 0)));
   const necklace = (beadMat, pendant) => {
     const g = new THREE.Group();
     for (let i = 0; i < 14; i++) {
@@ -384,8 +384,8 @@ export function dressUp(job, J, h, c) {
     }
   });
   const gauntlets = (mat, trim) => [J.lEl, J.rEl].forEach(e => {
-    e.add(part(new THREE.CylinderGeometry(0.064, 0.056, 0.15, 12), mat, 0, -0.13, 0, 1.04));
-    if (trim) { const t = part(new THREE.TorusGeometry(0.064, 0.011, 5, 14), trim, 0, -0.06, 0, 0); t.rotation.x = Math.PI / 2; e.add(t); }
+    e.add(part(new THREE.CylinderGeometry(0.078, 0.068, 0.15, 12), mat, 0, -0.13, 0, 1.04));
+    if (trim) { const t = part(new THREE.TorusGeometry(0.078, 0.012, 5, 14), trim, 0, -0.06, 0, 0); t.rotation.x = Math.PI / 2; e.add(t); }
   });
   const kneeGuards = mat => [J.lKn, J.rKn].forEach(k => { const p = part(sph(0.075, 12, 8), mat, 0, -0.02, 0.035, 1.05); p.scale.set(1, 0.95, 0.7); k.add(p); });
   switch (job) {
@@ -419,7 +419,7 @@ export function dressUp(job, J, h, c) {
       breastplate(toon("#dfe5ea"), gold); plates(toon("#dfe5ea"), gold, 2);
       cape("#2f5aa0", 0.95, "#e0b04a");
       belt("#3a2a1a", 0.02, gold, 0.182);
-      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.14, 12), toon("#c0c8d0"), 0, -0.12, 0, 1.04)));   // vambraces
+      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.073, 0.067, 0.14, 12), toon("#c0c8d0"), 0, -0.12, 0, 1.04)));   // vambraces
       [J.lKn, J.rKn].forEach(k => { const p = part(sph(0.07, 10, 8), toon("#c0c8d0"), 0, -0.02, 0.03, 1.06); p.scale.set(1, 0.9, 0.7); k.add(p); });
       break;
     }
@@ -428,7 +428,7 @@ export function dressUp(job, J, h, c) {
       pauldron(toon("#5a3a1e"));
       cape("#3a4a22", 0.55);
       belt("#4e2e16", 0.02);
-      J.lEl.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.15, 12, 1, true), texMat(toon, stripTex("bracer", 64, 32), { side: THREE.DoubleSide }), 0, -0.12, 0, 0));
+      J.lEl.add(part(new THREE.CylinderGeometry(0.073, 0.067, 0.15, 12, 1, true), texMat(toon, stripTex("bracer", 64, 32), { side: THREE.DoubleSide }), 0, -0.12, 0, 0));
       const q = new THREE.Group();
       q.add(part(new THREE.CylinderGeometry(0.06, 0.05, 0.44, 12), leather, 0, 0, 0, 1.06));
       for (let i = 0; i < 6; i++) q.add(part(new THREE.BoxGeometry(0.004, 0.07, 0.035), toon(i % 2 ? "#3a5a2a" : "#f2efe6"), Math.cos(i) * 0.03, 0.3, Math.sin(i) * 0.03, 0));
@@ -454,7 +454,7 @@ export function dressUp(job, J, h, c) {
       sarong("blacksmith");
       belt("#2a1608", 0.02, brass, 0.184);
       pauldron(toon("#5a5a5e"));
-      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.065, 0.058, 0.16, 12), toon("#3a2414"), 0, -0.12, 0, 1.04)));   // heavy gloves
+      [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.079, 0.071, 0.16, 12), toon("#3a2414"), 0, -0.12, 0, 1.04)));   // heavy gloves
       const tongs = part(new THREE.BoxGeometry(0.02, 0.22, 0.02), toon("#5a5a5e"), -0.18, -0.12, 0.04, 0); J.hips.add(tongs);
       break;
     }
@@ -502,7 +502,7 @@ export function dressUp(job, J, h, c) {
       const sash = add(J.spine, part(new THREE.TorusGeometry(0.178, 0.045, 8, 28), toon("#b8322a"), 0, 0.03, 0, 0), Math.PI / 2); sash.scale.set(1, 0.8, 1.2);
       [[-0.07, 0.1], [-0.13, -0.15]].forEach(([x, r]) => { const t = add(J.hips, part(cap(0.03, 0.3), toon("#b8322a"), x + 0.2, -0.1, 0.06, 0), 0, 0, r); t.scale.set(1.4, 1, 0.5); });
       forearmWrap("wrap");
-      [J.lKn, J.rKn].forEach(k => k.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.1, 12, 1, true), texMat(toon, stripTex("wrap", 64, 32), { side: THREE.DoubleSide }), 0, -0.16, 0, 0)));
+      [J.lKn, J.rKn].forEach(k => k.add(part(new THREE.CylinderGeometry(0.108, 0.1, 0.1, 14, 1, true), texMat(toon, stripTex("wrap", 64, 32), { side: THREE.DoubleSide }), 0, -0.16, 0, 0)));
       break;
     }
     case "novice": {
@@ -544,7 +544,7 @@ export function dressUp(job, J, h, c) {
       vest(texMat(toon, tex("strip-vestLeather", 256, 96, STRIP.vestLeather), { side: THREE.DoubleSide }));
       belt("#4e2e16", 0.02);
       // bracer on the bow arm, leather shoulder guard on the draw arm
-      J.lEl.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.15, 12, 1, true), texMat(toon, stripTex("bracer", 64, 32), { side: THREE.DoubleSide }), 0, -0.12, 0, 0));
+      J.lEl.add(part(new THREE.CylinderGeometry(0.073, 0.067, 0.15, 12, 1, true), texMat(toon, stripTex("bracer", 64, 32), { side: THREE.DoubleSide }), 0, -0.12, 0, 0));
       const pad = part(new THREE.SphereGeometry(0.085, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), leather, 0, 0.01, 0, 1.06);
       pad.scale.set(1, 0.8, 1); J.rSh.add(pad);
       // quiver on the back with arrows and a strap
