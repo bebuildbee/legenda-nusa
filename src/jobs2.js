@@ -69,6 +69,16 @@ export const STYLE_BY_1 = { swordsman: { Tombak: "spear", "Golok Besar": "great"
 // ---------------------------------------------------------------------
 const sk = (job, name, en, icon, max, o) => ({ job, name, en, icon, max, ...o });
 export const SKILLS2 = {
+  // ---- Pendekar basics (like RO's Swordsman) ----
+  penguasaan_pedang: sk("swordsman", "Penguasaan Pedang", "Sword Mastery", "🗡️", 10, { kind: "passive", passive: true, weapon: ["Pedang", "Belati"],
+                  bonus: lv => ({ atk: 4 * lv }), desc: lv => `With a one-handed sword or dagger: +${4 * lv} ATK.` }),
+  penguasaan_golok: sk("swordsman", "Penguasaan Golok Besar", "Two-Handed Sword Mastery", "⚔️", 10, { kind: "passive", passive: true, weapon: ["Golok Besar"],
+                  bonus: lv => ({ atk: 4 * lv }), desc: lv => `With a great golok (two-handed sword): +${4 * lv} ATK.` }),
+  provokasi:    sk("swordsman", "Provokasi", "Provoke", "😤", 10, { kind: "provoke", target: true, range: 9, sp: lv => 3 + lv, anim: "thrust", color: "#ff6a3a",
+                  desc: lv => `Taunt a monster for 30 s: it comes for you, takes +${3 * lv}% damage but hits ${2 + 3 * lv}% harder. SP ${3 + lv}.` }),
+  kuda_kuda:    sk("swordsman", "Kuda-kuda Teguh", "Endure", "🧍", 10, { kind: "buff", target: false, sp: () => 10, dur: lv => 10 + 3 * lv,
+                  buff: lv => ({ mdef: lv }), endure: true, anim: "pray", color: "#ffb03a",
+                  desc: lv => `For ${10 + 3 * lv} s: hits don't stagger you and +${lv} MDEF. SP 10.` }),
   // ---- recovery passives (like RO's Increase HP / SP Recovery) ----
   napas_pendekar: sk("swordsman", "Napas Pendekar", "Increase HP Recovery", "❤️", 10, { kind: "passive", passive: true, regenHp: lv => lv,
                   desc: lv => `Standing still: +${lv * 5} HP + ${(lv * 0.2).toFixed(1)}% Max HP every 10 s (double when sitting). HP potions +${lv * 10}%.` }),

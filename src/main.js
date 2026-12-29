@@ -186,7 +186,8 @@ function bonusSources() {
   EQUIP_SLOTS.forEach(([k]) => { const it = P.equip[k] && ITEMS[P.equip[k]]; if (it?.bonus) out.push(it.bonus); });
   const J = JOBS[P.job];
   if (J?.bonus && P.job !== "novice") { const f = P.jobLv / JOB1_MAX, b = {}; for (const [k, v] of Object.entries(J.bonus)) b[k] = Math.floor(v * f); out.push(b); }
-  const wt = P.equip.weapon && ITEMS[P.equip.weapon]?.wtype;
+  const wIt = P.equip.weapon && ITEMS[P.equip.weapon];
+  const wt = wIt && (wIt.wtype || { pedang: "Pedang", pedang_besar: "Pedang", pedang_kayu: "Pedang", pisau_dapur: "Belati", keris: "Belati", pisau_kembar: "Belati", golok_besar: "Golok Besar" }[wIt.mesh || baseOf(P.equip.weapon)]);
   for (const [sid, lv] of Object.entries(P.skills)) {
     const S = SKILLS[sid];
     if (!lv || !S?.passive || !S.bonus) continue;
@@ -1018,6 +1019,7 @@ function playerHit(m, mult = 1, opts = {}) {
     if (crit) dmg *= 1.4; else if (!opts.ignoreDef) dmg -= m.def.def;
   }
   if (m.weak > 0) dmg *= 1.15;                                                // stripped gear
+  if (m.provoked > 0) dmg *= 1 + 0.03 * (m.provokeLv || 1);                  // provoked: guard down
   const elem = opts.element || (!opts.magic && D.weaponElem) || "Neutral";
   dmg *= 1 + ((D.raceDmg[m.def.race] || 0) + (opts.skill ? D.elemDmg[elem] || 0 : 0)) / 100;   // Jimat cards
   const elMod = ELEMENTS[elem]?.[m.def.element] ?? 1;   // element table from the database
@@ -1248,7 +1250,7 @@ function monsterAttack(m) {
   }
   if (m.def.dummy) return;
   if (D.block && Math.random() * 100 < D.block) { floatText(headPos(player), "Blok!", "miss"); sfx("block"); fx.sparkles(player.obj, "#bcd0ff", 8, 0.4); return; }
-  let dmg = randi(m.def.atk[0], m.def.atk[1]) * (m.weak > 0 ? 0.75 : 1) - D.def - D.softDef * 0.5;
+  let dmg = randi(m.def.atk[0], m.def.atk[1]) * (m.weak > 0 ? 0.75 : 1) * (m.provoked > 0 ? 1.02 + 0.03 * (m.provokeLv || 1) : 1) - D.def - D.softDef * 0.5;
   dmg *= ELEMENTS[m.def.element || "Neutral"]?.[D.armorElem || "Neutral"] ?? 1;              // armor element from Jimat cards
   dmg *= 1 - Math.min(80, (D.resist[m.def.element] || 0) + (D.raceRes[m.def.race] || 0)) / 100;
   dmg = Math.max(1, Math.round(dmg));
@@ -1262,8 +1264,7 @@ function monsterAttack(m) {
   if (m.def.sparring && P.hp - dmg <= 0) { sparLost(m); return; }
   P.hp -= dmg;
   player.combatT = 6;
-  player.hurt = 0.25;
-  player.flinch = 0.2;
+  if (!player.buffs?.kuda_kuda) { player.hurt = 0.25; player.flinch = 0.2; }       // Kuda-kuda Teguh: no stagger
   hitFlash(player.obj);
   standUp();
   floatText(headPos(player), String(dmg), "taken"); sfx("hurt");
@@ -2274,6 +2275,7 @@ function updateMonster(m, dt) {
   m.atkTimer -= dt * (m.cursed > 0 ? 0.6 : 1);
   if (m.cursed > 0) m.cursed -= dt;
   if (m.weak > 0) m.weak -= dt;
+  if (m.provoked > 0) m.provoked -= dt;
   let moving = false;
   if (m.stun > 0 && !m.netId) {                                 // stunned / frozen: stand still
     m.stun -= dt;
@@ -3145,6 +3147,17 @@ function genericTarget(id, lv, m) {
   const sk = SKILLS[id];
   if (!spendSp(sk, lv)) return;
   if (sk.kind === "area") return genericArea(id, lv, m);
+  if (sk.kind === "provoke") {                     // Provokasi: the monster turns on you, weaker defence, stronger attacks
+    player.target = null;
+    startAction(sk.anim, 0.45, [[0.35, () => {
+      if (m.hp <= 0) return;
+      m.provoked = 30; m.provokeLv = lv;
+      m.target = "player"; m.state = "chase";
+      if (m.netId) NET.send({ t: "provoke", id: m.netId });
+      floatText(headPos(m), "Provokasi!", "lvl"); fx.sparkles(m.obj, sk.color, 14, 0.9); sfx("buff");
+    }]]);
+    return;
+  }
   const me = player.obj, mult = fnv(sk.mult, lv), hits = fnv(sk.hits, lv, m) || 1, opts = skillOpts(sk, lv, m);
   if (sk.kind === "bolt") {
     const cast = sk.cast ?? (sk.magic ? 0.6 : 0);
@@ -3937,4 +3950,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };

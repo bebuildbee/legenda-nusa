@@ -50,6 +50,7 @@ const SG = {
   eye: c => `<path d="M6 32 Q32 8 58 32 Q32 56 6 32 Z" fill="#ffffff"/><circle cx="32" cy="32" r="10" fill="${c}"/><circle cx="32" cy="32" r="4" fill="#1e2330"/>`,
 };
 const SKILL_G = {
+  penguasaan_pedang: ["slash", "#cfd6dd"], penguasaan_golok: ["multi", "#e0b04a"], provokasi: ["eye", "#ff6a3a"], kuda_kuda: ["shield", "#ffb03a"],
   napas_pendekar: ["heal", "#ff5a6a"], semedi_batin: ["heal", "#4a8ae8"], doa_hening: ["heal", "#6aa8ff"],
   panah_es: ["ice", "#7fd6ff"], panah_petir: ["bolt", "#ffe14d"], hujan_panah: ["arrows", "#cfd6dd"], pisau_racun: ["skull", "#8aff6a"],
   ledakan_tenaga: ["fire", "#ff6a2a"], akar_penjerat: ["roots", "#4a9a3a"], tebasan_senyap: ["multi", "#b06bff"], racun_pekat: ["skull", "#6adf4a"],

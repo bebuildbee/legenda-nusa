@@ -374,6 +374,7 @@ function handle(c, msg) {
       }
       return send(c, { t: "bossinfo", list });
     }
+    case "provoke": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { m.target = c.id; m.dirty = true; } return; }
     case "curse": { const m = c.inst?.monsters.get(msg.id); if (m) { m.cursed = clamp(+msg.sec || 0, 0, 30); m.target = c.id; } return; }
     case "pick": {
       const inst = c.inst, l = inst?.loot.get(msg.id);
