@@ -8,7 +8,8 @@ const pct = c => c >= 0.01 ? `${+(c * 100).toFixed(2)}%` : `${+(c * 100).toFixed
 const PAINTED = new Set(D.icons);
 
 // ---------------------------------------------------------------- derived lookups
-const BASE = Object.fromEntries(Object.entries(I).filter(([id]) => !id.includes("@")));
+const SRC = D.sources || {};
+const BASE = Object.fromEntries(Object.entries(I).filter(([id, it]) => !id.includes("@") && it.type !== "egg" && SRC[id]));
 const droppedBy = {};
 for (const [mid, m] of Object.entries(M)) for (const [iid, ch] of m.drops || []) (droppedBy[iid] ||= []).push([mid, ch]);
 Object.values(droppedBy).forEach(l => l.sort((a, b) => b[1] - a[1]));
@@ -228,12 +229,24 @@ P.item = id => {
         ${it.jobs ? `<dt>Jobs</dt><dd>${it.jobs.map(j => `<a href="#/job/${j}">${jobName(j)}</a>`).join(" · ")}</dd>` : ""}
         ${B ? `<dt>Bonus</dt><dd>${esc(B)}</dd>` : ""}${it.cslot ? `<dt>Goes in</dt><dd>${esc(it.cslot)} slot</dd>` : ""}
         ${it.w != null ? `<dt>Weight</dt><dd>${it.w}</dd>` : ""}<dt>Buy / sell</dt><dd>${it.shop && it.price ? fmt(it.price) + " Ruple" : "Not sold"} / ${fmt(it.sell)} Ruple</dd>
-        ${D.weapons3d.includes(id) ? `<dt>In game</dt><dd>Held as a painted 3D weapon</dd>` : ""}</dl></div></div>
-    <h2>How to get it</h2>
-    ${shops.length ? `<p><b>Shop:</b> ${shops.map(s => `${esc(s.who)} <small>(${esc(s.where)})</small>`).join(" · ")}</p>` : ""}
-    ${by.length ? table([{ t: "Dropped by" }, { t: "Lv", num: 1 }, { t: "Chance", num: 1 }], by.map(([mid, ch]) => [{ h: monLink(mid), s: monName(mid) }, { h: M[mid].lv, s: M[mid].lv }, { h: pct(ch), s: ch }])) : !shops.length ? "<p class='muted'>Quest reward, crafting or event item.</p>" : ""}`, it.name);
+        </dl></div></div>
+    <h2>How to get it</h2>${sourcesHtml(id)}`, it.name);
 };
 
+function sourcesHtml(id) {
+  const L = SRC[id] || [], by = k => L.filter(x => x.k === k), out = [];
+  const shops = by("shop"); if (shops.length) out.push(`<p><b>Buy from</b> ${[...new Map(shops.map(s => [s.who, s])).values()].map(s => `${esc(s.who)} <small>(${esc(s.where)})</small>`).join(" · ")}</p>`);
+  const st = by("starter"); if (st.length) out.push(`<p><b>Starting item</b> for every new character.</p>`);
+  const js = by("jobstart"); if (js.length) out.push(`<p><b>Given when you become</b> ${js.map(x => `<a href="#/job/${x.job}">${jobName(x.job)}</a>`).join(" · ")}.</p>`);
+  const tr = by("trial"); if (tr.length) out.push(`<p><b>Reward for passing the job trial</b> of ${tr.map(x => `<a href="#/job/${x.job}">${jobName(x.job)}</a>`).join(" · ")}.</p>`);
+  const qs = by("quest"); if (qs.length) out.push(`<p><b>Quest reward:</b> ${qs.map(x => `${esc(D.QUESTS[x.quest]?.en || x.quest)} <small>(${x.n}×, from ${esc(D.QUESTS[x.quest]?.giver || "")})</small>`).join(" · ")}</p>`);
+  const ch = by("chest"); if (ch.length) out.push(`<p><b>Dungeon treasure chest:</b> ${ch.map(x => `${esc(D.DUNGEONS[x.dungeon]?.en || x.dungeon)} <small>(${x.ch ? pct(x.ch) + " chance" : x.n + "× every run"})</small>`).join(" · ")}</p>`);
+  const sm = by("smelt"); if (sm.length) out.push(`<p><b>Smelted</b> by Pak Pandai Besi from 5× ${sm.map(x => itemLink(x.from)).join(", ")}.</p>`);
+  const dr = by("drop").sort((a, b) => b.ch - a.ch);
+  if (dr.length) out.push(table([{ t: "Dropped by" }, { t: "Lv", num: 1 }, { t: "Chance", num: 1 }], dr.map(x => [{ h: monLink(x.mon), s: monName(x.mon) }, { h: M[x.mon].lv, s: M[x.mon].lv }, { h: pct(x.ch), s: x.ch }])) +
+    `<p class="muted">Thieves and Rogues can also steal it from these monsters.</p>`);
+  return out.join("") || "<p class='muted'>Not available yet.</p>";
+}
 P.maps = () => {
   const groups = [["Towns", ([, m]) => m.town], ["Fields", ([, m]) => !m.town && !m.local && !m.dungeon && (m.spawns || []).length], ["Trials and special areas", ([, m]) => m.local]];
   const card = ([id, m]) => `<a class="card" href="#/map/${id}"><h3>${esc(m.en || m.name)}</h3><small>${esc(m.name)}</small>${(m.spawns || []).length ? `<p>${m.spawns.slice(0, 4).map(s => esc(monName(s[0]))).join(", ")}${m.spawns.length > 4 ? "..." : ""}</p>` : ""}</a>`;
