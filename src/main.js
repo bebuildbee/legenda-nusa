@@ -43,6 +43,7 @@ import { iconSVG, iconURL } from "./icons.js";
 import * as E from "./env.js";
 import * as B from "./buildings.js";
 import { monsterBody, rosterBody, animateExtras } from "./monsters.js";
+import { LOOKS } from "./monster_looks.js";
 import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
@@ -1757,7 +1758,10 @@ function renderWin(id) {
   if (id === "smithWin") return renderSmithy();
   if (id === "setWin") return renderSettings();
   if (id === "tradeWin") return renderTrade();
-  if (id === "helpWin") { if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button>`); bindClose(w); } return; }
+  if (id === "helpWin") {
+    if (!w.querySelector(".x")) { w.insertAdjacentHTML("afterbegin", `<button class="x" data-close>✕</button><div id="findBox"></div>`); bindClose(w); renderFind(); }
+    return;
+  }
   let html = `<button class="x" data-close>✕</button>`;
   const D = derived();
   if (id === "statWin") {
@@ -2911,6 +2915,80 @@ Object.assign(NET.handlers, {
   },
 });
 
+
+// =====================================================================
+// Help → Find: look up any monster or item
+// =====================================================================
+const SHOP_WHO = { jamu: "Mbok Jamu · Kota Nusa", smith: "Pak Pandai Besi · Kota Nusa", kue: "Nenek Kue · Kota Nusa", tailor: "Bu Penjahit · Kota Nusa",
+  pengepul: "Koh Ahong · Kota Nusa", pet: "Mbak Rina · Kota Nusa", kartu: "Nyai Kartika · Balai Kota", senjata: "Bang Ucok · Toko Senjata & Baju", baju: "Kak Lilis · Toko Senjata & Baju" };
+const monEn = id => LOOKS[id]?.[0] || MONSTERS[id]?.en || id;
+const pct = c => c >= 0.01 ? `${+(c * 100).toFixed(2)}%` : `${+(c * 100).toFixed(3)}%`;
+let findQ = "", findSel = null;
+function whereMonster(id) {
+  const out = [];
+  for (const [mid, m] of Object.entries(MAPS)) if (!/\(Run\)/.test(m.name) && (m.spawns || []).some(sp => sp[0] === id)) out.push(`${m.name}${m.lv ? ` (Lv ${m.lv})` : ""}`);
+  return [...new Set(out)];
+}
+function renderFind() {
+  const box = $("findBox"); if (!box) return;
+  const q = findQ.trim().toLowerCase();
+  let body = "";
+  if (findSel) body = findSel[0] === "m" ? monsterCard(findSel[1]) : itemCard(findSel[1]);
+  else if (q.length >= 2) {
+    const mons = Object.entries(MONSTERS).filter(([id, m]) => !m.dummy && !m.sparring && (m.name.toLowerCase().includes(q) || monEn(id).toLowerCase().includes(q) || id.includes(q))).slice(0, 15);
+    const items = Object.entries(BASE_ITEMS).filter(([id, it]) => (it.name || "").toLowerCase().includes(q) || (it.en || "").toLowerCase().includes(q) || id.includes(q)).slice(0, 25);
+    body = (mons.length ? `<div class="fd-h">👾 ${bi("Monster", "Monsters")}</div>` + mons.map(([id, m]) => `<div class="list-row fd-r" data-fm="${id}"><span class="ic fd-mi">${m.boss ? "★" : "👾"}</span><span class="nm">${m.name} <b>Lv ${m.lv}</b><small>${monEn(id)} · ${m.race} · ${m.element}</small></span></div>`).join("") : "") +
+           (items.length ? `<div class="fd-h">🎒 ${bi("Barang", "Items")}</div>` + items.map(([id, it]) => `<div class="list-row fd-r" data-fi="${id}"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.en || ""}</small></span></div>`).join("") : "") ||
+           `<p class="muted small">${bi("Tidak ditemukan.", "Nothing found.")}</p>`;
+  } else body = `<p class="muted small">${bi("Ketik minimal 2 huruf nama monster atau barang.", "Type at least 2 letters of a monster or item name.")}</p>`;
+  box.innerHTML = `<div class="fd-bar"><span>🔍</span><input id="findIn" type="search" placeholder="Cari monster / barang (Find monster / item)" value="${findQ.replace(/"/g, "&quot;")}">${findSel ? `<button id="findBack">◀ ${bi("Kembali", "Back", " (", ")")}</button>` : ""}</div><div class="fd-body">${body}</div><div class="sep"></div>`;
+  const inp = $("findIn");
+  inp.oninput = () => { findQ = inp.value; findSel = null; const pos = inp.selectionStart; renderFind(); const i2 = $("findIn"); i2.focus(); i2.setSelectionRange(pos, pos); };
+  inp.onkeydown = ev => ev.stopPropagation();
+  if ($("findBack")) $("findBack").onclick = () => { findSel = null; renderFind(); };
+  box.querySelectorAll("[data-fm]").forEach(d => d.onclick = () => { findSel = ["m", d.dataset.fm]; renderFind(); });
+  box.querySelectorAll("[data-fi]").forEach(d => d.onclick = () => { findSel = ["i", d.dataset.fi]; renderFind(); });
+}
+const fdRow = (k, v) => `<div class="fd-kv"><span>${k}</span><b>${v}</b></div>`;
+function monsterCard(id) {
+  const m = MONSTERS[id], where = whereMonster(id);
+  const beh = m.behaviour || (m.aggressive ? "Aggressive" : "Passive");
+  return `<div class="fd-title">${m.boss ? "★ " : ""}${m.name} <small>${monEn(id)}</small></div>` +
+    `<div class="fd-grid">` + [
+      ["Level", m.lv], ["HP", fmt(m.hp)], ["ATK", `${m.atk[0]} - ${m.atk[1]}`], ["DEF / MDEF", `${m.def} / ${m.mdef}`],
+      ["STR AGI VIT", `${m.str} · ${m.agi} · ${m.vit}`], ["INT DEX LUK", `${m.int} · ${m.dex} · ${m.luk}`], ["HIT / FLEE", `${m.hit} / ${m.flee}`],
+      [bi("Ras", "Race"), m.race], [bi("Elemen", "Element"), m.element], [bi("Ukuran", "Size"), m.size],
+      [bi("Sifat", "Behaviour"), beh + (m.assist ? " · assist" : "")], [bi("Serangan", "Attack"), m.ranged ? bi("jarak jauh", "ranged") : bi("jarak dekat", "melee")],
+      ["Base EXP", fmt(m.exp)], ["Job EXP", fmt(m.jexp)], ["Ruple", `${m.zeny?.[0] ?? 0} - ${m.zeny?.[1] ?? 0}`],
+      [bi("Muncul lagi", "Respawn"), m.fieldBoss ? bi("1 jam", "1 hour") : `${m.respawn?.[0] ?? 12} s`],
+    ].map(([k, v]) => fdRow(k, v)).join("") + `</div>` +
+    `<div class="fd-h">📍 ${bi("Tempat", "Where")}</div><p class="small">${where.length ? where.join(" · ") : m.area || "-"}</p>` +
+    `<div class="fd-h">🎁 ${bi("Jatuhan", "Drops")}</div>` +
+    (m.drops || []).map(([it, c]) => `<div class="list-row fd-r" data-fi="${it}"><span class="ic">${icI(it)}</span><span class="nm">${ITEMS[it]?.name || it}</span><b class="fd-pct">${pct(c)}</b></div>`).join("");
+}
+function itemCard(id) {
+  const it = BASE_ITEMS[id];
+  const shops = Object.entries(SHOPS).filter(([, list]) => list.includes(id)).map(([sid]) => SHOP_WHO[sid] || sid);
+  const droppers = Object.entries(MONSTERS).flatMap(([mid, m]) => (m.drops || []).filter(([d]) => d === id).map(([, c]) => [mid, m, c])).sort((a, b) => b[2] - a[2]);
+  const rows = [
+    [bi("Jenis", "Type"), it.wtype || it.type],
+    it.atk && ["ATK", it.atk], it.matk && ["MATK", it.matk], it.def && ["DEF", it.def],
+    it.wlv && [bi("Level senjata", "Weapon Lv"), it.wlv], it.slots != null && it.slots > 0 && ["Slot", it.slots],
+    it.reqLv && [bi("Butuh Base Lv", "Required Lv"), it.reqLv],
+    it.hp && ["HP +", it.hp], it.sp && ["SP +", it.sp],
+    it.w != null && [bi("Berat", "Weight"), it.w],
+    [bi("Harga beli", "Buy price"), it.price && shops.length ? `${fmt(it.price)} Ruple` : "-"],
+    [bi("Harga jual", "Sell price"), `${fmt(it.sell || 0)} Ruple`],
+    it.jobs && [bi("Job", "Jobs"), it.jobs.map(j => JOBS[j]?.name || j).join(", ")],
+  ].filter(Boolean);
+  return `<div class="fd-title"><span class="ic">${icI(id)}</span> ${it.name} <small>${it.en || ""}</small></div>` +
+    (it.desc && it.desc !== it.en ? `<p class="small">${it.desc}</p>` : "") +
+    `<div class="fd-grid">${rows.map(([k, v]) => fdRow(k, v)).join("")}</div>` +
+    `<div class="fd-h">🏪 ${bi("Dijual di", "Sold by")}</div><p class="small">${shops.length ? shops.join("<br>") : bi("Tidak dijual di toko.", "Not sold in shops.")}</p>` +
+    `<div class="fd-h">👾 ${bi("Dijatuhkan oleh", "Dropped by")}</div>` +
+    (droppers.length ? droppers.map(([mid, m, c]) => `<div class="list-row fd-r" data-fm="${mid}"><span class="ic fd-mi">${m.boss ? "★" : "👾"}</span><span class="nm">${m.name} <b>Lv ${m.lv}</b><small>${whereMonster(mid).slice(0, 2).join(" · ") || m.area || ""}</small></span><b class="fd-pct">${pct(c)}</b></div>`).join("")
+      : `<p class="small muted">${bi("Tidak dijatuhkan monster.", "Not dropped by monsters.")}</p>`);
+}
 
 // =====================================================================
 // quantity picker (shops, trades)
