@@ -197,3 +197,18 @@ export function migrateSave(s) {
     j = j.replace(new RegExp(`"${a}"`, "g"), `"${b}"`).replace(new RegExp(`"hat_${a}(?=[@"])`, "g"), `"hat_${b}`);
   return JSON.parse(j);
 }
+
+// proper English names for items whose English field held their description
+const EN_NAMES = {
+  bulu_ayam: "Chicken Feather", jamu_merah: "Red Jamu", jamu_oranye: "Orange Jamu", jamu_kuning: "Yellow Jamu", jamu_putih: "White Jamu",
+  jamu_putih_pekat: "Concentrated White Jamu", rendang_sakti: "Magic Rendang", jamu_ajaib: "Blue Jamu", jamu_ajaib_pekat: "Concentrated Blue Jamu",
+  bandrek: "Bandrek (Ginger Drink)", jamu_pegal_linu: "Muscle Ache Jamu", jamu_hijau: "Green Jamu", balsem_macan: "Tiger Balm",
+  jamu_tenaga_kuda: "Horse Power Jamu", kerupuk: "Crackers", wedang_jahe: "Hot Ginger Drink", daun_sirih_ajaib: "Magic Betel Leaf",
+  bunga_melati: "Jasmine Flower", kertas_pindah: "Teleport Paper", tiket_pulang: "Return Ticket", tali_rafia: "Raffia Rope",
+  ayam_panggang: "Roast Chicken", sandal_jepit_putus: "Broken Flip-Flop", botol_plastik: "Plastic Bottle", kaleng_bekas: "Empty Can",
+  kulit_kerang: "Seashell", gigi_taring: "Fang", daun_kering: "Dry Leaf", kain_kafan_sobek: "Torn Shroud", batu_bata: "Brick",
+  ban_bekas: "Old Tyre", galon_kosong: "Empty Water Jug", panci_penyok: "Dented Pot", arang: "Charcoal", tulang_belulang: "Old Bones",
+  kayu_bakar: "Firewood", bijih_besi: "Iron Ore", batu_belerang: "Sulphur Stone", sisik_ikan: "Fish Scale", bulu_elang: "Eagle Feather",
+  ekor_tuyul: "Tuyul Tail", zirah_baja_prajurit: "Soldier's Steel Armor", zirah_ksatria_majapahit: "Majapahit Knight Armor", zirah_sisik_buaya: "Crocodile Scale Armor",
+};
+for (const [id, en] of Object.entries(EN_NAMES)) if (ITEMS[id]) ITEMS[id].en = en;

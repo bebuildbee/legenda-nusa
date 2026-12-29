@@ -63,8 +63,9 @@ export function character(o = {}) {
   const TALL = !tuyul;
   J.hips = grp(0, tuyul ? 0.5 : 0.97, 0);
   root.add(J.hips);
-  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : pants, 0, 0, 0);
-  pelvis.scale.set(TALL ? (female ? 1.42 : 1.45) : (female ? 1.3 : 1.2), TALL ? 0.92 : 0.85, TALL ? 1.08 : 0.95);   // RO: the clothes balloon out below the waist
+  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : pants, 0, 0, 0);
+  // the hips continue the waist (no wider than the chest, no bulge behind); under a robe they stay inside it
+  pelvis.scale.set(TALL ? (o.robe ? 0.98 : female ? 1.16 : 1.18) : (female ? 1.3 : 1.2), TALL ? 0.9 : 0.85, TALL ? (o.robe ? 0.8 : 0.84) : 0.95);
   J.hips.add(pelvis);
 
   // spine + torso (lathe gives a smooth tapered body)
@@ -72,7 +73,7 @@ export function character(o = {}) {
   J.hips.add(J.spine);
   const prof = female
     ? [[0.16, 0], [0.15, 0.1], [0.14, 0.2], [0.18, 0.32], [0.19, 0.4], [0.15, 0.5], [0.07, 0.56]]
-    : [[0.16, 0], [0.17, 0.1], [0.17, 0.22], [0.21, 0.36], [0.22, 0.45], [0.15, 0.54], [0.07, 0.57]];
+    : [[0.17, 0], [0.175, 0.1], [0.18, 0.22], [0.22, 0.36], [0.235, 0.45], [0.16, 0.54], [0.07, 0.57]];
   const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 1.1 : 1;
   const outfit = !tuyul && o.outfit;
   const torsoGeo = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22), 36);
@@ -157,7 +158,7 @@ export function character(o = {}) {
   const L = arm(-1), R = arm(1);
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
     const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
-    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.78); J.spine.add(yk);
+    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.6); J.spine.add(yk);
   }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
@@ -169,6 +170,7 @@ export function character(o = {}) {
   const skirtJob = female && !tuyul && !o.robe && !o.noSkirt && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
   const legMat = tuyul ? skin : pants;               // RO: everyone wears puffy trousers to the knee, girls included
   if (skirtJob) {
+    pelvis.scale.set(0.96, 0.9, 0.82);                // the hips sit inside the skirt's waistband
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
     const pp = g.attributes.position;                 // pleats
     for (let i = 0; i < pp.count; i++) {
@@ -189,13 +191,13 @@ export function character(o = {}) {
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
     const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
-    const baggy = TALL && legMat === pants && !o.slimLegs, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
+    const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
-    hip.add(part(limb(tw * (baggy ? 1.62 : 1.02), tw * (baggy ? 1.42 : 0.8), thighLen + (baggy ? 0.14 : 0.11), baggy ? 0.1 : 0.06, 0.4), legMat, 0, baggy ? 0.04 : 0.02, 0, 1.035));
+    hip.add(part(limb(tw * (baggy ? 1.3 : 1.02), tw * (baggy ? 1.28 : 0.8), thighLen + (baggy ? 0.14 : 0.11), baggy ? 0.1 : 0.06, 0.4), legMat, 0, baggy ? 0.04 : 0.02, 0, 1.035));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(limb(tw * (baggy ? 1.4 : 0.8), baggy ? sw * 1.42 : sw * 0.62, shinLen + (baggy ? 0.02 : 0.08), baggy ? 0.08 : 0.22, baggy ? 0.2 : 0.28), legMat, 0, 0.03, 0, 1.035));
+    kn.add(part(limb(tw * (baggy ? 1.24 : 0.8), baggy ? sw * 1.3 : sw * 0.62, shinLen + (baggy ? 0.02 : 0.08), baggy ? 0.08 : 0.22, baggy ? 0.2 : 0.28), legMat, 0, 0.03, 0, 1.035));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
@@ -531,7 +533,7 @@ function jobIdle(t, kind) {
   // Jobs differ only a little: width of the arms and feet, one foot forward, bent knees, head tilt.
   const br = Math.sin(t * 1.7), look = Math.sin(t * 0.37);
   const pose = (o = {}) => {
-    const aw = o.arms ?? 0.16, el = o.elbow ?? 0.16, ft = o.feet ?? 0.03, toe = o.toe ?? 0.22;
+    const aw = Math.max(0.04, (o.arms ?? 0.16) - 0.07), el = (o.elbow ?? 0.16) + 0.08, ft = o.feet ?? 0.03, toe = o.toe ?? 0.22;
     return {
       spine: [(o.lean ?? 0) + 0.015 * br, 0, 0], neck: [-0.01 * br, 0, 0], head: [o.head ?? 0.02, look * (o.look ?? 0.12), 0],
       hips: [0, 0, 0], y: (o.y ?? 0) + 0.004 * br - 0.004,

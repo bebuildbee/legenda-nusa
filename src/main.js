@@ -50,6 +50,8 @@ import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cit
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
 import { initI18n, startI18n, setLang, getLang } from "./i18n.js";
+// an item's or skill's name in the player's language (hover tooltips)
+const nm = o => { if (!o) return ""; const L = getLang(); return L === "en" ? o.en || o.name : L === "mix" && o.en && o.en !== o.name ? `${o.name} (${o.en})` : o.name; };
 import { sfx, startMusic, getVolume, setVolume } from "./audio.js";
 // which music each map plays
 const moodFor = id => {
@@ -1927,7 +1929,7 @@ function renderWin(id) {
     const count = t => all.filter(i => tabOf(i) === t).length;
     html += `<div class="tabs inv-tabs">${INV_TABS.map(([t, a, b]) => `<button data-itab="${t}" class="${invTab === t ? "on" : ""}">${bi(a, b, " (", ")")} <small>${count(t)}</small></button>`).join("")}</div>
       <div class="inv-sort"><span class="muted small">${bi("Urutkan", "Sort", " · ")}:</span>${INV_SORTS.map(([k, a, b]) => `<button data-isort="${k}" class="${(P.invSort || "none") === k ? "on" : ""}">${bi(a, b, " · ")}</button>`).join("")}</div>`;
-    html += `<div class="inv-grid">` + ids.map(i => `<div class="inv-cell ${invSel === i ? "sel" : ""} ${Object.values(P.equip).includes(i) || Object.values(P.costume || {}).includes(i) ? "eq" : ""}" data-it="${i}" title="${ITEMS[i].name}">${icI(i)}<span class="q">${P.inv[i]}</span></div>`).join("") +
+    html += `<div class="inv-grid">` + ids.map(i => `<div class="inv-cell ${invSel === i ? "sel" : ""} ${Object.values(P.equip).includes(i) || Object.values(P.costume || {}).includes(i) ? "eq" : ""}" data-it="${i}" title="${nm(ITEMS[i])}">${icI(i)}<span class="q">${P.inv[i]}</span></div>`).join("") +
       Array(Math.max(0, 18 - ids.length)).fill(`<div class="inv-cell"></div>`).join("") + `</div>`;
     if (invSel && P.inv[invSel]) {
       const it = ITEMS[invSel];
@@ -2124,7 +2126,7 @@ function renderHotbar() {
     if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
     if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
     d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
-    d.title = s ? (s.t === "item" ? ITEMS[s.id].name : SKILLS[s.id].name) : "Empty";
+    d.title = s ? nm(s.t === "item" ? ITEMS[s.id] : SKILLS[s.id]) : getLang() === "id" ? "Kosong" : "Empty";
     d.onclick = () => useHotbar(i);
     d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
     let lp = null;
@@ -3380,7 +3382,7 @@ function renderTrade() {
     <div class="tr-cols"><div class="tr-col"><b>Tawaranmu</b><small> (You)</small> ${tag(TR.lockMine, TR.okMine)}${list(TR.mine, true)}</div>
     <div class="tr-col"><b>${TR.with}</b> ${tag(TR.lockTheirs, TR.okTheirs)}${list(TR.theirs, false)}</div></div>
     ${TR.lockMine ? "" : `<div class="sep"></div><div class="small muted">Ketuk barang untuk ditawarkan (Tap an item to offer it):</div>
-      <div class="tr-inv">${inv.map(id => `<button class="tr-pick" data-offer="${id}" title="${ITEMS[id].name}">${icI(id)}<i>${tradeAvail(id)}</i></button>`).join("") || `<span class="muted small">(tidak ada · nothing)</span>`}</div>
+      <div class="tr-inv">${inv.map(id => `<button class="tr-pick" data-offer="${id}" title="${nm(ITEMS[id])}">${icI(id)}<i>${tradeAvail(id)}</i></button>`).join("") || `<span class="muted small">(tidak ada · nothing)</span>`}</div>
       <div class="tr-zrow">Ruple: <input id="trZeny" type="number" inputmode="numeric" min="0" max="${P.zeny}" value="${TR.mine.zeny}"><button id="trZset">Set</button></div>`}
     <div class="sep"></div><div class="tr-btns">
       <button id="trLock" ${TR.lockMine ? "disabled" : ""}>🔒 Kunci (OK)</button>
@@ -4583,4 +4585,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { character, charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
