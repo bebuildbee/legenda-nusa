@@ -188,7 +188,7 @@ export function character(o = {}) {
     J.hips.add(hip);
     const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
     const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
-    const baggy = TALL && legMat === pants, bare = legMat === skin;
+    const baggy = TALL && legMat === pants && !o.slimLegs, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
     hip.add(part(limb(tw * (baggy ? 1.62 : 1.02), tw * (baggy ? 1.42 : 0.8), thighLen + (baggy ? 0.14 : 0.11), baggy ? 0.1 : 0.06, 0.4), legMat, 0, baggy ? 0.04 : 0.02, 0, 1.035));

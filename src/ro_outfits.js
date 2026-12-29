@@ -44,14 +44,14 @@ export function palette(job, dye = 0) {
 }
 // base colours handed to the body builder (shirt = torso + sleeves unless `sleeve` is given)
 export const RO_BASE = {
-  swordsman: (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#3a281c", robe: null, sash: null, noSkirt: true }),
+  swordsman: (f, Q) => ({ shirt: Q.main, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#3a281c", robe: null, sash: null, noSkirt: true }),
   mage:      (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#2a1c22", robe: null, sash: null }),
   acolyte:   (f, Q) => ({ shirt: Q.main, pants: Q.dark, shoes: "#2a1a16", robe: null, sash: null }),
   thief:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2a2220", bareArms: true, robe: null, sash: null, noSkirt: true }),
   archer:    (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#4a3020", robe: null, sash: null, noSkirt: true }),
   merchant:  (f, Q) => ({ shirt: Q.light, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null }),
-  hero:       (f, Q) => ({ shirt: Q.dark, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
-  knight:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
+  hero:       (f, Q) => ({ shirt: Q.dark, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
+  knight:     (f, Q) => ({ shirt: Q.main, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
   assassin:   (f, Q) => ({ maskColor: shade(Q.main, 0.7), shirt: shade(Q.main, 0.8), pants: shade(Q.main, 0.7), shoes: "#201a18", bareArms: true, robe: null, sash: null, noSkirt: true }),
   rogue:      (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#2a2220", robe: null, sash: null, noSkirt: true }),
   hunter:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null, noSkirt: true }),
@@ -207,7 +207,8 @@ export function dressRO(job, J, h, c) {
       J.neck.add(part(smoothLathe([[0.115, 0.0], [0.1, 0.04], [0.09, 0.07]], 24, 8), STEEL, 0, -0.02, 0, 1.03));   // gorget
       pauldron(STEEL1, GOLD, 0.125, 2);
       belt(0.1, leather(Q.leatherDark, false));
-      skirt(0.03, -0.3, 0.215, 0.26, cloth(Q.dark));                                     // tunic skirt
+      if (F) skirt(0.03, -0.46, 0.215, 0.34, cloth(Q.main), 0, 0, phi => 0.06 * Math.max(0, Math.sin(phi * 10)) ** 2);   // girls: a flared skirt to the knee
+      else skirt(0.03, -0.3, 0.215, 0.26, cloth(Q.dark));                                // tunic skirt
       // tassets: rounded steel-edged leather flaps over the skirt
       [-0.55, 0, 0.55, Math.PI - 0.5, Math.PI + 0.5].forEach((a, i) => {
         const w = i < 3 ? 0.42 : 0.5, fl = part(band((u, v) => {
@@ -336,7 +337,7 @@ export function dressRO(job, J, h, c) {
       J.neck.add(part(smoothLathe([[0.125, 0.0], [0.11, 0.05], [0.1, 0.09]], 24, 8), STEEL, 0, -0.03, 0, 1.03));
       pauldron(STEEL1, GOLD, 0.14, 3);
       cape(cloth(Q.main), 0.92, GOLD, 1.1);
-      skirt(0.03, -0.34, 0.215, 0.27, cloth(Q.dark));
+      skirt(0.03, F ? -0.5 : -0.34, 0.215, F ? 0.34 : 0.27, cloth(Q.dark), 0, 0, F ? phi => 0.05 * Math.max(0, Math.sin(phi * 10)) ** 2 : null);
       for (let i = 0; i < 7; i++) {                                         // overlapping steel skirt plates
         const a = -Math.PI * 0.62 + i * (Math.PI * 1.24 / 6);
         HIPS.add(part(band((u, v) => { const phi = a + (u - 0.5) * 0.48, rr = lerp(0.228, 0.275, v) + 0.004 + (i % 2) * 0.004, y = lerp(0.03, -0.24 + 0.03 * ((u - 0.5) * 2) ** 2, v); return [Math.sin(phi) * rr, y, Math.cos(phi) * rr * 0.84]; }, 10, 6), STEEL, 0, 0, 0, 1.03));
@@ -357,7 +358,8 @@ export function dressRO(job, J, h, c) {
       cape(cloth(Q.dark), 0.8, GOLD, 0.95);
       hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), 0, 0.42, 0.35); hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), Math.PI, 0.45, 0.35);
       [0, Math.PI].forEach(ph => HIPS.add(part(band((u, v) => { const phi = ph + (u - 0.5) * 0.84, k = 1 - 0.35 * Math.abs(u - 0.5) * 2, vv = 0.75 + 0.25 * k, r = lerp(0.215, 0.27, vv) + 0.008, y = lerp(0.04, -0.52, vv) + (v - 0.5) * 0.024; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 12, 2), GOLD, 0, 0, 0, 0)));
-      skirt(0.03, -0.22, 0.212, 0.25, cloth(Q.pants));
+      if (F) skirt(0.03, -0.6, 0.212, 0.35, cloth(Q.dark), 0, 0, phi => 0.05 * Math.max(0, Math.sin(phi * 10)) ** 2);   // girls: a long skirt under the tabard
+      else skirt(0.03, -0.22, 0.212, 0.25, cloth(Q.pants));
       belt(0.07, leather(Q.leatherDark, false));
       cuffs(STEEL, 0.09, 0.068, -0.05, -0.2, GOLD);
       greaves(STEEL, GOLD);
