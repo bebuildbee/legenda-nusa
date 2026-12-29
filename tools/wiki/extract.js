@@ -24,7 +24,7 @@ const shops = {
   baju: { who: "Kak Lilis", where: "Toko Senjata & Baju", items: dbShop(it => ["armor", "shield", "garment", "shoes"].includes(it.type)) },
   kue: { who: "Nenek Kue", where: "Kota Nusa", items: dbShop(it => it.type === "use" && ["home", "teleport", "escape"].includes(it.use)) },
   tailor: { who: "Bu Penjahit", where: "Kota Nusa", items: dbShop(it => ["head", "mid", "low", "acc"].includes(it.type)) },
-  pet: { who: "Mbak Rina", where: "Kota Nusa", items: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen"]).filter(i => ITEMS[i]) },
+  pet: { who: "Mbak Rina", where: "Kota Nusa", items: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen", "ayam_panggang"]).filter(i => ITEMS[i]) },
   kartu: { who: "Nyai Kartika", where: "Balai Kota", items: ["kartu_polos"].filter(i => ITEMS[i]) },
 };
 // every way an item enters the game, from the game's own code paths

@@ -1755,7 +1755,7 @@ const SHOPS = {
   baju: dbShop(it => ["armor", "shield", "garment", "shoes"].includes(it.type)),
   kue: ["pisang", "kue_lapis", "es_dawet", ...dbShop(it => it.type === "use" && ["home", "teleport", "escape"].includes(it.use))],
   tailor: dbShop(it => ["head", "mid", "low", "acc"].includes(it.type)),
-  pet: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen"]),
+  pet: Object.values(PETS).flatMap(p => [p.tame]).concat(["pakan_biji", "ikan_asin", "pakan_buah", "daging_segar", "sayur_segar", "sesajen", "ayam_panggang"]),
   kartu: ["kartu_polos"],
   pengepul: [],
 };

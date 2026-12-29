@@ -193,3 +193,21 @@ for mid, m in monsters.items():
         if not any(d[0] == "bijih_pamor" for d in m["drops"]): m["drops"].append(["bijih_pamor", 0.03])
 for mid in ["kerbau", "banteng", "kambing_gunung", "penambang_belerang_kesurupan", "golem_batu_belerang", "kuda_sumba"]:
     if mid in monsters: monsters[mid]["drops"].append(["bijih_besi", 0.15])
+
+# ---------- sources for items that had none (Dec 2026, agreed with the designer; also add them to the sheet) ----------
+SOURCE_DROPS = [
+    ("ayam_jago", "telur_ayam", 0.10), ("anak_ayam", "telur_ayam", 0.05),
+    ("tuyul", "koin_kuno", 0.30), ("preman_pasar", "gesper_besi", 0.20), ("bos_preman_terminal", "rantai_besi", 0.25),
+    ("babi_hutan", "taring_babi", 0.30), ("ular_sanca", "sisik_ular", 0.30), ("kepiting_pantai", "capit", 0.30),
+    ("kepiting_raksasa", "mutiara", 0.02), ("siluman_ular", "mutiara", 0.02),
+    ("kuntilanak", "kain_kafan", 0.20), ("kuntilanak", "rambut_kunti", 0.25), ("ratu_kuntilanak", "rambut_kunti", 0.40),
+    ("badak_lava", "batu_lava", 0.30), ("arca_hidup", "pecahan_arca", 0.30),
+    ("naga_candi", "sisik_naga", 0.20), ("naga_antaboga", "sisik_naga", 0.50), ("garuda_muda", "bulu_garuda", 0.20), ("garuda", "bulu_garuda", 0.50),
+    ("leak", "topeng_kayu", 0.01), ("buto_ijo", "mahkota_buto", 0.01), ("bajak_laut", "baju_rantai", 0.01), ("garuda", "zirah_garuda", 0.01),
+    ("badak_lava", "golok_lava", 0.005), ("bos_preman_terminal", "golok", 0.01), ("jelangkung", "keris", 0.005),
+    ("kuntilanak", "bunga_melati", 0.08),
+]
+for mid, iid, ch in SOURCE_DROPS:
+    if mid in monsters and not any(d[0] == iid for d in monsters[mid]["drops"]): monsters[mid]["drops"].append([iid, ch])
+for iid, price in [("jamu_ajaib_pekat", 800), ("balsem_macan", 600), ("jamu_tenaga_kuda", 2000)]:   # now sold by Mbok Jamu
+    if iid in items: items[iid]["shop"] = True; items[iid]["price"] = price; items[iid].pop("dropOnly", None)
