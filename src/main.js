@@ -2036,6 +2036,61 @@ document.querySelectorAll(".panel").forEach(w => {
 // =====================================================================
 // HUD
 // =====================================================================
+// ---------- status bar: active buffs and debuffs, under the map box (follows it when the map is hidden) ----------
+const statusBar = document.createElement("div"); statusBar.id = "statusBar"; document.body.appendChild(statusBar);
+const statusTip = document.createElement("div"); statusTip.id = "statusTip"; document.body.appendChild(statusTip);
+const STAT_NAMES = { atk: "ATK", atkPct: "% ATK", matk: "MATK", def: "DEF", mdef: "MDEF", hit: "HIT", flee: "FLEE", crit: "% crit", aspd: "% attack speed",
+  speedPct: "% walking speed", hp: "max HP", hpPct: "% max HP", sp: "max SP", spPct: "% max SP", str: "STR", agi: "AGI", vit: "VIT", int: "INT", dex: "DEX", luk: "LUK",
+  block: "% block", shield: "damage shield", dropPct: "% drop rate" };
+function bonusText(b) {
+  const out = [];
+  for (const [k, v] of Object.entries(b || {})) {
+    if (typeof v === "number" && STAT_NAMES[k] && v) out.push(`${v > 0 ? "+" : ""}${v}${STAT_NAMES[k].startsWith("%") ? STAT_NAMES[k] : " " + STAT_NAMES[k]}`);
+    else if (k === "weaponElem") out.push(`weapon becomes ${v}`);
+    else if (k === "elemDmg" || k === "resist" || k === "raceRes") for (const [e, n] of Object.entries(v)) out.push(`${k === "elemDmg" ? "+" + n + "% " + e + " damage" : n + "% less " + e + " damage"}`);
+  }
+  return out.join(", ");
+}
+// everything that is on you right now: [key, icon html, seconds left or null, title, text, debuff?]
+function statusList() {
+  const L = [];
+  for (const [id, b] of Object.entries(player.buffs || {})) {
+    const base = id.startsWith("item_") ? id.slice(5) : null, sk = SKILLS[id];
+    const bad = Object.values(b.bonus || {}).some(v => typeof v === "number" && v < 0) && !Object.values(b.bonus || {}).some(v => typeof v === "number" && v > 0);
+    const name = base ? ITEMS[base]?.name : sk ? `${sk.name} Lv ${b.lv}` : b.name || id;
+    const desc = base ? ITEMS[base]?.desc : sk?.desc ? sk.desc(b.lv || 1) : "";
+    const extra = id === "berkah" ? `+${b.lv} STR, DEX and INT` : b.hide ? "Monsters cannot see you. Attacking or using a skill ends it." : bonusText(b.bonus);
+    L.push([id, base && ITEMS[base] ? icI(base) : sk ? icS(id) : `<span class="sq">✨</span>`, b.t, name, [desc, extra && !base && extra !== desc ? `<span class="muted">Now: ${extra}</span>` : ""].filter(Boolean).join("<br>"), bad || !!b.debuff]);
+  }
+  if (P?.riding) L.push(["riding", `<span class="sq st-emoji">${P.riding === "kuda_sembrani" ? "🐎" : "🐅"}</span>`, null, `Riding ${MONSTERS[P.riding]?.name || ""}`,
+    "+25% walking speed. Attacks are slower until you train Cavalier Mastery. Use the riding skill again to step down.", false]);
+  if (player.safeT > 0 && !Object.values(player.buffs || {}).some(b => b.hide)) L.push(["safe", `<span class="sq st-emoji">🛡️</span>`, player.safeT, "Protected", "You just got back up: monsters leave you alone for a few seconds.", false]);
+  return L;
+}
+let statusKey = "", statusOpen = null, statusT = 0;
+function statusTick(dt) {
+  statusT += dt; if (statusT < 0.25) return; statusT = 0;
+  const box = $("mapInfo"), on = P && player.obj && !document.body.classList.contains("titling");
+  const L = on ? statusList() : [];
+  statusBar.style.display = L.length ? "flex" : "none";
+  if (!L.length) { statusTip.style.display = "none"; statusOpen = null; statusKey = ""; return; }
+  const r = box.getBoundingClientRect();
+  statusBar.style.top = Math.round(r.bottom + 11) + "px"; statusBar.style.right = Math.round(innerWidth - r.right) + "px"; statusBar.style.maxWidth = Math.max(r.width, 150) + "px";
+  const key = L.map(x => x[0]).join("|");
+  if (key !== statusKey) {
+    statusKey = key;
+    statusBar.innerHTML = L.map(([k, ic, , , , bad]) => `<button class="st-ic ${bad ? "bad" : ""}" data-st="${k}">${ic}<b class="st-t"></b></button>`).join("");
+    statusBar.querySelectorAll("[data-st]").forEach(bt => bt.onpointerdown = ev => { ev.stopPropagation(); ev.preventDefault(); statusOpen = statusOpen === bt.dataset.st ? null : bt.dataset.st; statusT = 1; });
+  }
+  L.forEach(([k, , t]) => { const el = statusBar.querySelector(`[data-st="${k}"] .st-t`); if (el) el.textContent = t == null ? "" : Math.ceil(t); });
+  const open = statusOpen && L.find(x => x[0] === statusOpen);
+  if (!open) { statusTip.style.display = "none"; statusOpen = null; return; }
+  const [, , t, title, text, bad] = open, ic = statusBar.querySelector(`[data-st="${statusOpen}"]`).getBoundingClientRect();
+  statusTip.innerHTML = `<b class="${bad ? "bad" : ""}">${esc(title || "")}</b>${t != null ? ` <span class="muted">${Math.ceil(t)}s</span>` : ""}<div>${text || ""}</div>`;
+  statusTip.style.display = "block";
+  statusTip.style.top = Math.round(ic.bottom + 6) + "px"; statusTip.style.right = Math.max(4, Math.round(innerWidth - ic.right - 8)) + "px";
+}
+addEventListener("pointerdown", () => { if (statusOpen) { statusOpen = null; statusTip.style.display = "none"; } });
 function updateHud() {
   const D = derived();
   P.hp = Math.min(P.hp, D.maxHp); P.sp = Math.min(P.sp, D.maxSp);
@@ -2423,7 +2478,7 @@ function frame(now) {
     if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
   }
   // Blessing timer
-  tickBuffs(dt);
+  tickBuffs(dt); statusTick(dt);
   const bl = player.buffs.berkah;
   if (bl) { bl.t -= dt; if (bl.t <= 0) { bl.fx.stop(); delete player.buffs.berkah; log("Berkah habis. (Blessing ended.)", "sys"); updateHud(); } }
   fx.update(dt);
