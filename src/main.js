@@ -42,7 +42,7 @@ import { createCombatFx, resetPose, hitFlash } from "./combat.js";
 import { iconSVG, iconURL } from "./icons.js";
 import * as E from "./env.js";
 import * as B from "./buildings.js";
-import { monsterBody, animateExtras } from "./monsters.js";
+import { monsterBody, rosterBody, animateExtras } from "./monsters.js";
 import { createMaps, DUNGEONS } from "./maps.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
@@ -404,7 +404,7 @@ function addPortal(x, z, to, toPos, name, en, color) {
 
 function spawnMonster(kind, xr, zr, at = null) {
   const def = MONSTERS[kind];
-  const obj = monsterBody(def.model);
+  const obj = rosterBody(kind, def);
   let x, z, tries = 0;
   if (at) { x = at.x; z = at.z; tries = 99; }
   else
@@ -1906,6 +1906,14 @@ function animate(obj, moving, dt, speed = 1) {
   if (p.legL) { p.legL.rotation.x = sw; p.legR.rotation.x = -sw; }
   if (p.armL) { p.armL.rotation.x = -sw * 0.8; p.armR.rotation.x = sw * 0.8; }
   p.body.position.y = moving ? Math.abs(Math.sin(t)) * 0.06 : Math.sin(t) * 0.015;
+  // squash and stretch, breathing, tail wag, head bob, ear twitches
+  const u = obj.userData, sq = moving ? Math.sin(t * 2) * 0.035 : Math.sin(t * 0.9) * 0.02;
+  p.body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+  if (u.tail) { u.tail.rotation.y = Math.sin(t * (moving ? 1 : 1.6)) * (moving ? 0.25 : 0.4); u.tail.rotation.x = moving ? 0.1 : Math.sin(t * 0.7) * 0.08; }
+  if (p.headG && (u.kind === "beast" || u.kind === "bird")) p.headG.rotation.x += moving ? Math.sin(t * 2) * 0.06 : Math.sin(t * 0.45) * 0.05;
+  if (p.headG && !moving && (u.kind === "beast" || u.kind === "bird")) p.headG.rotation.y += Math.sin(t * 0.23) * 0.25;
+  if (u.ears) { const tw = Math.sin(t * 0.8 + (u.earSeed ??= Math.random() * 9)) > 0.96 ? 0.35 : 0; u.ears.forEach((e, i) => { e.userData.r0 ??= e.rotation.x; e.rotation.x = e.userData.r0 - (i ? tw : tw * 0.5); }); }
+  if (u.trunk) u.trunk.rotation.x = Math.sin(t * 0.8) * 0.15;
   if (obj.userData.kind === "chicken" && p.headG) p.headG.position.z = 0.3 + (moving ? Math.sin(t * 1.5) * 0.06 : 0);
   if (obj.userData.swing > 0) {
     obj.userData.swing -= dt;
@@ -3518,7 +3526,7 @@ function storePet(quiet) {
   updateHud(); renderOpenWindows(); renderHotbar(); save();
 }
 function makePetEntity(kind, name, owner) {
-  const obj = monsterBody(MONSTERS[kind].model);
+  const obj = rosterBody(kind, MONSTERS[kind]);
   obj.scale.multiplyScalar(0.55);
   const e = { type: "pet", kind, owner, obj, height: (obj.userData.height || 1.2) * 0.6 + 0.3, label: makeLabel("pet", `${name}<span class="en">${owner === "me" ? "peliharaanmu" : owner}</span>`), anim: 0 };
   obj.traverse(o => (o.userData.entity = e));

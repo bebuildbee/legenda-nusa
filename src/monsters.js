@@ -5,6 +5,7 @@ import { character, toon } from "./rig.js";
 import * as M from "./models.js";
 import { LOOKS } from "./monster_looks.js";
 import { buildBody } from "./bodies.js";
+import * as K from "./creatures.js";
 
 const OUT = new THREE.MeshBasicMaterial({ color: "#2a1d17", side: THREE.BackSide });
 function part(geo, mat, x = 0, y = 0, z = 0, outline = 1.06) {
@@ -20,7 +21,7 @@ const glow = (color, i = 1.4) => toon(color, { emissive: color, emissiveIntensit
 const grp = (x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); return g; };
 
 // generic four-legged animal. o: colours and proportions
-function quadruped(o) {
+function quadruped_old(o) {
   const g = new THREE.Group(), body = grp();
   g.add(body);
   const L = o.len, H = o.legH, W = o.wid;
@@ -51,7 +52,7 @@ function quadruped(o) {
   return g;
 }
 
-function snake(o) {
+function snake_old(o) {
   const g = new THREE.Group(), body = grp();
   g.add(body);
   const segs = [];
@@ -78,7 +79,7 @@ function snake(o) {
   return g;
 }
 
-function crab() {
+function crab_old() {
   const g = new THREE.Group(), body = grp();
   g.add(body);
   const shell = part(sph(0.45, 16, 10), "#d8502a", 0, 0.55, 0);
@@ -110,7 +111,7 @@ function crab() {
   return g;
 }
 
-function jellyfish() {
+function jellyfish_old() {
   const g = new THREE.Group(), body = grp();
   g.add(body);
   const bell = part(new THREE.SphereGeometry(0.55, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon("#c9a0ff", { transparent: true, opacity: 0.85, side: THREE.DoubleSide }), 0, 1.2, 0);
@@ -281,18 +282,12 @@ function oldBody(model) {
       return q;
     }
     case "babi_hutan": {
-      const q = quadruped({ body: "#4a3a2e", belly: "#5a4a3a", len: 0.7, legH: 0.38, wid: 0.36, head: 0.3, snout: 0.15, snoutC: "#7a5a4a", legR: 0.07, headUp: 0.9, eye: "#ff6a3a" });
-      const h = q.userData.parts.headG;
-      [-1, 1].forEach(s => h.add(part(new THREE.ConeGeometry(0.035, 0.22, 6), "#f2efe6", s * 0.12, -0.12, 0.38, 0).rotateX(-0.9)));   // tusks
-      for (let i = 0; i < 6; i++) q.userData.parts.body.add(part(new THREE.ConeGeometry(0.05, 0.2, 4), "#2a1d17", 0, 1.08, 0.35 - i * 0.14, 0).rotateX(-0.3));  // mane
+      const q = quadruped({ ears: "point", tail: "curl", hooves: true, body: "#4a3a2e", belly: "#5a4a3a", len: 0.7, legH: 0.38, wid: 0.36, head: 0.3, snout: 0.15, snoutC: "#7a5a4a", legR: 0.07, headUp: 0.9, eye: "#ff6a3a" });
+      K.addTusks(q, false); K.addMane(q, "#2a1d17");
       return q;
     }
     case "komodo": {
-      const q = quadruped({ body: "#6a6a4a", belly: "#8a8a6a", len: 1.4, legH: 0.3, wid: 0.32, head: 0.28, snout: 0.25, legR: 0.08, headUp: 0.6, tall: 0.8, eye: "#ffcc33" });
-      const tail = part(new THREE.ConeGeometry(0.25, 1.6, 8), "#6a6a4a", 0, 0.45, -1.5, 1.05);
-      tail.rotation.x = -Math.PI / 2; q.userData.parts.body.add(tail);
-      q.userData.parts.headG.add(part(new THREE.BoxGeometry(0.03, 0.02, 0.3), "#f2c230", 0, -0.12, 0.55, 0));  // forked tongue
-      q.userData.parts.legL.rotation.z = 0.3; q.userData.parts.legR.rotation.z = -0.3;
+      const q = quadruped({ tail: "cone", sprawl: true, predator: true, body: "#6a6a4a", belly: "#8a8a6a", len: 1.4, legH: 0.3, wid: 0.32, head: 0.28, snout: 0.25, legR: 0.08, headUp: 0.6, tall: 0.8, eye: "#ffcc33" });
       return q;
     }
     case "ular": return snake({ n: 10, r: 0.16, color: "#5a7a2a", band: "#d8c24a" });
@@ -326,7 +321,7 @@ export function animateExtras(o, t, moving) {
 // =====================================================================
 // the full roster from the Monster Database: body builders + one spec per monster
 // =====================================================================
-function bird(o) {
+function bird_old(o) {
   const g = new THREE.Group(), body = grp();
   g.add(body);
   const legH = o.legH || 0.25, r = o.r || 0.35;
@@ -354,7 +349,7 @@ function bird(o) {
   if (o.fly) g.userData.flapWings = [armL, armR];
   return g;
 }
-function bug(o) {
+function bug_old(o) {
   // insects: segmented body, legs, optional wings, stinger, claws
   const g = new THREE.Group(), body = grp();
   g.add(body);
@@ -393,7 +388,7 @@ function bug(o) {
   if (o.crawl) g.userData.segments = body.children.slice(0, n);
   return g;
 }
-function snail(o) {
+function snail_old(o) {
   const g = new THREE.Group(), body = grp(); g.add(body);
   const foot = part(cap(0.18, 0.6), o.skin || "#c9b28a", 0, 0.16, 0.05); foot.rotation.x = Math.PI / 2; foot.scale.set(1.2, 0.6, 1); body.add(foot);
   const shell = part(new THREE.TorusGeometry(0.28, 0.17, 10, 20), o.shell || "#e0b030", 0, 0.48, -0.1); shell.rotation.y = Math.PI / 2; body.add(shell);
@@ -404,7 +399,7 @@ function snail(o) {
   g.userData.parts = { body, headG }; g.userData.kind = "snail";
   return g;
 }
-function frog(o) {
+function frog_old(o) {
   const g = new THREE.Group(), body = grp(); g.add(body);
   const b = part(sph(0.36, 16, 12), o.color, 0, 0.32, 0); b.scale.set(1.1, 0.7, 1.15); body.add(b);
   body.add(part(sph(0.26, 12, 8), o.belly || "#e8e0a0", 0, 0.25, 0.14, 0));
@@ -416,7 +411,7 @@ function frog(o) {
   g.userData.hop = true; g.userData.kind = "frog";
   return g;
 }
-function fish(o) {
+function fish_old(o) {
   const g = new THREE.Group(), body = grp(); g.add(body);
   const L = o.len || 0.8, y = o.y ?? 0.9;
   const b = part(sph(L * 0.35, 16, 12), o.color, 0, y, 0); b.scale.set(o.flat ? 0.55 : 0.75, 0.75, 1.6); body.add(b);
@@ -442,7 +437,7 @@ function urchin() {
   g.userData.parts = { body, headG: body.children[0] }; g.userData.kind = "urchin";
   return g;
 }
-function turtle(o) {
+function turtle_old(o) {
   const q = quadruped({ body: o.skin, len: 0.55 * (o.k || 1), legH: 0.18 * (o.k || 1), wid: 0.4 * (o.k || 1), head: 0.18 * (o.k || 1), legR: 0.08 * (o.k || 1), headUp: 0.4, tall: 0.6 });
   const shell = part(new THREE.SphereGeometry(0.6 * (o.k || 1), 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), o.shell, 0, 0.3 * (o.k || 1), 0);
   shell.scale.set(1, 0.6, 1.3); q.userData.parts.body.add(shell);
@@ -483,6 +478,7 @@ function floatHead(o) {
   g.userData.parts = { body, headG }; g.userData.kind = "float";
   return g;
 }
+const big = (o, k) => { o.scale.multiplyScalar(k); return o; };
 const rigM = (o, extra) => { const c = character(o); extra?.(c.userData.rig, c); return c; };
 const furry = (fur, face, k = 1, more = {}) => ({ shirt: fur, pants: fur, skinColor: face, shoes: fur, look: { gender: "m", hair: 7, hairColor: 0, face: 1 }, angry: true, scale: k, ...more });
 const stone = (k, more = {}) => ({ shirt: "#8d877a", pants: "#7d776a", skinColor: "#9a9488", shoes: "#6a6458", angry: true, look: { gender: "m", hair: 5, hairColor: 5, face: 1 }, scale: k, ...more });
@@ -491,6 +487,14 @@ const longHair = (J, len = 0.9) => J.head.add(part(cap(0.22, len), "#141010", 0,
 
 // spec per monster id. Each returns a fresh model.
 const SPEC = {
+  // ---- field bosses: the species body, bigger, with glowing eyes and a few extras
+  kerbau_bule_raksasa: () => big(horned(quadruped({ ears: "side", tail: "tuft", hooves: true, body: "#ece6da", belly: "#f6f0e6", len: 1.1, legH: 0.6, wid: 0.45, head: 0.32, snout: 0.15, snoutC: "#e8b8b0", legR: 0.1, headUp: 0.8, eye: "#ff4a2a" }), "#5a4a3a", 0.75, "buffalo"), 1.3),
+  raja_lutung: () => { const m = big(monkey("#1e1e22", "#9a9a9a", 1.3), 1.2); K.crown(m.userData.parts.headG, m.userData.extra.hr); return m; },
+  penyu_raksasa: () => big(turtle({ skin: "#6a9a7a", shell: "#4a7a5a", k: 1.5 }), 1.3),
+  buaya_buntung: () => big(lizard("#2e3a22", 1.6, true, "#ff3a2a"), 1.25),
+  gajah_raja: () => { const e = big(elephant("#ffd23a"), 1.3); K.crown(e.userData.parts.headG, e.userData.extra.hr); return e; },
+  komodo_raja: () => big(lizard("#5a5a3a", 1.9, false, "#ff5a2a"), 1.25),
+  badak_lava: () => { const q = horned(quadruped({ ears: "side", tail: "tuft", hooves: true, prey: false, body: "#4a2a22", belly: "#6a3a2a", len: 1.3, legH: 0.5, wid: 0.55, head: 0.38, snout: 0.2, legR: 0.13, headUp: 0.6, eye: "#ffb03a", stripes: "#ff5a1a" }), "#ffb03a", 0.6, "rhino"); const l = new THREE.PointLight("#ff6a1a", 1.4, 6); l.position.y = 1; q.add(l); return big(q, 1.25); },
   anak_ayam: () => bird({ body: "#f2d14a", belly: "#ffe680", r: 0.26, legH: 0.16, tail: 0.5 }),
   capung: () => bug({ color: "#2f8fbf", stripe: "#1f5f8f", long: true, segs: 4, wings: true, fly: true, r: 0.1, eye: "#5fd0ff" }),
   keong_mas: () => snail({ shell: "#f2b42a", shell2: "#d48a10" }),
@@ -498,18 +502,18 @@ const SPEC = {
   belalang: () => bug({ color: "#7ab83a", stripe: "#5a9a2a", segs: 3, long: true, hind: true, antenna: true, r: 0.14 }),
   ulat_bulu: () => bug({ color: "#4a3a2a", stripe: "#d8a030", segs: 6, r: 0.13, fuzz: "#e8c060", crawl: true }),
   bebek_sawah: () => bird({ body: "#f4f1e6", belly: "#ffffff", head: "#3f7f4a", beakC: "#f2a23a", beakW: 0.2, beak: 0.4, r: 0.33, legH: 0.18, tail: 0.5, legC: "#f2a23a" }),
-  tikus_sawah: () => quadruped({ body: "#8a7a62", belly: "#c9b89a", len: 0.35, legH: 0.12, wid: 0.15, head: 0.14, snout: 0.08, legR: 0.03 }),
+  tikus_sawah: () => quadruped({ ears: "round", tail: "thin", earIn: "#e8a8a8",  body: "#8a7a62", belly: "#c9b89a", len: 0.35, legH: 0.12, wid: 0.15, head: 0.14, snout: 0.08, legR: 0.03 }),
   ayam_jago: () => bird({ body: "#b8322a", belly: "#e8a030", tailC: "#1f3a2a", crest: "#e8202a", r: 0.36, legH: 0.3, tail: 1.4, tailUp: 1.3 }),
-  kambing_ngamuk: () => horned(quadruped({ body: "#e8e2d0", belly: "#d8d0c0", len: 0.6, legH: 0.42, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, eye: "#ff5a3a" }), "#8a7a62", 0.25, "goat"),
+  kambing_ngamuk: () => horned(quadruped({ ears: "point", tail: "stub", hooves: true,  body: "#e8e2d0", belly: "#d8d0c0", len: 0.6, legH: 0.42, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, eye: "#ff5a3a" }), "#8a7a62", 0.25, "goat"),
   orang_orangan_sawah: () => rigM({ shirt: "#8a5a2a", pants: "#3f6390", hat: "caping", skinColor: "#d8c48a", look: { gender: "m", hair: 1, hairColor: 4, face: 1 }, angry: true }, J => { J.lSh.rotation.z = -1.4; J.rSh.rotation.z = 1.4; }),
-  kerbau: () => horned(quadruped({ body: "#4a4a52", belly: "#5a5a62", len: 1.1, legH: 0.6, wid: 0.45, head: 0.32, snout: 0.15, legR: 0.1, headUp: 0.8 }), "#d8d0c0", 0.6, "buffalo"),
+  kerbau: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true,  body: "#4a4a52", belly: "#5a5a62", len: 1.1, legH: 0.6, wid: 0.45, head: 0.32, snout: 0.15, legR: 0.1, headUp: 0.8 }), "#d8d0c0", 0.6, "buffalo"),
   merpati_kota: () => bird({ body: "#8a929e", belly: "#a8b0bc", head: "#5a6a7a", r: 0.26, legH: 0.14, beakC: "#3a3a3a", legC: "#c05a5a" }),
   kecoak_terbang: () => bug({ color: "#6a3a1a", stripe: "#5a2a10", segs: 3, r: 0.13, wings: true, wingC: "#8a5a3a", antenna: true }),
-  tikus_got: () => quadruped({ body: "#5a5248", belly: "#7a7268", len: 0.45, legH: 0.14, wid: 0.18, head: 0.16, snout: 0.1, legR: 0.035, eye: "#ff4a2a" }),
+  tikus_got: () => quadruped({ ears: "round", tail: "thin",  body: "#5a5248", belly: "#7a7268", len: 0.45, legH: 0.14, wid: 0.18, head: 0.16, snout: 0.1, legR: 0.035, eye: "#ff4a2a" }),
   nyamuk_dbd: () => bug({ color: "#2a2a2a", stripe: "#f2f2f2", segs: 3, r: 0.09, wings: true, fly: true, needle: true, eye: "#ff3a2a" }),
-  kucing_garong: () => cat(quadruped({ body: "#d8902a", belly: "#f2d0a0", len: 0.5, legH: 0.25, wid: 0.18, head: 0.18, legR: 0.045, eye: "#c0ff3a" })),
+  kucing_garong: () => cat(quadruped({  body: "#d8902a", belly: "#f2d0a0", len: 0.5, legH: 0.25, wid: 0.18, head: 0.18, legR: 0.045, eye: "#c0ff3a" })),
   copet: () => rigM({ shirt: "#3a3a3a", pants: "#2a3a5a", hat: "bandana", hatColor: "#1c1c1e", skinColor: "#a8724a", angry: true, look: { gender: "m", hair: 1, hairColor: 0, face: 4 }, weapon: "pisau_dapur" }),
-  anjing_liar: () => dog(quadruped({ body: "#b89a6a", belly: "#d8c4a0", len: 0.6, legH: 0.35, wid: 0.2, head: 0.2, snout: 0.12, legR: 0.05 })),
+  anjing_liar: () => dog(quadruped({  body: "#b89a6a", belly: "#d8c4a0", len: 0.6, legH: 0.35, wid: 0.2, head: 0.2, snout: 0.12, legR: 0.05 })),
   pengamen_ngamuk: () => rigM({ shirt: "#e8443a", pants: "#2a2a2a", skinColor: "#a8724a", angry: true, look: { gender: "m", hair: 7, hairColor: 0, face: 1 }, weapon: "stick" }),
   jambret: () => rigM({ shirt: "#2f6a4a", pants: "#3a3a3a", hat: "peci", skinColor: "#9a6440", angry: true, look: { gender: "m", hair: 0, hairColor: 0, face: 4 }, weapon: "stick" }),
   calo_tiket: () => rigM({ shirt: "#f2c230", pants: "#2a2a2a", hat: "caping", skinColor: "#b07a52", look: { gender: "m", hair: 8, hairColor: 0, face: 3 }, angry: true }),
@@ -518,17 +522,17 @@ const SPEC = {
   begal_motor: () => scooter(rigM({ shirt: "#1c1c1e", pants: "#2a2a2a", hat: "bandana", hatColor: "#1c1c1e", mask: true, skinColor: "#a8724a", angry: true, look: { gender: "m", hair: 1, hairColor: 0, face: 1 }, weapon: "golok" })),
   mata_elang: () => scooter(rigM({ shirt: "#2a2014", pants: "#1c1c1e", skinColor: "#8f5d3a", angry: true, look: { gender: "m", hair: 0, hairColor: 0, face: 4 }, weapon: "stick", scale: 1.15 })),
   lebah_hutan: () => bug({ color: "#f2c230", stripe: "#1a1a1a", segs: 3, r: 0.13, wings: true, fly: true, sting: false }),
-  musang: () => quadruped({ body: "#5a5248", belly: "#e8e0d0", len: 0.6, legH: 0.18, wid: 0.16, head: 0.16, snout: 0.1, legR: 0.04 }),
-  kancil: () => quadruped({ body: "#a8743a", belly: "#e8d0a0", len: 0.45, legH: 0.42, wid: 0.16, head: 0.15, snout: 0.08, legR: 0.03 }),
+  musang: () => quadruped({ ears: "round", tail: "long", mask: "#1c1c1e", predator: true,  body: "#5a5248", belly: "#e8e0d0", len: 0.6, legH: 0.18, wid: 0.16, head: 0.16, snout: 0.1, legR: 0.04 }),
+  kancil: () => quadruped({ ears: "long", tail: "stub", hooves: true, spots: "#f2e2c2",  body: "#a8743a", belly: "#e8d0a0", len: 0.45, legH: 0.42, wid: 0.16, head: 0.15, snout: 0.08, legR: 0.03 }),
   lutung: () => monkey("#2a2a2e", "#5a5a5e"),
   monyet_pencuri: () => monkey("#8a6a45", "#d8b892"),
   burung_hantu: () => bird({ body: "#8a6a45", belly: "#d8c4a0", r: 0.38, legH: 0.12, neck: 1.6, beak: 0.25, owl: true, eye: "#ffd23a", tail: 0.5, fly: true }),
   kalajengking: () => bug({ color: "#2a1a1a", segs: 4, r: 0.15, claws: true, sting: true, eye: "#ff3a2a" }),
   ular_sanca: () => snake({ n: 14, r: 0.2, color: "#7a6a3a", band: "#3a2a1a" }),
   babi_hutan: () => SPEC_OLD("babi_hutan"),
-  banteng: () => horned(quadruped({ body: "#3a2a1e", belly: "#f2efe6", len: 1.1, legH: 0.6, wid: 0.42, head: 0.3, snout: 0.14, legR: 0.1, headUp: 0.9 }), "#e8e0c8", 0.45, "bull"),
+  banteng: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true, foot: "#f2efe6",  body: "#3a2a1e", belly: "#f2efe6", len: 1.1, legH: 0.6, wid: 0.42, head: 0.3, snout: 0.14, legR: 0.1, headUp: 0.9 }), "#e8e0c8", 0.45, "bull"),
   macan_tutul: () => spots(cat(quadruped({ body: "#d8a030", belly: "#f2e0b0", len: 0.95, legH: 0.42, wid: 0.28, head: 0.26, legR: 0.08, eye: "#c0ff3a" })), "#2a1a10"),
-  kelomang: () => { const c = crab(); c.scale.setScalar(0.7); c.userData.parts.body.add(part(new THREE.TorusGeometry(0.25, 0.15, 8, 16), "#e8d0b0", 0, 0.85, -0.15).rotateY(1.5)); return c; },
+  kelomang: () => { const c = K.crabby({ color: "#c85a3a" }); c.scale.setScalar(0.7); const sh = K.snaily({}).userData.parts.body.children[1]; sh.position.set(-0.05, 0.95, -0.2); sh.scale.setScalar(1.3); c.userData.parts.body.add(sh); return c; },
   camar: () => bird({ body: "#f4f4f4", wing: "#9aa3ad", r: 0.3, legH: 0.18, beakC: "#f2c230", fly: true }),
   kepiting_pantai: () => crab(),
   bulu_babi: () => urchin(),
@@ -548,21 +552,21 @@ const SPEC = {
   rangkong: () => bird({ body: "#1a1a1a", belly: "#f4f4f4", beakC: "#f2c230", casque: "#e8443a", beak: 0.9, beakW: 0.2, r: 0.36, legH: 0.25, tail: 1.2, tailC: "#f4f4f4" }),
   bekantan: () => { const m = monkey("#c9804a", "#e8b080", 1.2); m.userData.parts.headG.add(part(sph(0.08, 8, 6), "#e8906a", 0, -0.02, 0.32, 0)); return m; },
   orangutan: () => rigM(furry("#c0601a", "#7a4a2a", 1.35)),
-  beruang_madu: () => { const q = quadruped({ body: "#1a1614", belly: "#f2c230", len: 0.75, legH: 0.35, wid: 0.36, head: 0.28, snout: 0.12, snoutC: "#c9a878", legR: 0.09 }); [-1, 1].forEach(s => q.userData.parts.headG.add(part(sph(0.08, 8, 6), "#1a1614", s * 0.2, 0.22, 0))); return q; },
-  tapir: () => quadruped({ body: "#1a1614", belly: "#f2efe6", len: 1.0, legH: 0.45, wid: 0.4, head: 0.28, snout: 0.25, legR: 0.09 }),
-  badak_bercula: () => horned(quadruped({ body: "#7a7268", len: 1.3, legH: 0.5, wid: 0.55, head: 0.38, snout: 0.2, legR: 0.13, headUp: 0.6 }), "#d8d0c0", 0.5, "rhino"),
+  beruang_madu: () => { const q = quadruped({ ears: "round", tail: "stub", predator: true, nose: true,  body: "#1a1614", belly: "#f2c230", len: 0.75, legH: 0.35, wid: 0.36, head: 0.28, snout: 0.12, snoutC: "#c9a878", legR: 0.09 }); return q; },
+  tapir: () => quadruped({ ears: "side", tail: "stub", hooves: true,  body: "#1a1614", belly: "#f2efe6", len: 1.0, legH: 0.45, wid: 0.4, head: 0.28, snout: 0.25, legR: 0.09 }),
+  badak_bercula: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true, prey: true,  body: "#7a7268", len: 1.3, legH: 0.5, wid: 0.55, head: 0.38, snout: 0.2, legR: 0.13, headUp: 0.6 }), "#d8d0c0", 0.5, "rhino"),
   gajah_sumatra: () => elephant(),
   harimau_sumatra: () => stripes(cat(quadruped({ body: "#e07a1a", belly: "#f2efe6", len: 1.2, legH: 0.5, wid: 0.35, head: 0.32, legR: 0.1, eye: "#ffd23a" })), "#1a1410"),
-  kuskus: () => quadruped({ body: "#e8e0d0", belly: "#f4f0e6", len: 0.4, legH: 0.18, wid: 0.2, head: 0.18, legR: 0.05, eye: "#ff8a3a" }),
-  rusa_timor: () => horned(quadruped({ body: "#a0703a", belly: "#e8d0a0", len: 0.8, legH: 0.6, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, headUp: 1.4 }), "#d8c4a0", 0.45, "antler"),
+  kuskus: () => quadruped({ ears: "round", tail: "long",  body: "#e8e0d0", belly: "#f4f0e6", len: 0.4, legH: 0.18, wid: 0.2, head: 0.18, legR: 0.05, eye: "#ff8a3a" }),
+  rusa_timor: () => horned(quadruped({ ears: "long", tail: "stub", hooves: true,  body: "#a0703a", belly: "#e8d0a0", len: 0.8, legH: 0.6, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, headUp: 1.4 }), "#d8c4a0", 0.45, "antler"),
   cendrawasih: () => bird({ body: "#6a3a1a", belly: "#f2c230", head: "#f2e23a", tailC: "#f2a23a", r: 0.26, tail: 2.2, tailW: 0.25, tailUp: 0.4, fly: true }),
   kuda_sumba: () => horse(),
-  babirusa: () => { const q = quadruped({ body: "#7a6a62", len: 0.75, legH: 0.38, wid: 0.3, head: 0.25, snout: 0.15, legR: 0.07 }); [-1, 1].forEach(s => q.userData.parts.headG.add(part(new THREE.TorusGeometry(0.15, 0.025, 6, 12, Math.PI), "#f2efe6", s * 0.08, 0.15, 0.25, 0).rotateY(Math.PI / 2))); return q; },
-  anoa: () => horned(quadruped({ body: "#2a2420", len: 0.7, legH: 0.38, wid: 0.3, head: 0.24, snout: 0.12, legR: 0.07, eye: "#ff5a3a" }), "#3a3020", 0.35, "straight"),
+  babirusa: () => { const q = quadruped({ ears: "point", tail: "thin", hooves: true,  body: "#7a6a62", len: 0.75, legH: 0.38, wid: 0.3, head: 0.25, snout: 0.15, legR: 0.07 }); K.addTusks(q, true); K.addTusks(q, false); return q; },
+  anoa: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true,  body: "#2a2420", len: 0.7, legH: 0.38, wid: 0.3, head: 0.24, snout: 0.12, legR: 0.07, eye: "#ff5a3a" }), "#3a3020", 0.35, "straight"),
   kasuari: () => bird({ body: "#1a1a1a", head: "#3f6fbf", crest: "#8a6a45", beakC: "#2a2a2a", r: 0.5, legH: 0.9, neck: 2.6, tail: 0.6, legC: "#5a5a5a" }),
   komodo: () => lizard("#6a6a4a", 1.8, false, "#ffcc33"),
   kelelawar_kawah: () => bat(),
-  kambing_gunung: () => horned(quadruped({ body: "#c9b89a", belly: "#e8e0d0", len: 0.65, legH: 0.45, wid: 0.28, head: 0.2, snout: 0.1, legR: 0.06 }), "#5a4a3a", 0.3, "goat"),
+  kambing_gunung: () => horned(quadruped({ ears: "point", tail: "stub", hooves: true,  body: "#c9b89a", belly: "#e8e0d0", len: 0.65, legH: 0.45, wid: 0.28, head: 0.2, snout: 0.1, legR: 0.06 }), "#5a4a3a", 0.3, "goat"),
   kadal_api: () => lizard("#c0401a", 0.8, false, "#ffd23a", true),
   elang_jawa: () => bird({ body: "#6a4a2a", belly: "#e8d8b0", head: "#a8743a", crest: "#3a2a1a", beakC: "#2a2a2a", r: 0.4, legH: 0.25, tail: 1.0, fly: true, eye: "#ffd23a" }),
   penambang_belerang_kesurupan: () => rigM({ shirt: "#8a7a5a", pants: "#4a4a3a", hat: "caping", skinColor: "#8f5d3a", angry: true, look: { gender: "m", hair: 0, hairColor: 0, face: 1 }, weapon: "stick" }, J => J.head.add(part(sph(0.05, 6, 4), glow("#ffd23a"), 0, 0.02, 0.28, 0))),
@@ -585,10 +589,10 @@ const SPEC = {
   dwarapala_guardian: () => rigM(stone(2.0, { weapon: "stick", look: { gender: "m", hair: 7, hairColor: 5, face: 1 } })),
   bade_terbang: () => badeTower(),
   celuluk: () => rigM({ shirt: "#1c1c1e", pants: "#f2efe6", skinColor: "#8a3a2a", angry: true, look: { gender: "m", hair: 7, hairColor: 5, face: 4 } }, J => J.head.add(part(new THREE.ConeGeometry(0.03, 0.12, 5), "#ffffff", 0, -0.14, 0.24, 0).rotateX(Math.PI))),
-  babi_ngepet: () => { const q = SPEC_OLD("babi_hutan"); q.traverse(o => { if (o.material?.color && !o.material.emissive?.getHex()) o.material = toon("#1a1614"); }); return q; },
+  babi_ngepet: () => { const q = quadruped({ ears: "point", tail: "curl", hooves: true, body: "#1a1614", belly: "#2a2420", len: 0.7, legH: 0.38, wid: 0.36, head: 0.3, snout: 0.15, snoutC: "#3a2a2a", legR: 0.07, headUp: 0.9, eye: "#ff3a2a" }); K.addTusks(q, false); K.addMane(q, "#0e0c0a"); return q; },
   barong_liar: () => barong(),
   leak: () => leak(),
-  ubur_ubur_racun: () => { const j = jellyfish(); j.traverse(o => { if (o.material?.color?.getHexString?.() === "c9a0ff") o.material = toon("#7aff6a", { transparent: true, opacity: 0.85, side: THREE.DoubleSide }); }); return j; },
+  ubur_ubur_racun: () => K.jelly({ color: "#7aff6a", core: "#d8ff3a", eye: "#ff3a2a" }),
   kepiting_raksasa: () => { const c = crab(); c.scale.setScalar(2.0); return c; },
   ikan_duyung: () => rigM({ shirt: "#3faf9a", pants: "#2f8f7a", robe: "#2f8f7a", skinColor: "#d8a47a", look: { gender: "f", hair: 3, hairColor: 8, face: 2 }, weapon: "tongkat_sihir" }),
   bajak_laut: () => monsterBody("bajak_laut"),
@@ -615,10 +619,10 @@ const SPEC = {
   raja_mawas: () => rigM(furry("#6a3a10", "#4a2a1a", 2.2), J => J.head.add(part(new THREE.TorusGeometry(0.26, 0.03, 6, 18), "#d9b25a", 0, 0.2, 0, 0).rotateX(Math.PI / 2))),
   begu_ganjang_raksasa: () => rigM(ghostF("#0e0e14", 2.6), J => { longHair(J, 1.2); J.lEl.scale.y = J.rEl.scale.y = 2.0; J.spine.scale.y = 1.4; }),
   garuda: () => monsterBody("garuda"),
-  naga_antaboga: () => { const s = snake({ n: 20, r: 0.45, color: "#2f6a4a", band: "#d9b25a", crest: "#e8443a", whisker: true, eye: "#ffcc33" }); s.userData.parts.headG.add(part(new THREE.TorusGeometry(0.4, 0.06, 6, 18), "#d9b25a", 0, 0.45, 0, 0).rotateX(Math.PI / 2)); return s; },
+  naga_antaboga: () => { const s = snake({ n: 20, r: 0.45, color: "#2f6a4a", band: "#d9b25a", crest: "#e8443a", whisker: true, eye: "#ffcc33" }); K.crown(s.userData.parts.headG, 0.5); return s; },
 };
 // small decorators
-function horned(q, color, len, kind) {
+function horned_old(q, color, len, kind) {
   const h = q.userData.parts.headG;
   if (kind === "rhino") { h.add(part(new THREE.ConeGeometry(0.1, len, 6), color, 0, 0.12, 0.45, 0).rotateX(0.5)); return q; }
   if (kind === "antler") { [-1, 1].forEach(s => { const a = part(new THREE.CylinderGeometry(0.02, 0.025, len, 5), color, s * 0.12, 0.3, -0.02, 0); a.rotation.z = s * -0.4; h.add(a); a.add(part(new THREE.CylinderGeometry(0.015, 0.02, len * 0.5, 5), color, s * 0.08, 0.1, 0, 0).rotateZ(s * -0.6)); }); return q; }
@@ -629,7 +633,7 @@ function horned(q, color, len, kind) {
   });
   return q;
 }
-function cat(q) {
+function cat_old(q) {
   const h = q.userData.parts.headG;
   [-1, 1].forEach(s => h.add(part(new THREE.ConeGeometry(0.06, 0.14, 4), q.userData.extra ? h.children[0].material : "#000", s * 0.12, 0.2, 0)));
   const L = q.userData.extra.L;
@@ -637,17 +641,17 @@ function cat(q) {
   q.userData.parts.body.add(tail);
   return q;
 }
-function dog(q) { const h = q.userData.parts.headG; [-1, 1].forEach(s => h.add(part(new THREE.ConeGeometry(0.05, 0.12, 4), h.children[0].material, s * 0.12, 0.2, -0.02))); return cat(q); }
-function spots(q, color) { const b = q.userData.parts.body; for (let i = 0; i < 16; i++) b.add(part(sph(0.04, 6, 4), color, (Math.random() - 0.5) * 0.4, q.userData.extra.H + 0.45 + Math.random() * 0.1, (Math.random() - 0.5) * 0.9, 0)); return q; }
-function stripes(q, color) { const b = q.userData.parts.body; for (let i = 0; i < 7; i++) { const s = part(new THREE.TorusGeometry(q.userData.extra.W * 1.02, 0.03, 4, 14, Math.PI), color, 0, q.userData.extra.H + q.userData.extra.W * 0.6, -0.45 + i * 0.15, 0); s.rotation.y = Math.PI / 2; s.rotation.z = Math.PI / 2; b.add(s); } return q; }
-function monkey(fur, face, k = 1) {
+function dog_old(q) { const h = q.userData.parts.headG; [-1, 1].forEach(s => h.add(part(new THREE.ConeGeometry(0.05, 0.12, 4), h.children[0].material, s * 0.12, 0.2, -0.02))); return cat(q); }
+function spots_old(q, color) { const b = q.userData.parts.body; for (let i = 0; i < 16; i++) b.add(part(sph(0.04, 6, 4), color, (Math.random() - 0.5) * 0.4, q.userData.extra.H + 0.45 + Math.random() * 0.1, (Math.random() - 0.5) * 0.9, 0)); return q; }
+function stripes_old(q, color) { const b = q.userData.parts.body; for (let i = 0; i < 7; i++) { const s = part(new THREE.TorusGeometry(q.userData.extra.W * 1.02, 0.03, 4, 14, Math.PI), color, 0, q.userData.extra.H + q.userData.extra.W * 0.6, -0.45 + i * 0.15, 0); s.rotation.y = Math.PI / 2; s.rotation.z = Math.PI / 2; b.add(s); } return q; }
+function monkey_old(fur, face, k = 1) {
   const q = quadruped({ body: fur, belly: face, len: 0.35 * k, legH: 0.38 * k, wid: 0.2 * k, head: 0.24 * k, snout: 0.08 * k, snoutC: face, headUp: 1.6, legR: 0.05 * k, tall: 1.1 });
   const tail = part(new THREE.TorusGeometry(0.25 * k, 0.035, 6, 16, Math.PI * 1.5), fur, 0, 0.75 * k, -0.42 * k, 0); tail.rotation.y = Math.PI / 2;
   q.userData.parts.body.add(tail);
   [-1, 1].forEach(s => q.userData.parts.headG.add(part(sph(0.07 * k, 8, 6), face, s * 0.24 * k, 0.02, 0)));
   return q;
 }
-function lizard(color, k, croc = false, eye, fire = false) {
+function lizard_old(color, k, croc = false, eye, fire = false) {
   const q = quadruped({ body: color, belly: "#c9c0a0", len: 0.8 * k, legH: 0.16 * k, wid: 0.22 * k, head: 0.17 * k, snout: (croc ? 0.45 : 0.22) * k, legR: 0.05 * k, headUp: 0.4, tall: 0.6, eye });
   const tail = part(new THREE.ConeGeometry(0.18 * k, 1.2 * k, 8), color, 0, 0.22 * k, -0.9 * k, 1.05); tail.rotation.x = -Math.PI / 2;
   q.userData.parts.body.add(tail);
@@ -656,20 +660,20 @@ function lizard(color, k, croc = false, eye, fire = false) {
   if (fire) { const l = new THREE.PointLight("#ff6a1a", 1.2, 4); l.position.y = 0.4; q.add(l); }
   return q;
 }
-function elephant() {
+function elephant_old() {
   const q = quadruped({ body: "#7a7a80", len: 1.4, legH: 0.8, wid: 0.65, head: 0.5, legR: 0.16, headUp: 1.1, tall: 1.1 });
   const h = q.userData.parts.headG;
   const trunk = part(cap(0.09, 0.8), "#7a7a80", 0, -0.45, 0.45); trunk.rotation.x = 0.3; h.add(trunk);
   [-1, 1].forEach(s => { const e = part(sph(0.35, 10, 8), "#6a6a70", s * 0.45, 0.05, -0.1); e.scale.set(0.2, 1, 0.8); h.add(e); h.add(part(new THREE.ConeGeometry(0.04, 0.4, 6), "#f2efe6", s * 0.18, -0.3, 0.4, 0).rotateX(1.2)); });
   return q;
 }
-function horse() {
+function horse_old() {
   const q = quadruped({ body: "#6a3a1a", len: 1.1, legH: 0.8, wid: 0.32, head: 0.25, snout: 0.22, legR: 0.07, headUp: 2.0 });
   for (let i = 0; i < 6; i++) q.userData.parts.body.add(part(new THREE.BoxGeometry(0.04, 0.2, 0.12), "#1a1410", 0, 1.55 - i * 0.05, 0.55 - i * 0.08, 0));
   const tail = part(cap(0.06, 0.6), "#1a1410", 0, 1.0, -0.7); tail.rotation.x = -0.4; q.userData.parts.body.add(tail);
   return q;
 }
-function bat() {
+function bat_old() {
   const g = new THREE.Group(), body = grp(); g.add(body);
   body.add(part(sph(0.18, 12, 10), "#3a1a1a", 0, 1.1, 0));
   const headG = grp(0, 1.28, 0.08); headG.add(part(sph(0.12, 10, 8), "#3a1a1a"));
@@ -704,7 +708,7 @@ function badeTower() {
   return g;
 }
 function barong() {
-  const q = quadruped({ body: "#d9b25a", belly: "#b8322a", len: 1.1, legH: 0.5, wid: 0.4, head: 0.38, snout: 0.15, snoutC: "#d6332a", legR: 0.09, headUp: 1.1, eye: "#ffd23a" });
+  const q = quadruped({ ears: "point", tail: "bushy", tipC: "#f2efe6", predator: true, body: "#d9b25a", belly: "#b8322a", len: 1.1, legH: 0.5, wid: 0.4, head: 0.38, snout: 0.15, snoutC: "#d6332a", legR: 0.09, headUp: 1.1, eye: "#ffd23a" });
   const b = q.userData.parts.body, h = q.userData.parts.headG;
   for (let i = 0; i < 20; i++) b.add(part(new THREE.ConeGeometry(0.06, 0.35, 4), i % 3 ? "#f2efe6" : "#d9b25a", (Math.random() - 0.5) * 0.7, 0.95, (Math.random() - 0.5) * 1.1, 0).rotateX(Math.PI));
   h.add(part(new THREE.TorusGeometry(0.4, 0.06, 6, 18), "#d9b25a", 0, 0.1, -0.05, 0).rotateY(0));
@@ -713,12 +717,76 @@ function barong() {
 }
 const SPEC_OLD = model => monsterBody(model);
 const SIZE_K = { Small: 0.85, Medium: 1, Large: 1.25 };
+// sculpted creatures are built once per kind, then cloned (sharing geometry and materials)
+const TEMPLATES = new Map();
+function cloneCreature(src) {
+  const saved = []; src.traverse(o => { saved.push([o, o.userData]); o.userData = {}; });
+  const dst = src.clone(true);
+  saved.forEach(([o, u]) => (o.userData = u));
+  const map = new Map(), a = [], b = [];
+  src.traverse(o => a.push(o)); dst.traverse(o => b.push(o));
+  a.forEach((o, i) => map.set(o, b[i]));
+  const remap = (v, depth = 0) => v instanceof THREE.Object3D ? (map.get(v) || v)
+    : Array.isArray(v) ? v.map(x => remap(x, depth + 1))
+    : v && typeof v === "object" && v.constructor === Object && depth < 2 ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remap(x, depth + 1)])) : v;
+  a.forEach((o, i) => { b[i].userData = remap(o.userData); });
+  return dst;
+}
 export function rosterBody(id, def) {
   const f = SPEC[id];
-  const obj = f ? f() : monsterBody(def?.model || id);
+  let obj;
+  if (f && TEMPLATES.has(id)) obj = cloneCreature(TEMPLATES.get(id));
+  else {
+    obj = f ? f() : monsterBody(def?.model || id);
+    if (f && !obj.userData.rig) { TEMPLATES.set(id, obj); obj = cloneCreature(obj); }
+  }
   // the rig decides its own height; scale animals by the sheet's size
   if (!obj.userData.rig && def && !["kepiting_raksasa", "hiu_pantai"].includes(id)) obj.scale.multiplyScalar(SIZE_K[def.size] || 1);
   if (def?.boss && !obj.userData.rig) obj.scale.multiplyScalar(1.8);
   if (def?.mini && !obj.userData.rig) obj.scale.multiplyScalar(1.3);
   return obj;
 }
+
+// =====================================================================
+// sculpted bodies (creatures.js) behind the old builder names
+// =====================================================================
+function quadruped(o) { return K.beast({ ears: false, tail: false, ...o }); }
+function snake(o) { return K.serpent(o); }
+function bird(o) { return K.avian(o); }
+function bug(o) { return K.insect(o); }
+function snail(o) { return K.snaily(o); }
+function frog(o) { return K.froggy(o); }
+function fish(o) { return K.fishy(o); }
+function bat() { return K.batty(); }
+function turtle(o) {
+  const k = o.k || 1;
+  const q = K.beast({ body: o.skin, belly: o.skin, len: 0.5 * k, legH: 0.16 * k, wid: 0.36 * k, head: 0.17 * k, snout: 0.04 * k, legR: 0.08 * k, headUp: 0.35, tall: 0.6, ears: false, tail: "stub", prey: true, chest: 0 });
+  return K.addShell(q, o.shell, "#" + new THREE.Color(o.shell).multiplyScalar(0.75).getHexString(), k);
+}
+function cat(q) { K.addEars(q, "cat"); K.addTail(q, "long"); q.userData.extra.o.predator = true; return q; }
+function dog(q) { K.addEars(q, "dog"); K.addTail(q, "curl"); return q; }
+function spots(q, color) { return K.repattern(q, { spots: color }); }
+function stripes(q, color) { return K.repattern(q, { stripes: color }); }
+function horned(q, color, len, kind) { return K.addHorns(q, kind, color, len); }
+function monkey(fur, face, k = 1) {
+  const q = K.beast({ body: fur, belly: face, len: 0.35 * k, legH: 0.38 * k, wid: 0.2 * k, head: 0.24 * k, snout: 0.07 * k, snoutC: face, headUp: 1.6, legR: 0.05 * k, tall: 1.1, upright: true, ears: false, tail: "long", predator: true, nose: true });
+  K.addEars(q, "round", face);
+  return q;
+}
+function lizard(color, k, croc = false, eye, fire = false) {
+  const q = K.beast({ body: color, belly: "#d8d0a8", len: 0.8 * k, legH: 0.16 * k, wid: 0.22 * k, head: 0.17 * k, snout: (croc ? 0.42 : 0.2) * k, legR: 0.05 * k, headUp: 0.42, tall: 0.6, eye, sprawl: true, ears: false, tail: "cone", predator: true, chest: 0, spots: croc ? null : "#" + new THREE.Color(color).multiplyScalar(0.7).getHexString() });
+  if (croc) for (let i = 0; i < 9; i++) { const sc = K.piece(new THREE.ConeGeometry(0.045 * k, 0.11 * k, 4), "#" + new THREE.Color(color).multiplyScalar(0.75).getHexString(), 0.006); sc.position.set(0, q.userData.extra.cy + 0.13 * k, 0.4 * k - i * 0.14 * k); q.userData.parts.body.add(sc); }
+  if (fire) { const l = new THREE.PointLight("#ff6a1a", 1.2, 4); l.position.y = 0.4; q.add(l); }
+  return q;
+}
+function elephant(eye) {
+  const q = K.beast({ eye, body: "#7c7c84", belly: "#8a8a92", len: 1.3, legH: 0.75, wid: 0.62, head: 0.48, legR: 0.16, headUp: 1.15, tall: 1.05, ears: false, tail: "tuft", hooves: true, hoofC: "#5a5a60", prey: true });
+  K.addEars(q, "big"); K.addTrunk(q, "#7c7c84"); K.addTusks(q, false);
+  return q;
+}
+function horse() {
+  const q = K.beast({ body: "#7a4420", belly: "#8a5430", len: 1.0, legH: 0.8, wid: 0.3, head: 0.24, snout: 0.22, legR: 0.06, headUp: 2.1, hooves: true, ears: "point", tail: "tuft", tuftC: "#1a1410", mane: "#1a1410", foot: "#f2efe6", prey: true });
+  return q;
+}
+function crab() { return K.crabby(); }
+function jellyfish() { return K.jelly(); }

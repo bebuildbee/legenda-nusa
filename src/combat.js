@@ -110,8 +110,8 @@ export function stance(p, w = 1, arms = false) {
 }
 
 export function resetPose(p) {
-  for (const k of ["armL", "armR", "legL", "legR"]) if (p[k]) p[k].rotation.set(0, 0, 0);
-  if (p.headG) p.headG.rotation.set(0, 0, 0);
+  if (!p._rest) { p._rest = {}; for (const k of ["armL", "armR", "legL", "legR", "headG"]) if (p[k]) p._rest[k] = p[k].rotation.clone(); }
+  for (const k of ["armL", "armR", "legL", "legR", "headG"]) if (p[k]) p[k].rotation.copy(p._rest[k]);
   p.body.rotation.set(0, 0, 0);
   p.body.position.set(0, 0, 0);
 }
