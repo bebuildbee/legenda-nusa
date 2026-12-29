@@ -127,8 +127,8 @@ export function character(o = {}) {
     sh.rotation.z = side * 0.12;
     const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15, aw = TALL ? (female ? 0.058 : 0.066) : 0.052;
     const sleeveM = tuyul || o.bareArms ? skin : o.sleeve ? toon(o.sleeve) : shirt;
-    if (!o.bareArms) { const puff = part(sph(aw * (TALL ? 1.55 : 1.3), 18, 14), sleeveM, 0, -0.005, 0, TALL ? 1.04 : 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff); }   // round shoulder
-    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 : 1.02), aw * (TALL && !o.bareArms ? 1.2 : 0.9), UA + 0.06, TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
+    if (!TALL && !o.bareArms) { const puff = part(sph(aw * 1.3, 18, 14), sleeveM, 0, -0.005, 0, 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff); }   // little ones keep a round shoulder
+    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 : 1.02), aw * (TALL && !o.bareArms ? 1.2 : 0.9), UA + (TALL ? 0.08 : 0.06), TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, TALL ? -0.05 : -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
     el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
@@ -139,6 +139,10 @@ export function character(o = {}) {
     return { sh, el, hand };
   };
   const L = arm(-1), R = arm(1);
+  if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
+    const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
+    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.78); J.spine.add(yk);
+  }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
   J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
