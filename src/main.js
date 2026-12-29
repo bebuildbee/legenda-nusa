@@ -907,6 +907,8 @@ addEventListener("keydown", ev => {
   if (!ev.ctrlKey && !ev.metaKey && !ev.repeat) {
     if (k === "a" || k === "A") { ev.preventDefault(); attackNearest(); }        // A: attack the nearest monster on screen
     if (k === "x" || k === "X") { ev.preventDefault(); switchTarget(); }         // X: switch to the next monster on screen
+    if (k === "d" || k === "D") { ev.preventDefault(); if (lootNear().length) pickUpNearby(); else log("Tidak ada barang di dekatmu. (No loot nearby.)", "sys"); }   // D: pick up loot nearby
+    if (k === "s" || k === "S") { ev.preventDefault(); toggleSit(); }            // S: sit / stand
   }
   if (k === "PageUp" || k === "PageDown") { ev.preventDefault(); cam.pitch = clamp(cam.pitch + (k === "PageUp" ? 0.1 : -0.1), PITCH_MIN, PITCH_MAX); }
 });
