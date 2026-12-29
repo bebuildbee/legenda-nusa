@@ -63,7 +63,9 @@ export function character(o = {}) {
   const root = new THREE.Group();
   const J = {};                                       // joints
   // hips (pelvis) carries everything above the legs
-  J.hips = grp(0, tuyul ? 0.5 : 0.8, 0);
+  // RO-like proportions: head about a quarter of the height, longer legs and arms
+  const TALL = !tuyul;
+  J.hips = grp(0, tuyul ? 0.5 : 0.97, 0);
   root.add(J.hips);
   const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : pants, 0, 0, 0);
   pelvis.scale.set(female ? 1.3 : 1.2, 0.85, 0.95);
@@ -75,7 +77,7 @@ export function character(o = {}) {
   const prof = female
     ? [[0.16, 0], [0.15, 0.1], [0.14, 0.2], [0.18, 0.32], [0.19, 0.4], [0.15, 0.5], [0.07, 0.56]]
     : [[0.16, 0], [0.17, 0.1], [0.17, 0.22], [0.21, 0.36], [0.22, 0.45], [0.15, 0.54], [0.07, 0.57]];
-  const torsoScale = tuyul ? 0.7 : 1;
+  const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 1.1 : 1;
   const outfit = !tuyul && o.outfit;
   const torsoGeo = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28);
   if (female && !tuyul) {                         // fuller chest: push the front of the torso out in two soft lobes
@@ -90,9 +92,9 @@ export function character(o = {}) {
     torsoGeo.computeVertexNormals();
   }
   const torso = part(torsoGeo, tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
-  torso.scale.set(torsoScale, torsoScale, torsoScale * 0.78);
+  torso.scale.set(torsoScale, torsoScale * torsoY, torsoScale * 0.78);
   J.spine.add(torso);
-  const top = 0.56 * torsoScale;
+  const top = 0.56 * torsoScale * torsoY;
   if (o.sash && !outfit) {
     const s = part(new THREE.TorusGeometry(0.17, 0.035, 8, 24), toon(o.sash), 0, 0.03, 0, 0);
     s.rotation.x = Math.PI / 2; s.scale.set(1, 0.78, 1);
@@ -110,7 +112,9 @@ export function character(o = {}) {
   J.spine.add(J.neck);
   J.neck.add(part(cap(0.05, 0.05), skin, 0, 0.03, 0, 0));
   const headR = tuyul ? 0.34 : 0.27;
-  J.head = grp(0, 0.1 + headR * 0.9, 0.01);
+  const HK = TALL ? 0.8 : 1;                          // head scale (face, hair and hats scale with it)
+  J.head = grp(0, 0.08 + headR * 0.9 * HK, 0.01);
+  J.head.scale.setScalar(HK);
   J.neck.add(J.head);
   const headM = part(sph(headR, 24, 18), skin);
   headM.scale.set(1, 1.04, 0.97);
@@ -123,21 +127,23 @@ export function character(o = {}) {
 
   // arms: shoulder -> elbow -> hand
   const arm = side => {
-    const sh = grp(side * (female ? 0.19 : 0.215) * torsoScale, top - 0.08, 0);
+    const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale, top - 0.08, 0);
     J.spine.add(sh);
     sh.rotation.z = side * 0.12;
     sh.add(part(sph(0.07, 12, 10), tuyul ? skin : shirt, 0, 0, 0, 0));
-    sh.add(part(cap(0.052, 0.17), tuyul ? skin : shirt, 0, -0.12, 0));
-    const el = grp(0, -0.25, 0);
+    const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15;
+    sh.add(part(cap(0.052, UA), tuyul ? skin : shirt, 0, -0.04 - UA / 2, 0));
+    const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
-    el.add(part(cap(0.047, 0.15), skin, 0, -0.1, 0));
-    const hand = grp(0, -0.22, 0);
+    el.add(part(cap(0.047, FA), skin, 0, -0.025 - FA / 2, 0));
+    const hand = grp(0, -(FA + 0.07), 0);
     el.add(hand);
     hand.add(part(sph(0.055, 12, 10), skin, 0, 0, 0.005));
     return { sh, el, hand };
   };
   const L = arm(-1), R = arm(1);
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
+  J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
   J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
 
   // legs: hip -> knee -> foot
@@ -163,16 +169,20 @@ export function character(o = {}) {
   const leg = side => {
     const hip = grp(side * 0.095, -0.04, 0);
     J.hips.add(hip);
-    const thighLen = tuyul ? 0.1 : 0.2, shinLen = tuyul ? 0.08 : 0.2;
+    const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
     hip.add(part(cap(female ? 0.066 : 0.072, thighLen), legMat, 0, -(thighLen / 2 + 0.06), 0));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
     kn.add(part(cap(female ? 0.055 : 0.06, shinLen), legMat, 0, -(shinLen / 2 + 0.05), 0));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
-    const shoe = part(sph(0.07, 14, 10), tuyul ? skin : shoes, 0, -0.005, 0.045);
-    shoe.scale.set(1, 0.62, 1.6);
-    foot.add(shoe);
+    if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
+    else {                                   // boot: a shaft up the shin, a shaped foot with a toe and a darker sole
+      foot.add(part(new THREE.CylinderGeometry(female ? 0.06 : 0.066, female ? 0.056 : 0.062, 0.16, 14), shoes, 0, 0.07, 0, 1.05));
+      const ft = part(sph(0.066, 16, 12), shoes, 0, -0.01, 0.05); ft.scale.set(0.95, 0.62, 1.7); foot.add(ft);
+      const sole = part(new THREE.CylinderGeometry(0.062, 0.062, 0.022, 14), toon("#1e1612"), 0, -0.045, 0.05, 0); sole.scale.set(0.95, 1, 1.75); foot.add(sole);
+      const cuffB = part(new THREE.TorusGeometry(female ? 0.061 : 0.067, 0.012, 5, 16), shoes, 0, 0.15, 0, 0); cuffB.rotation.x = Math.PI / 2; foot.add(cuffB);
+    }
     return { hip, kn };
   };
   const LL = leg(-1), RL = leg(1);
@@ -247,7 +257,7 @@ function gripIK(J) {
   J.spine.updateMatrixWorld(true);
   J.weapon.localToWorld(_T.set(0, 0, J.twoGrip));
   J.spine.worldToLocal(_T);
-  const a = 0.25, b = 0.22;
+  const a = J.armA || 0.25, b = J.armB || 0.22;
   _D.copy(_T).sub(J.lSh.position);
   const d = Math.min(a + b - 0.004, Math.max(0.09, _D.length()));
   const inner = Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - d * d) / (2 * a * b))));
@@ -291,22 +301,31 @@ function face(head, style, r, female, o) {
     { ew: 1, eh: 0.75, tilt: 0.1, brow: -0.1, mouth: "flat", lid: true }, // Dingin
     { ew: 1.15, eh: 1.4, tilt: 0, brow: -0.15, mouth: "open" },  // Semangat
   ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
+  const iris = toon(o.eyeColor || ["#4a2c1a", "#2a3a5a", "#5a3a1a", "#3a2a1a", "#2a4a3a", "#6a2a1a"][style] || "#4a2c1a");
+  const lashM = new THREE.MeshBasicMaterial({ color: "#1c120c" }), hiM = new THREE.MeshBasicMaterial({ color: "#ffffff" });
   [-1, 1].forEach(s => {
-    const x = s * 0.1;
+    const x = s * 0.095, ey = eyeY - 0.005;
+    const W = (female ? 0.05 : 0.046) * P.ew, H = (female ? 0.062 : 0.052) * P.eh * 0.9;
     if (P.closed) {                        // happy closed eyes ^ ^
-      add(new THREE.TorusGeometry(0.04, 0.011, 6, 12, Math.PI), dark, x, eyeY, z * 0.97);
+      add(new THREE.TorusGeometry(0.034, 0.01, 6, 12, Math.PI), dark, x, ey, z * 0.97);
     } else {
-      add(sph(0.058, 14, 10), white, x, eyeY, z * 0.93, P.ew, P.eh, 0.45, s * P.tilt);
-      add(sph(0.043, 14, 10), dark, x + s * 0.004, eyeY - 0.005, z * 0.97, P.ew, P.eh, 0.45, s * P.tilt);
-      add(sph(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff" }), x - 0.012, eyeY + 0.025, z * 1.0);
-      if (P.lid) add(sph(0.06, 12, 8), toon(o.skinColor || SKINS[(o.look || {}).skin ?? 2]), x, eyeY + 0.04, z * 0.95, P.ew * 1.05, 0.6, 0.5, s * P.tilt);
+      add(sph(1, 14, 10), white, x, ey, z * 0.935, W, H, 0.022, s * P.tilt);
+      add(sph(1, 14, 10), iris, x + s * 0.004, ey - H * 0.12, z * 0.965, W * 0.66, H * 0.78, 0.02, s * P.tilt);
+      add(sph(1, 10, 8), dark, x + s * 0.004, ey - H * 0.12, z * 0.985, W * 0.34, H * 0.42, 0.015);
+      add(sph(0.011, 8, 6), hiM, x - s * 0.01 - 0.004, ey + H * 0.25, z * 1.0);
+      // thick upper lash line with a flick at the outer corner
+      add(new THREE.BoxGeometry(W * 2.25, 0.013, 0.012), lashM, x, ey + H * 0.88, z * 0.975, 1, 1, 1, -s * (P.tilt * 0.6 + 0.12));
+      add(new THREE.BoxGeometry(W * 0.7, 0.01, 0.012), lashM, x + s * W * 1.05, ey + H * 0.6, z * 0.95, 1, 1, 1, -s * 0.7);
+      if (P.lid) add(sph(0.06, 12, 8), toon(o.skinColor || SKINS[(o.look || {}).skin ?? 2]), x, ey + 0.035, z * 0.95, P.ew * 0.85, 0.5, 0.5, s * P.tilt);
     }
-    // eyebrow
-    add(new THREE.BoxGeometry(0.07, 0.012, 0.01), dark, x, eyeY + 0.085 + (P.brow > 0 ? 0.01 : 0), z * 0.95, 1, 1, 1, -s * P.brow);
+    // eyebrow: thinner and higher for girls, bolder for boys
+    add(new THREE.BoxGeometry(female ? 0.06 : 0.075, female ? 0.009 : 0.015, 0.01), dark, x + s * 0.005, ey + 0.088 + (P.brow > 0 ? 0.01 : 0), z * 0.95, 1, 1, 1, -s * (P.brow + (female ? 0.05 : -0.08)));
   });
-  if (P.mouth === "smile") add(new THREE.TorusGeometry(0.035, 0.008, 6, 12, Math.PI), dark, 0, -0.1, z * 0.96, 1, 1, 1, Math.PI);
-  else if (P.mouth === "open") add(sph(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: "#7a2a2a" }), 0, -0.11, z * 0.95, 1.2, 0.8, 0.4);
-  else add(new THREE.BoxGeometry(0.05, 0.008, 0.01), dark, 0, -0.1, z * 0.97);
+  // a soft nose shadow and a small mouth
+  add(sph(0.012, 8, 6), toon(new THREE.Color(o.skinColor || SKINS[(o.look || {}).skin ?? 2]).multiplyScalar(0.82).getStyle()), 0, -0.055, z * 1.0, 1, 1.2, 0.6);
+  if (P.mouth === "smile") add(new THREE.TorusGeometry(0.022, 0.006, 6, 12, Math.PI), dark, 0, -0.105, z * 0.96, 1, 0.8, 1, Math.PI);
+  else if (P.mouth === "open") add(sph(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: "#7a2a2a" }), 0, -0.11, z * 0.95, 1.2, 0.8, 0.4);
+  else add(new THREE.BoxGeometry(0.035, 0.007, 0.01), dark, 0, -0.105, z * 0.97);
   if (female) [-1, 1].forEach(s => add(sph(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#f19a9a", transparent: true, opacity: 0.5 }), s * 0.16, -0.06, z * 0.88, 1.3, 0.7, 0.3));
   if (o.mask) {
     const m = part(new THREE.TorusGeometry(r * 0.98, 0.04, 6, 24), toon("#111111"), 0, 0.0, 0, 0);
@@ -480,9 +499,10 @@ function idle(t) {
   const br = Math.sin(t * 1.7);
   return {
     spine: [0.025 * br, 0, 0], neck: [-0.02 * br, 0, 0], head: [0, Math.sin(t * 0.37) * 0.18, Math.sin(t * 0.23) * 0.04],
-    lSh: [0.03 * br, 0, -0.08], rSh: [0.03 * br, 0, 0.08], lEl: [-0.15, 0, 0], rEl: [-0.15, 0, 0],
-    hips: [0, 0, Math.sin(t * 0.5) * 0.025], lHip: [0, 0, -0.02], rHip: [0, 0, 0.02], lKn: [0.04, 0, 0], rKn: [0.04, 0, 0],
-    y: 0.006 * br,
+    lSh: [0.04 * br, 0, -0.14], rSh: [0.03 * br - 0.05, 0, 0.12], lEl: [-0.22, 0, 0], rEl: [-0.3, 0, 0],
+    hips: [0, 0.12, 0.045 + Math.sin(t * 0.5) * 0.015], spine: [0.025 * br, -0.1, -0.03],
+    lHip: [-0.08, 0.15, -0.09], rHip: [0.05, 0, 0.0], lKn: [0.16, 0, 0], rKn: [0.02, 0, 0],
+    y: 0.006 * br - 0.008,
   };
 }
 function walk(t, amt = 1) {

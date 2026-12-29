@@ -368,6 +368,26 @@ export function dressUp(job, J, h, c) {
     add(J.neck, part(new THREE.TorusGeometry(0.085, 0.04, 8, 18), toon(col), 0, 0.0, 0, 0), Math.PI / 2 - 0.15);
     for (let i = 0; i < tails; i++) { const t = add(J.neck, part(cap(0.03, 0.28), toon(col), 0.04 - i * 0.05, -0.16, -0.12, 0), 0.6, 0, 0.2 - i * 0.3); t.scale.set(1.5, 1, 0.45); }
   };
+  // ---- armour pieces (warriors) ----
+  const steel = toon("#c9d1d9"), steelDark = toon("#8a949e");
+  const breastplate = (mat, trim, low = 0.18, high = 0.47) => {       // a shell over the chest, open at the back
+    const pts = c.prof.filter(([, y]) => y >= low && y <= high + 0.02).map(([x, y]) => [x * 1.12 + 0.012, y]);
+    const bp = lathe(pts, mat, -Math.PI * 0.42, Math.PI * 0.84, 1.03); bp.scale.z = 0.86; J.spine.add(bp);
+    if (trim) { const t = part(new THREE.TorusGeometry(c.prof[3][0] * 1.12 + 0.014, 0.012, 5, 20, Math.PI * 0.84), trim, 0, low + 0.005, 0, 0); t.rotation.set(Math.PI / 2, 0, -Math.PI * 0.08); t.scale.y = 0.86; J.spine.add(t); }
+    return bp;
+  };
+  const plates = (mat, rim, n = 3) => [J.lSh, J.rSh].forEach((sh, i) => {      // layered shoulder plates stepping down the arm
+    for (let k = 0; k < n; k++) {
+      const p = part(new THREE.SphereGeometry(0.115 - k * 0.012, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), mat, (i ? 1 : -1) * k * 0.012, 0.035 - k * 0.055, 0, 1.05);
+      p.scale.set(1.15, 0.7, 1.08); p.rotation.z = (i ? 1 : -1) * (0.15 + k * 0.12); sh.add(p);
+      if (rim) { const r = part(new THREE.TorusGeometry(0.115 - k * 0.012, 0.01, 5, 16), rim, (i ? 1 : -1) * k * 0.012, 0.035 - k * 0.055, 0, 0); r.rotation.set(Math.PI / 2, 0, 0); r.scale.set(1.15, 1.08, 1); r.rotation.y = (i ? 1 : -1) * (0.15 + k * 0.12); sh.add(r); }
+    }
+  });
+  const gauntlets = (mat, trim) => [J.lEl, J.rEl].forEach(e => {
+    e.add(part(new THREE.CylinderGeometry(0.064, 0.056, 0.15, 12), mat, 0, -0.13, 0, 1.04));
+    if (trim) { const t = part(new THREE.TorusGeometry(0.064, 0.011, 5, 14), trim, 0, -0.06, 0, 0); t.rotation.x = Math.PI / 2; e.add(t); }
+  });
+  const kneeGuards = mat => [J.lKn, J.rKn].forEach(k => { const p = part(sph(0.075, 12, 8), mat, 0, -0.02, 0.035, 1.05); p.scale.set(1, 0.95, 0.7); k.add(p); });
   switch (job) {
     case "assassin": {
       scarf("#7a1f2a", 2);
@@ -389,15 +409,15 @@ export function dressUp(job, J, h, c) {
     case "hero": {
       sarong("hero");
       const sash = add(J.spine, part(new THREE.TorusGeometry(0.178, 0.045, 8, 28), toon("#e0b04a"), 0, 0.03, 0, 0), Math.PI / 2); sash.scale.set(1, 0.8, 1.2);
-      pauldron(toon("#3a2a1a"), gold);
-      cuff(gold); forearmWrap("wrap");
+      breastplate(steel, gold); plates(steel, gold, 3);
+      gauntlets(steel, gold); kneeGuards(steel);
       [[-0.08, 0.1], [-0.15, -0.12]].forEach(([x, r]) => { const t = add(J.hips, part(cap(0.03, 0.26), toon("#e0b04a"), x + 0.2, -0.1, 0.06, 0), 0, 0, r); t.scale.set(1.4, 1, 0.5); });
       break;
     }
     case "knight": {
       sarong("knight", [[0.18, 0.03], [0.21, -0.08], [0.25, -0.22], [0.27, -0.3]]);
-      pauldron(toon("#d8dee4"), gold);
-      cape("#2f5aa0", 0.85, "#e0b04a");
+      breastplate(toon("#dfe5ea"), gold); plates(toon("#dfe5ea"), gold, 2);
+      cape("#2f5aa0", 0.95, "#e0b04a");
       belt("#3a2a1a", 0.02, gold, 0.182);
       [J.lEl, J.rEl].forEach(e => e.add(part(new THREE.CylinderGeometry(0.06, 0.055, 0.14, 12), toon("#c0c8d0"), 0, -0.12, 0, 1.04)));   // vambraces
       [J.lKn, J.rKn].forEach(k => { const p = part(sph(0.07, 10, 8), toon("#c0c8d0"), 0, -0.02, 0.03, 1.06); p.scale.set(1, 0.9, 0.7); k.add(p); });
@@ -505,6 +525,8 @@ export function dressUp(job, J, h, c) {
       cuff(gold);
       forearmWrap("wrap");
       add(J.spine, part(new THREE.TorusGeometry(0.06, 0.012, 6, 12), gold, 0.08, 0.36, 0.17, 0), 0.3, 0.2, 0);   // gold brooch
+      breastplate(leather, brass, 0.2, 0.44);                                       // leather chest guard
+      [J.rSh].forEach(sh => { const p = part(new THREE.SphereGeometry(0.11, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), steel, 0, 0.03, 0, 1.05); p.scale.set(1.15, 0.72, 1.08); p.rotation.z = 0.2; sh.add(p); });
       break;
     }
     case "mage": {
