@@ -48,7 +48,7 @@ const itemLink = id => BASE[id] ? `<a href="#/item/${id}">${esc(BASE[id].name)}<
 const monName = id => M[id] ? M[id].en || M[id].name : id;
 const monLink = id => M[id] ? `<a href="#/monster/${id}">${esc(monName(id))}</a>` : esc(id);
 const mapLink = id => MAPS[id] ? `<a href="#/map/${id}">${esc(MAPS[id].en || MAPS[id].name)}</a>` : esc(id);
-const skillIcon = id => `<span class="ic">${S[id]?.svg || ""}</span>`;
+const skillIcon = id => `<span class="ic">${(S[id]?.svg || "").replace('href="art/', 'href="../art/')}</span>`;
 const el = e => `<span class="badge el-${esc(e)}">${esc(e)}</span>`;
 function table(cols, rows, id) {
   return `<div class="tbl-wrap"><table ${id ? `id="${id}"` : ""}><thead><tr>${cols.map((c, i) => `<th data-i="${i}" class="${c.num ? "num" : ""}">${c.t}</th>`).join("")}</tr></thead>

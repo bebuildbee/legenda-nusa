@@ -272,8 +272,16 @@ const cache = new Map();
 import ART_ICONS from "./art_icons.json";
 const PAINTED = new Set(ART_ICONS);
 export const hasPainted = id => PAINTED.has(id);
+// painted skill icons (art/skills/<id>.png): full square paintings, shown edge to edge with a rounded border
+import ART_SKILLS from "./art_skills.json";
+const SKILL_ART = new Set(ART_SKILLS);
+let sid = 0;
+const skillArt = id => { const c = "sc" + sid++; return `<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${c}"><rect x="1.5" y="1.5" width="61" height="61" rx="9"/></clipPath></defs>` +
+  `<image href="art/skills/${id}.png" x="1.5" y="1.5" width="61" height="61" clip-path="url(#${c})" preserveAspectRatio="xMidYMid slice"/>` +
+  `<rect x="1.5" y="1.5" width="61" height="61" rx="9" fill="none" stroke="#493022" stroke-width="3"/></svg>`; };
 export function iconSVG(id, kind, item) {
   const key = id + "|" + kind;
+  if (!cache.has(key) && SKILL_ART.has(id)) cache.set(key, skillArt(id));
   if (!cache.has(key) && PAINTED.has(id) && kind !== "card") {
     const [a, b] = BG[kind] || BG.etc;
     cache.set(key, frame(a, b, `<image href="art/icons/${id}.png" x="4" y="4" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>`));
