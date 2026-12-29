@@ -2115,6 +2115,8 @@ function updateHud() {
 function renderHotbar() {
   const bar = $("hotbar");
   bar.innerHTML = "";
+  // a slot whose skill or item no longer exists (old save) is emptied instead of breaking the whole bar
+  P.hotbar = P.hotbar.map(s => s && (s.t === "skill" ? SKILLS[s.id] : ITEMS[s.id]) ? s : null);
   P.hotbar.forEach((s, i) => {
     const d = document.createElement("div");
     d.className = "slot" + (s && s.t === "skill" && player.cast === s.id ? " armed" : "");
