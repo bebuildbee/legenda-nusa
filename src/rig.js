@@ -61,7 +61,7 @@ export function character(o = {}) {
   // hips (pelvis) carries everything above the legs
   // RO-like proportions: head about a quarter of the height, longer legs and arms
   const TALL = !tuyul;
-  J.hips = grp(0, tuyul ? 0.5 : 0.97, 0);
+  J.hips = grp(0, tuyul ? 0.5 : 1.05, 0);
   root.add(J.hips);
   const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : pants, 0, 0, 0);
   // the hips continue the waist (no wider than the chest, no bulge behind); under a robe they stay inside it
@@ -74,7 +74,7 @@ export function character(o = {}) {
   const prof = female
     ? [[0.16, 0], [0.15, 0.1], [0.14, 0.2], [0.18, 0.32], [0.19, 0.4], [0.15, 0.5], [0.07, 0.56]]
     : [[0.17, 0], [0.175, 0.1], [0.18, 0.22], [0.22, 0.36], [0.235, 0.45], [0.16, 0.54], [0.07, 0.57]];
-  const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 1.1 : 1;
+  const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 0.98 : 1;
   const outfit = !tuyul && o.outfit;
   const torsoGeo = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22), 36);
   if (female && !tuyul) {                         // fuller chest: push the front of the torso out in two soft lobes
@@ -189,23 +189,23 @@ export function character(o = {}) {
   const leg = side => {
     const hip = grp(side * (TALL ? 0.1 : 0.095), -0.04, 0);
     J.hips.add(hip);
-    const thighLen = tuyul ? 0.1 : 0.29, shinLen = tuyul ? 0.08 : 0.28;
+    const thighLen = tuyul ? 0.1 : 0.33, shinLen = tuyul ? 0.08 : 0.32;
     const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
     const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
-    hip.add(part(limb(tw * (baggy ? 1.3 : 1.02), tw * (baggy ? 1.28 : 0.8), thighLen + (baggy ? 0.14 : 0.11), baggy ? 0.1 : 0.06, 0.4), legMat, 0, baggy ? 0.04 : 0.02, 0, 1.035));
+    hip.add(part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), legMat, 0, 0.02, 0, 1.035));
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(limb(tw * (baggy ? 1.24 : 0.8), baggy ? sw * 1.3 : sw * 0.62, shinLen + (baggy ? 0.02 : 0.08), baggy ? 0.08 : 0.22, baggy ? 0.2 : 0.28), legMat, 0, 0.03, 0, 1.035));
+    kn.add(part(limb(tw * (baggy ? 0.86 : 0.78), sw * (baggy ? 0.72 : 0.62), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
-      const rb = female ? 0.084 : 0.094;           // RO footwear is big: about 1.4x the old boot, the shaft nearly to the knee
-      foot.add(part(smoothLathe([[rb * 1.36, 0.3], [rb * 1.33, 0.265], [rb * 1.1, 0.235], [rb * 1.0, 0.13], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
-      const bf = part(bootFoot(rb), shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.2, 1.3, 1.25); foot.add(bf);      // big round RO boot
-      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.2, 1.3, 1.25); foot.add(sole);
+      const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
+      foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
+      const bf = part(bootFoot(rb), shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.1, 1.15, 1.2); foot.add(bf);      // round RO toe
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.1, 1.15, 1.2); foot.add(sole);
     }
     return { hip, kn };
   };

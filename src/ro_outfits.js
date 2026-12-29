@@ -128,8 +128,10 @@ export const DYES = [
 ];
 const mix = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 const shade = (a, k) => "#" + new THREE.Color(a).multiplyScalar(k).getHexString();
+// the Hero has its own look in the default colourway: indigo cloth, bronze armour, a crimson sash
+const JOB_THEME = { hero: { main: "#283560", accent: "#a02a2a", light: "#e8dcc0", trim: "#b8823a", leather: "#5a3a22" } };
 export function palette(job, dye = 0) {
-  const line = LINE_OF[job] || "swordsman", T = THEMES[line], D = DYES[dye] && dye > 0 ? DYES[dye] : {};
+  const line = LINE_OF[job] || "swordsman", T = { ...THEMES[line], ...(JOB_THEME[job] || {}) }, D = DYES[dye] && dye > 0 ? DYES[dye] : {};
   const q = { ...T, ...Object.fromEntries(Object.entries(D).filter(([k]) => !["name", "en"].includes(k))) };
   q.dark = shade(q.main, 0.78); q.pants = mix(q.main, "#2a2624", 0.62); q.leatherDark = shade(q.leather, 0.65);
   return q;
@@ -142,7 +144,7 @@ export const RO_BASE = {
   thief:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2a2220", bareArms: true, robe: null, sash: null, noSkirt: true }),
   archer:    (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#4a3020", robe: null, sash: null, noSkirt: true }),
   merchant:  (f, Q) => ({ shirt: Q.light, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null }),
-  hero:       (f, Q) => ({ shirt: Q.dark, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
+  hero:       (f, Q) => ({ shirt: Q.main, sleeve: Q.dark, pants: f ? shade(Q.main, 0.55) : Q.pants, slimLegs: true, shoes: "#3a2616", robe: null, sash: null, noSkirt: true }),
   knight:     (f, Q) => ({ shirt: Q.main, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
   assassin:   (f, Q) => ({ maskColor: shade(Q.main, 0.7), shirt: shade(Q.main, 0.8), pants: shade(Q.main, 0.7), shoes: "#201a18", bareArms: true, robe: null, sash: null, noSkirt: true }),
   rogue:      (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#2a2220", robe: null, sash: null, noSkirt: true }),
@@ -157,6 +159,42 @@ export const RO_BASE = {
 };
 
 const TAU = Math.PI * 2;
+// batik cloth painted on a canvas: kawung (four-petal ovals in a grid) or parang (diagonal waves), in the outfit's colours
+const BATIK = new Map();
+function batikTex(kind, bg, fg, ac) {
+  const key = kind + bg + fg + ac;
+  if (BATIK.has(key)) return BATIK.get(key);
+  const S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d");
+  x.fillStyle = bg; x.fillRect(0, 0, S, S);
+  if (kind === "kawung") {
+    const n = 4, d = S / n;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const cx = i * d, cy = j * d;
+      for (let k = 0; k < 4; k++) {               // four ovals round each crossing
+        x.save(); x.translate(cx, cy); x.rotate(Math.PI / 4 + k * Math.PI / 2);
+        x.beginPath(); x.ellipse(d * 0.36, 0, d * 0.3, d * 0.17, 0, 0, Math.PI * 2); x.fillStyle = fg; x.fill();
+        x.lineWidth = 2; x.strokeStyle = ac; x.stroke();
+        x.beginPath(); x.ellipse(d * 0.36, 0, d * 0.1, d * 0.05, 0, 0, Math.PI * 2); x.fillStyle = bg; x.fill();
+        x.restore();
+      }
+      x.beginPath(); x.arc(cx + d / 2, cy + d / 2, d * 0.07, 0, Math.PI * 2); x.fillStyle = ac; x.fill();
+    }
+  } else {                                         // parang: rows of slanted S-waves
+    x.lineCap = "round";
+    for (let k = -S; k < S * 2; k += 42) {
+      x.strokeStyle = fg; x.lineWidth = 13; x.beginPath();
+      for (let t = 0; t <= S; t += 4) { const px = k + t * 0.9 + Math.sin(t / 14) * 9, py = t; t ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.stroke();
+      x.strokeStyle = ac; x.lineWidth = 3; x.beginPath();
+      for (let t = 0; t <= S; t += 4) { const px = k + 21 + t * 0.9 + Math.sin(t / 14 + 2) * 6, py = t; t ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.stroke();
+      for (let t = 10; t < S; t += 28) { x.fillStyle = fg; x.beginPath(); x.arc(k + 21 + t * 0.9, t, 3.5, 0, Math.PI * 2); x.fill(); }
+    }
+  }
+  const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+  BATIK.set(key, tx); return tx;
+}
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = t => t * t * (3 - 2 * t);
 
@@ -422,22 +460,70 @@ export function dressRO(job, J, h, c) {
       break;
     }
     case "hero": {
-      // heavy full plate: cuirass to the waist, three-layer pauldrons, high gorget, plated skirt, long cape
-      shell(0.05, 0.52, 0.026, STEEL);
-      torsoTrim(0.52, 0.032, GOLD); torsoTrim(0.05, 0.032, GOLD); torsoTrim(0.3, 0.03, GOLD, 0, 0.008);
-      onTorso(part(new THREE.OctahedronGeometry(0.045, 0), GOLD, 0, 0.4, chestZ(0.4) + 0.035, 0)).scale.set(1, 1.3, 0.35);
-      J.neck.add(part(smoothLathe([[0.125, 0.0], [0.11, 0.05], [0.1, 0.09]], 24, 8), STEEL, 0, -0.03, 0, 1.03));
-      pauldron(STEEL1, GOLD, 0.14, 3);
-      cape(cloth(Q.main), 0.92, GOLD, 1.1);
-      skirt(0.03, F ? -0.5 : -0.34, 0.215, F ? 0.34 : 0.27, cloth(Q.dark), 0, 0, F ? phi => 0.05 * Math.max(0, Math.sin(phi * 10)) ** 2 : null);
-      for (let i = 0; i < 7; i++) {                                         // overlapping steel skirt plates
-        const a = -Math.PI * 0.62 + i * (Math.PI * 1.24 / 6);
-        HIPS.add(part(band((u, v) => { const phi = a + (u - 0.5) * 0.48, rr = lerp(0.228, 0.275, v) + 0.004 + (i % 2) * 0.004, y = lerp(0.03, -0.24 + 0.03 * ((u - 0.5) * 2) ** 2, v); return [Math.sin(phi) * rr, y, Math.cos(phi) * rr * 0.84]; }, 10, 6), STEEL, 0, 0, 0, 1.03));
+      // A Majapahit-era warrior: bronze lamellar over an indigo tunic, a lotus-petal neck guard with a sun-disc emblem,
+      // layered bronze shoulder plates, a crimson sash with hanging ends, a batik kain wrapped over the trousers and a long batik cape.
+      const BRONZE = metal(Q.trim), BRONZE1 = metal(Q.trim, false), BRONZE_D = metal(shade(Q.trim, 0.72), false);
+      const LACE = leather(shade(Q.leather, 0.7), false), SASH = cloth(Q.accent), SASH_D = cloth(shade(Q.accent, 0.78));
+      const batik = (kind, rx, ry, bg = Q.main) => {
+        const m = cloth("#ffffff").clone(); m.color.set("#ffffff");
+        const t = batikTex(kind, bg, mix(Q.light, bg, 0.5), mix(Q.trim, bg, 0.15)).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); m.map = t;
+        m.onBeforeCompile = cloth("#ffffff").onBeforeCompile; m.customProgramCacheKey = () => "paint"; return m;
+      };
+      // lamellar: overlapping rows of small bronze plates, each row laced along its top edge
+      const rows = F ? [[0.12, 0.22], [0.2, 0.3], [0.28, 0.38]] : [[0.12, 0.22], [0.2, 0.3], [0.28, 0.38], [0.36, 0.46]];
+      rows.forEach(([y0, y1], i) => {
+        const push = 0.03 - i * 0.002;
+        onTorso(part(band((u, v) => {
+          const phi = u * TAU, plate = Math.cos(phi * 30), y = lerp(y1, y0 - 0.014 * (0.5 + 0.5 * plate), v);
+          let r = torsoR(Math.max(0.02, y)) + push + 0.01 * v + 0.003 * plate;
+          let xx = Math.sin(phi) * r, z = Math.cos(phi) * r, yy = y;
+          if (F && z > 0) { const k = bustK(xx, y); z += 0.085 * k * 1.15; yy -= 0.01 * k; }
+          return [xx, yy, z];
+        }, 120, 6), BRONZE, 0, 0, 0, 1.03));
+        torsoTrim(y1 - 0.004, push + 0.004, LACE, 0, 0.007);
+      });
+      // upper chest: plain indigo tunic with a bronze edge, under the neck guard (the girls' bodice stays cloth)
+      torsoTrim(F ? 0.38 : 0.46, 0.034, BRONZE1, 0, 0.01);
+      // lotus-petal neck guard
+      J.neck.add(part(band((u, v) => {
+        const phi = u * TAU, petal = Math.abs(Math.cos(phi * 6)), h = lerp(0.0, 0.075 + 0.035 * petal, v), r = lerp(0.13, 0.17 + 0.012 * petal, v);
+        return [Math.sin(phi) * r, -0.05 + h, Math.cos(phi) * r * 0.9];
+      }, 96, 6), BRONZE, 0, 0, 0, 1.03));
+      { const t = part(new THREE.TorusGeometry(0.132, 0.012, 8, 40), BRONZE_D, 0, -0.05, 0, 0); t.rotation.x = Math.PI / 2; t.scale.set(1, 0.9, 1); J.neck.add(t); }
+      // sun disc (surya) on the chest: a disc with eight rays
+      {
+        const y = F ? 0.3 : 0.34, z = chestZ(y) + 0.045, g = new THREE.Group(); g.position.set(0, y, z); onTorso(g);
+        g.add(part(new THREE.CylinderGeometry(0.045, 0.045, 0.016, 24).rotateX(Math.PI / 2), BRONZE1, 0, 0, 0, 1.03));
+        g.add(part(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 18).rotateX(Math.PI / 2), SASH_D, 0, 0, 0.004, 0));
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, ray = part(new THREE.ConeGeometry(0.014, 0.04, 6), BRONZE1, Math.sin(a) * 0.06, Math.cos(a) * 0.06, 0, 0); ray.rotation.z = -a; g.add(ray); }
+        g.scale.z = 0.6;
       }
-      hipTrim(-0.22, 0.28, GOLD, 0, 0.84, 0.01);
-      belt(0.07, leather(Q.leatherDark, false));
-      cuffs(STEEL, 0.095, 0.07, -0.04, -0.21, GOLD);
-      greaves(STEEL, GOLD);
+      // layered bronze shoulder plates with a laced edge, bronze arm rings and bracers
+      pauldron(BRONZE1, LACE, 0.135, 3);
+      [J.lSh, J.rSh].forEach(sh => { const t = part(new THREE.TorusGeometry(0.08, 0.016, 10, 24), BRONZE1, 0, -0.17, 0, 0); t.rotation.x = Math.PI / 2; sh.add(t);
+        const t2 = part(new THREE.TorusGeometry(0.078, 0.008, 8, 24), BRONZE_D, 0, -0.195, 0, 0); t2.rotation.x = Math.PI / 2; sh.add(t2); });
+      cuffs(BRONZE, 0.088, 0.07, -0.05, -0.2, LACE);
+      // long batik cape (parang) with a bronze hem, fastened at the shoulders
+      cape(batik("parang", 1.2, 1.3, shade(Q.main, 0.85)), 1.0, BRONZE1, 1.05);
+      [-1, 1].forEach(sd => { const st = part(new THREE.SphereGeometry(0.035, 16, 12), BRONZE1, sd * 0.2, c.top - 0.06, -0.12, 1.03); st.scale.set(1, 1, 0.5); J.spine.add(st); });
+      // batik kain (kawung) wrapped over the trousers, with a pleated front fold and a bronze hem
+      const kLen = F ? -0.26 : -0.2;   // RO style: short, the long legs show below
+      skirt(0.04, kLen, 0.212, F ? 0.3 : 0.25, batik("kawung", 3, F ? 1.5 : 1), 0, 0);
+      hipTrim(kLen + 0.008, F ? 0.302 : 0.252, BRONZE1, 0, 0.84, 0.011);
+      if (false) for (let i = -2; i <= 2; i++) hipPanel(0.03, kLen - 0.01, 0.216, (F ? 0.3 : 0.25) + 0.002, i % 2 ? cloth(shade(Q.main, 0.8)) : cloth(mix(Q.light, Q.main, 0.45)), i * 0.06, 0.03);   // wiron pleats
+      // crimson sash wound round the waist, knotted on the left hip with two long ends
+      torsoTrim(0.075, 0.03, SASH, 0, 0.045);
+      torsoTrim(0.075, 0.036, SASH_D, 0, 0.008);
+      { const knot = part(new THREE.SphereGeometry(0.045, 16, 12), SASH, -0.19, 0.06, 0.12, 1.03); knot.scale.set(1, 0.8, 0.6); J.spine.add(knot); }
+      // the two ends hang against the kain, following its curve, and widen a little towards the fringe
+      [[-0.62, 0.36, 0.05], [-0.86, 0.3, 0.045]].forEach(([phiC, len, w]) => {
+        HIPS.add(part(band((u, v) => { const r0 = lerp(0.212, F ? 0.3 : 0.25, Math.min(1, v * len / Math.abs(kLen))), r = r0 + 0.018, phi = phiC + (u - 0.5) * (w * (1 + 0.4 * v)) / r; return [Math.sin(phi) * r, 0.03 - len * v, Math.cos(phi) * r * 0.84]; }, 6, 10), SASH, 0, 0, 0, 1.03));
+      });
+      // leg wraps with bronze knee discs
+      [J.lKn, J.rKn].forEach(k => {
+        for (let i = 0; i < 4; i++) { const t = part(new THREE.TorusGeometry(0.083 - i * 0.003, 0.012, 8, 22), LACE, 0, -0.03 - i * 0.045, 0, 0); t.rotation.x = Math.PI / 2 + (i % 2 ? 0.12 : -0.12); k.add(t); }
+        const cop = part(new THREE.SphereGeometry(0.062, 20, 12, 0, TAU, 0, Math.PI * 0.5), BRONZE1, 0, 0.01, 0.06, 1.03); cop.rotation.x = Math.PI / 2; cop.scale.set(1, 1, 0.6); k.add(cop);
+      });
       break;
     }
     case "knight": {
