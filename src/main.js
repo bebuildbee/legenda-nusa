@@ -132,8 +132,25 @@ function applyGfx(level) {
 }
 // outlines are a second copy of every mesh: on Low they are switched off
 function setOutlines(root) { root.traverse(o => { if (o.userData.noFlash && o.material?.side === THREE.BackSide) o.visible = G.outlines; }); }
+// phones: iOS sometimes keeps a stale, shorter viewport after rotating or after the toolbars hide,
+// which leaves a black strip at the bottom. Re-measure on every viewport change and keep checking.
+function viewH() {
+  const vv = window.visualViewport;
+  return Math.round(Math.max(innerHeight, vv ? vv.height : 0, document.documentElement.clientHeight));
+}
+function fixViewport() {
+  if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  const h = viewH();
+  if (Math.abs(canvas.clientHeight - h) > 2 || Math.abs(canvas.clientWidth - innerWidth) > 2 || Math.abs(renderer.domElement.height - h * renderer.getPixelRatio()) > 3) resize();
+}
+["orientationchange", "pageshow", "focus"].forEach(ev => addEventListener(ev, () => [60, 300, 800, 1500].forEach(t => setTimeout(fixViewport, t))));
+window.visualViewport?.addEventListener("resize", () => setTimeout(fixViewport, 50));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) [100, 600].forEach(t => setTimeout(fixViewport, t)); });
+setInterval(fixViewport, 1500);
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  if (window.scrollY) window.scrollTo(0, 0);
+  const w = innerWidth, h = viewH();
+  document.documentElement.style.setProperty("--app-h", h + "px");
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -2602,20 +2619,31 @@ function renderParty() {
   if (!partyMembers.length) { box.style.display = "none"; partySel = null; return; }
   if (partySel && !partyMembers.some(m => m.name === partySel)) partySel = null;
   box.style.display = "block";
-  const html = `<b>Party</b> <button id="leaveParty" title="Leave party">Keluar</button>` + partyMembers.map(m =>
-    `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
-    `<span>${m.dead ? "💀 " : ""}${m.name}${m.name === NET.name ? " (kamu)" : ""} <em>Lv ${m.lv || 1} · ${(m.exp || 0).toFixed(1)}%</em></span>` +
-    `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` +
-    `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
-    `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`).join("") +
-    (partySel ? `<div class="pm-hint">Skill bantuan → ${partySel} (Support skills go to ${partySel})</div>` : "");
+  const hidden = partyHidden();
+  box.classList.toggle("folded", hidden);
+  const html = hidden
+    ? `<button class="pb-tab" data-pshow title="Party">👥 ${partyMembers.length}</button>`
+    : `<div class="pb-head"><b>Party</b><button class="pb-gear" data-pgear title="Party">⚙</button></div>` +
+      (partyMenuOpen ? `<div class="pb-menu"><button data-phide>◀ ${bi("Sembunyikan", "Hide", " (", ")")}</button><button data-pleave>⏻ ${bi("Keluar party", "Leave party", " (", ")")}</button></div>` : "") +
+      partyMembers.map(m =>
+        `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
+        `<div class="pm-top"><span class="pm-n">${m.dead ? "💀" : ""}${m.name}${m.name === NET.name ? " ★" : ""}</span><em>Lv ${m.lv || 1} · ${Math.floor(m.exp || 0)}%</em></div>` +
+        (partySel === m.name ? `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` : "") +
+        `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
+        `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`).join("");
   if (box._html === html) return;                    // nothing changed: keep the DOM so taps aren't lost
   box._html = html; box.innerHTML = html;
   if (box._wired) return;
   box._wired = true;
   box.addEventListener("click", ev => {
     ev.stopPropagation();
-    if (ev.target.closest("#leaveParty")) return NET.send({ t: "pleave" });
+    if (ev.target.closest("[data-pshow]")) { setPartyHidden(false); return renderParty(); }
+    if (ev.target.closest("[data-pgear]")) { partyMenuOpen = !partyMenuOpen; return renderParty(); }
+    if (ev.target.closest("[data-phide]")) { partyMenuOpen = false; setPartyHidden(true); return renderParty(); }
+    if (ev.target.closest("[data-pleave]")) {
+      partyMenuOpen = false; renderParty();
+      return dialog("Party", "Keluar dari party?\n(Leave the party?)", [["Ya, keluar (Leave)", () => NET.send({ t: "pleave" })], ["Batal (Cancel)", null]]);
+    }
     const d = ev.target.closest("[data-pm]"); if (!d) return;
     const name = d.dataset.pm, m = partyMembers.find(x => x.name === name);
     if (player.cast && SKILLS[player.cast].target === "ally") {          // a heal is armed: cast it on this member
@@ -2628,6 +2656,9 @@ function renderParty() {
     renderParty();
   });
 }
+let partyMenuOpen = false;
+const partyHidden = () => { try { return localStorage.getItem("ln-party-hide") === "1"; } catch { return false; } };
+const setPartyHidden = v => { try { localStorage.setItem("ln-party-hide", v ? "1" : "0"); } catch {} };
 // boss slams arrive from the server: show the red circle, then check if we were inside
 function telegraphSlam(m, x, z, delay) {
   const S = m.def.slam;
