@@ -5,7 +5,7 @@ import { SOFT } from "./paint.js";
 import { mainColour } from "./art_weapons.js";
 import { ITEMS } from "./data.js";
 // per item: width on the head (in head radii), height of its bottom edge, how far forward, and a tilt (radians, + leans back)
-// per item, in head radii: w = width, y = height of its bottom edge (face items: of its middle), z = forward shift
+// per item, in head radii (tuned in hatstudio.html): w = width, x = sideways, ry = turn, y = height of its bottom edge (face items: of its middle), z = forward shift
 // (face items: where its front sits), t = tilt (+ leans back), sy = vertical stretch, face = worn on the face
 const H = (w, y, z = 0, t = 0, sy = 1) => ({ w, y, z, t, sy }), FC = (w, y, z, sy = 1) => ({ w, y, z, t: 0, sy, face: true });
 export const HAT3D = {
@@ -52,7 +52,7 @@ function build(id) {
 }
 export function artHat(head, id, r) {
   const F = HAT3D[id], { geo, mat } = build(id), m = new THREE.Mesh(geo, mat), g = new THREE.Group();
-  m.castShadow = true; g.add(m); head.add(g); g.rotation.x = -F.t;
+  m.castShadow = true; g.add(m); head.add(g); g.rotation.set(-F.t, F.ry || 0, 0); g.position.x = (F.x || 0) * r;
   const place = J => {                                       // the mesh is 1 tall, J.W wide and J.D deep, bottom at 0, centred in x and z
     const k = F.w * r / J.W; m.scale.set(k, k * F.sy, k);
     if (F.face) m.position.set(0, F.y * r - 0.5 * k * F.sy, F.z * r - J.D * k / 2); else m.position.set(0, F.y * r, F.z * r);
