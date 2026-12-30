@@ -312,8 +312,8 @@ function freeSpot(area, free, r) {
   }
   return [area.x, area.z];
 }
-// What blocks walking: fences, trees, walls (buildings, dungeon walls) and pillars. Everything else on the ground
-// (rocks, bushes, stumps, carts, boats, wells, piers, furniture) is walked through by players and monsters alike,
+// What blocks walking: fences, trees, walls (buildings, dungeon walls), pillars, and carts, boats, wells, piers and furniture. Everything else on the ground
+// (rocks, bushes, stumps, lamps, gravestones) is walked through by players and monsters alike,
 // so nothing gets stuck on it; those still count when placing things on the map (pass: true).
 function addObstacle(obj, x, z, r, rotY = 0) {
   obj.position.set(x, 0, z);
@@ -332,7 +332,7 @@ function addSolid(obj, x, z, w, d, rot = 0) {
   const n = Math.max(1, Math.ceil((long - short) / r) + 1);
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0 : -((long - short) / 2) + i * ((long - short) / (n - 1));
-    obstacles.push({ x: x + along[0] * t, z: z + along[1] * t, r: r * 0.95, pass: !!obj.userData.pass });
+    obstacles.push({ x: x + along[0] * t, z: z + along[1] * t, r: r * 0.95 });     // buildings, carts, boats, wells, piers, furniture: solid
   }
   return obj;
 }
