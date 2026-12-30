@@ -706,6 +706,7 @@ const ray = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 let mouseDown = false, holdTimer = 0, rightDrag = null, hoverEntity = null;
 
+const NPC_TALK = 9;            // a clicked NPC talks from this far away; the player only walks up when further than this
 function pick(ev) {
   mouse.set((ev.clientX / innerWidth) * 2 - 1, -(ev.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
@@ -728,7 +729,8 @@ const _sv = new THREE.Vector3();
 function nearestOnScreen(cx, cy, radius) {
   let best = null, bd = radius;
   for (const e of entities) {
-    if (!["monster", "npc", "loot", "pc", "chest", "portal"].includes(e.type) || (e.type === "monster" && e.hp <= 0) || !e.obj.visible) continue;
+    // NPCs are not in this list: talking to one needs a tap or click right on its body
+    if (!["monster", "loot", "pc", "chest", "portal"].includes(e.type) || (e.type === "monster" && e.hp <= 0) || !e.obj.visible) continue;
     // test the middle and the feet of the thing, so tall and small targets both work
     for (const f of [0.15, 0.55]) {
       _sv.copy(e.obj.position); _sv.y += (e.height || 1.6) * f;
@@ -2483,7 +2485,7 @@ function frame(now) {
           }
         }
       } else {
-        const reach = t.type === "loot" ? 1.0 : t.type === "chest" ? 1.8 : t.type === "npc" ? 4.8 : 2.4;
+        const reach = t.type === "loot" ? 1.0 : t.type === "chest" ? 1.8 : t.type === "npc" ? NPC_TALK : 2.4;
         if (distTo(me, t.obj) > reach) { moveToward(me, t.obj.position.x, t.obj.position.z, D.speed, dt); moving = true; }
         else {
           player.target = null;
