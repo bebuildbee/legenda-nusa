@@ -522,8 +522,6 @@ export function dressRO(job, J, h, c) {
           const rim = part(new THREE.TorusGeometry(0.07, 0.009, 8, 24, Math.PI), SILVER1, 0, -0.01, 0.09, 0); rim.rotation.z = Math.PI; k.add(rim);
         });
         [J.lKn, J.rKn].forEach(k => { const t = part(new THREE.TorusGeometry(0.068, 0.01, 8, 24), SILVER1, 0, -0.33, 0, 0); t.rotation.x = Math.PI / 2; k.add(t); });   // band round the boot top
-        cape(RED, 1.12, PALE, 1.08);
-        collar(RED, 0.13, 0.11, 0.17, SILVER1, 0.95);                                 // high back of the cape round the neck
       } else {
         shell(0.15, 0.52, 0.018, REDM);                                                // red bodice
         torsoTrim(0.52, 0.024, SILVER1, 0, 0.01);
@@ -543,23 +541,17 @@ export function dressRO(job, J, h, c) {
         hipTrim(-0.27, 0.272, SILVER1, 0.95, 0.84, 0.008);
         [J.lKn, J.rKn].forEach(k => { const cop = part(new THREE.SphereGeometry(0.068, 22, 14, 0, TAU, 0, Math.PI * 0.55), cloth(shade(Q.main, 0.7)), 0, 0.0, 0.05, 1.03); cop.rotation.x = Math.PI / 2; cop.scale.set(1.05, 1.15, 0.7); k.add(cop);
           [-0.27, -0.31].forEach(y => { const t = part(new THREE.TorusGeometry(0.066, 0.009, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; k.add(t); }); });
-        cape(RED, 1.02, PALE, 1.05);
         furRing(J.neck, -0.03, 0.15, PALE, 48, 0.04);                                  // thick pale collar
-        // white emblem on the back of the cape: a long diamond
-        { const v = 0.42, rr = lerp(0.2, 0.34, Math.sqrt(v)), y = c.top - 0.03 - 1.02 * v, z = -(rr * 0.82 + 0.02 + 0.05 * v) - 0.012;
-          const em = part(new THREE.OctahedronGeometry(0.06, 0), PALE, 0, y, z, 0); em.scale.set(0.45, 1.6, 0.12); J.spine.add(em);
-          }
       }
       break;
     }
     case "knight": {
-      // cuirass under a tabard with an emblem, two-layer pauldrons, cape, tabard flaps front and back
+      // cuirass under a tabard with an emblem, two-layer pauldrons, tabard flaps front and back
       shell(0.14, 0.52, 0.024, STEEL);
       torsoTrim(0.52, 0.03, GOLD);
       panel(0.06, 0.46, 0.034, cloth(Q.main), 0, 0.55); panel(0.06, 0.46, 0.034, cloth(Q.main), Math.PI, 0.6);
       medallion(0.26, chestZ(0.27) + 0.04, GOLD, 1.2);
       pauldron(STEEL1, GOLD, 0.13, 2);
-      cape(cloth(Q.dark), 0.8, GOLD, 0.95);
       hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), 0, 0.42, 0.35); hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), Math.PI, 0.45, 0.35);
       [0, Math.PI].forEach(ph => HIPS.add(part(band((u, v) => { const phi = ph + (u - 0.5) * 0.84, k = 1 - 0.35 * Math.abs(u - 0.5) * 2, vv = 0.75 + 0.25 * k, r = lerp(0.215, 0.27, vv) + 0.008, y = lerp(0.04, -0.52, vv) + (v - 0.5) * 0.024; return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 12, 2), GOLD, 0, 0, 0, 0)));
       if (F) skirt(0.03, -0.6, 0.212, 0.35, cloth(Q.dark), 0, 0, phi => 0.05 * Math.max(0, Math.sin(phi * 10)) ** 2);   // girls: a long skirt under the tabard
