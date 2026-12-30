@@ -16,6 +16,15 @@ import { garmentCape } from "./garments.js";
 // materials: cel shading + dark outline (inverted hull)
 // ---------------------------------------------------------------------
 export function toon(color, extra = {}) { return paint(color, extra); }
+// a shield: face towards +z, worn on the left forearm
+export function shieldMesh(kind, color) {
+  const sh = new THREE.Group();
+  const shF = part(new THREE.CylinderGeometry(0.2, 0.2, 0.04, kind === "round" ? 20 : 6), toon(color || "#7a828a"), 0, 0, 0);
+  shF.rotation.x = Math.PI / 2; shF.scale.set(1, 1, kind === "round" ? 1 : 1.25); sh.add(shF);
+  const boss = part(sph(0.05, 10, 8), toon("#e0b04a"), 0, 0, 0.03, 0); sh.add(boss);
+  const rim = part(new THREE.TorusGeometry(0.2, 0.018, 6, kind === "round" ? 24 : 6), toon("#e0b04a"), 0, 0, 0, 0); rim.scale.set(1, kind === "round" ? 1 : 1.25, 1); sh.add(rim);
+  return sh;
+}
 function part(geo, material, x = 0, y = 0, z = 0, outline = 1.07) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
@@ -233,11 +242,7 @@ export function character(o = {}) {
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {
-    const sh = new THREE.Group();
-    const shF = part(new THREE.CylinderGeometry(0.2, 0.2, 0.04, o.shield === "round" ? 20 : 6), toon(o.shieldColor || "#7a828a"), 0, 0, 0);
-    shF.rotation.x = Math.PI / 2; shF.scale.set(1, 1, o.shield === "round" ? 1 : 1.25); sh.add(shF);
-    const boss = part(sph(0.05, 10, 8), toon("#e0b04a"), 0, 0, 0.03, 0); sh.add(boss);
-    const rim = part(new THREE.TorusGeometry(0.2, 0.018, 6, o.shield === "round" ? 24 : 6), toon("#e0b04a"), 0, 0, 0, 0); rim.scale.set(1, o.shield === "round" ? 1 : 1.25, 1); sh.add(rim);
+    const sh = shieldMesh(o.shield, o.shieldColor);
     sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
     J.lEl.add(sh);
   }
