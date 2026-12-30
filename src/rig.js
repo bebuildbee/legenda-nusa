@@ -526,7 +526,7 @@ function hat(head, o, r) {
 // =====================================================================
 // animation
 // =====================================================================
-const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHip", "lKn", "rHip", "rKn"];
+const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHand", "lHip", "lKn", "rHip", "rKn"];
 const ease = k => 0.5 - Math.cos(Math.PI * k) / 2;
 const bell = k => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -728,12 +728,15 @@ export const ACTIONS = {
   },
   draw2: k => ACTIONS.draw(k < 0.5 ? 0.3 + k * 1.4 : 0.3 + (k - 0.5) * 1.4),
   // Maling
-  doublestab: k => {
+  doublestab: k => {        // two straight stabs, right then left: the wrist turns the blade to point along the forearm, the arm drives it forward
     const a = k < 0.5 ? k * 2 : 1, c = k >= 0.5 ? (k - 0.5) * 2 : 0;
-    return { rSh: [k < 0.5 ? strike(a, 0.25, -0.6, -1.7) : -1.0, 0, 0.2], rEl: [k < 0.5 ? strike(a, 0.25, -1.8, -0.1) : -1.1, 0, 0],
-             lSh: [k >= 0.5 ? strike(c, 0.25, -0.5, -1.7) : -0.8, 0, -0.2], lEl: [k >= 0.5 ? strike(c, 0.25, -1.9, -0.1) : -1.3, 0, 0],
-             spine: [0.35, k < 0.5 ? -0.35 * bell(a) : 0.35 * bell(c), 0], head: [-0.25, 0, 0],
-             lHip: [-0.7, 0, -0.25], lKn: [1.0, 0, 0], rHip: [-0.1, 0, 0.25], rKn: [0.9, 0, 0], y: -0.18, z: 0.25 * bell(k) };
+    const R = k < 0.5, lunge = R ? bell(a) : bell(c);
+    return { rSh: [R ? strike(a, 0.3, -0.75, -1.55, -0.9) : -0.85, R ? strike(a, 0.3, 0.1, -0.05, 0.05) : 0.05, R ? strike(a, 0.3, 0.15, -0.2, 0.12) : 0.12],
+             rEl: [R ? strike(a, 0.3, -2.1, -0.05, -1.5) : -1.6, 0, 0], rHand: [R ? strike(a, 0.3, 1.45, 1.72, 1.0) : 1.0, 0, 0],
+             lSh: [!R ? strike(c, 0.3, -0.75, -1.55, -0.9) : -0.85, !R ? strike(c, 0.3, -0.1, 0.05, -0.05) : -0.05, !R ? strike(c, 0.3, -0.15, 0.2, -0.12) : -0.12],
+             lEl: [!R ? strike(c, 0.3, -2.1, -0.05, -1.5) : -1.6, 0, 0], lHand: [!R ? strike(c, 0.3, 1.45, 1.72, 1.0) : 1.0, 0, 0],
+             spine: [0.25 + 0.1 * lunge, R ? -0.3 * lunge : 0.3 * lunge, 0], head: [-0.2, R ? 0.2 * lunge : -0.2 * lunge, 0],
+             lHip: [-0.75, 0, -0.25], lKn: [1.0, 0, 0], rHip: [-0.05, 0, 0.25], rKn: [0.85, 0, 0], y: -0.18, z: 0.3 * lunge };
   },
   dash: k => ({ spine: [0.5 * bell(k), 0, 0], rSh: [-1.5 * bell(k * 1.2), 0, 0.3], rEl: [-0.3, 0, 0], lSh: [0.8 * bell(k), 0, -0.2], lEl: [-0.6, 0, 0],
                 lHip: [-0.9 * bell(k), 0, 0], lKn: [1.0 * bell(k), 0, 0], rHip: [0.8 * bell(k), 0, 0], rKn: [0.6, 0, 0], y: -0.12 * bell(k) }),

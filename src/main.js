@@ -1229,7 +1229,7 @@ function doAttack(m) {
   breakHide();
   const D = derived();
   const dur = Math.min(D.delay * 0.92, 0.7);
-  if (D.dblPct && Math.random() * 100 < D.dblPct) setTimeout(() => { if (m.hp > 0) { floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), "Ganda!", "lvl"); playerHit(m, 1); } }, dur * 650);
+  if (D.dblPct && Math.random() * 100 < D.dblPct) setTimeout(() => { if (m.hp > 0) { playerHit(m, 1); } }, dur * 650);
   const st = styleOf(P.job, P.equip.weapon);
   // passive procs: the Hunter's hawk, the Pesilat triple attack
   const hawkLv = P.job === "hunter" && P.skills.serangan_elang;
