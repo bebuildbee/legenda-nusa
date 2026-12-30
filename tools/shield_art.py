@@ -1,7 +1,7 @@
 # outlines of the shield icons, for shields built from their painting (game/art_shields.json)
 import cv2, json, numpy as np
 from PIL import Image
-IDS = ['tutup_panci', 'tameng_rotan', 'tameng_kayu_jati', 'tameng_besi', 'tameng_garuda', 'tameng_ksatria', 'tameng_tempurung']
+IDS = ['tutup_panci', 'tameng_rotan', 'tameng_kayu_jati', 'tameng_besi', 'tameng_garuda', 'tameng_ksatria', 'tameng_tempurung', 'topeng_barong', 'topeng_panji', 'topeng_kala', 'masker_rubah', 'masker_kain']
 db = {}
 for i in IDS:
     im = np.array(Image.open(f'game/art/icons/{i}.png').convert('RGBA'))

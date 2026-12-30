@@ -5,6 +5,7 @@ import * as THREE from "./lib/three.min.js";
 import { SOFT } from "./paint.js";
 import ART from "./art_weapons.json";
 export { ART };
+const BLADE = new Set(["sword", "dagger", "golok"]);                  // wedge-shaped blades
 const THICK = { knuckle: 0.05, claw: 0.03, lute: 0.06, pouch: 0.05, hammer: 0.05, golok: 0.034, spear: 0.042, bow: 0.04, sword: 0.03, dagger: 0.026, staff: 0.045, axe: 0.04, mace: 0.05 };
 const loader = new THREE.TextureLoader(), geoCache = new Map(), matCache = new Map();
 // the bow's main colour: the most common colour among the painting's solid pixels, for the walls between the two painted faces
@@ -28,23 +29,20 @@ function material(id) {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     matCache.set(id, [new THREE.MeshToonMaterial({ map: t, gradientMap: SOFT, alphaTest: 0.35, side: THREE.DoubleSide }), side]);
   }
-  if (!matCache.has(id) && ART[id].kind === "sword") {
-    // swords: the walls between the painted faces are solid, blade walls in the blade's main colour, handle walls in the handle's
+  if (!matCache.has(id)) {
+    // every other weapon: the walls between the painted faces are solid, in the painting's main colour;
+    // bladed ones split it, blade walls in the blade's main colour and handle walls in the handle's
     const wall = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: SOFT, side: THREE.DoubleSide });
     const t = loader.load("art/weapons/" + id + ".png", tx => {
       const g = geometry(id), U = g.userData, cb = new THREE.Color("#b8bcc2"), ch = new THREE.Color("#6a4a2a");
-      mainColour(tx.image, cb, (u, v) => U.along(u, v) > U.xg); mainColour(tx.image, ch, (u, v) => U.along(u, v) <= U.xg);
-      const c = g.attributes.color, x = U.x0;
-      for (let i = 0; i < c.count; i++) { const k = x[i] > U.xg ? cb : ch; c.setXYZ(i, k.r, k.g, k.b); }
+      if (U.xg === undefined) { mainColour(tx.image, cb); ch.copy(cb); }
+      else { mainColour(tx.image, cb, (u, v) => U.along(u, v) > U.xg); mainColour(tx.image, ch, (u, v) => U.along(u, v) <= U.xg); }
+      const c = g.attributes.color, p = g.attributes.position, xg = U.xg ?? -1e9;
+      for (let i = 0; i < c.count; i++) { const k = U.x0[i] > xg ? cb : ch; c.setXYZ(i, k.r, k.g, k.b); }
       c.needsUpdate = true;
     });
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     matCache.set(id, [new THREE.MeshToonMaterial({ map: t, gradientMap: SOFT, alphaTest: 0.35, side: THREE.DoubleSide }), wall]);
-  }
-  if (!matCache.has(id)) {
-    const t = loader.load("art/weapons/" + id + ".png");
-    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    matCache.set(id, new THREE.MeshToonMaterial({ map: t, gradientMap: SOFT, alphaTest: 0.35, side: THREE.DoubleSide }));
   }
   return matCache.get(id);
 }
@@ -55,7 +53,7 @@ function geometry(id) {
   const toLocal = ([u, v]) => { const dx = u * w - G[0], dy = v * h - G[1]; return [(dx * ax[0] + dy * ax[1]) * s, -(dx * bx[0] + dy * bx[1]) * s]; };
   const shape = new THREE.Shape(A.pts.map(p => new THREE.Vector2(...toLocal(p))));
   const t = (THICK[A.kind] || 0.035) * (A.kind === "bow" ? 0.75 : 1);
-  const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: true, bevelThickness: t * 0.25, bevelSize: A.kind === "sword" ? 0 : 0.004, bevelSegments: 2, curveSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: true, bevelThickness: t * 0.25, bevelSize: A.kind === "bow" ? 0.004 : 0, bevelSegments: 2, curveSegments: 1 });
   g.translate(0, 0, -t / 2);
   // every vertex takes the painting's colour at its own spot (faces get the art, edges continue its border)
   const p = g.attributes.position, uv = g.attributes.uv;
@@ -64,8 +62,8 @@ function geometry(id) {
     const px = G[0] + al * ax[0] + ac * bx[0], py = G[1] + al * ax[1] + ac * bx[1];
     uv.setXY(i, px / w, 1 - py / h);
   }
-  if (A.kind === "sword") {
-    // a sword blade is a wedge: full thickness along its back (the spine), narrowing to a line at the cutting edge;
+  if (BLADE.has(A.kind)) {
+    // a blade is a wedge: full thickness along its back (the spine), narrowing to a line at the cutting edge;
     // the straighter of the two outlines is taken as the spine. The handle and guard keep their full thickness.
     const L = A.pts.map(toLocal), n = L.length;
     const ext = x => { let lo = Infinity, hi = -Infinity;
@@ -90,8 +88,11 @@ function geometry(id) {
       f = Math.max(0.08, f); f = f + (1 - f) * Math.max(0, 1 - (x - xg) / 0.03);       // eases in just past the guard
       p.setZ(i, p.getZ(i) * f);
     }
-    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.7), 3));
     g.userData = { xg, x0, along: (u, v) => ((u * w - G[0]) * ax[0] + (v * h - G[1]) * ax[1]) * s };
+  }
+  if (A.kind !== "bow") {
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(0.7), 3));
+    if (!g.userData.x0) { const x0 = new Float32Array(p.count); for (let i = 0; i < p.count; i++) x0[i] = p.getX(i); g.userData = { x0 }; }
   }
   if (A.kind === "bow") {
     // a bow is a wedge seen from above: full thickness at the grip, narrowing to nothing at the string,

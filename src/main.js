@@ -4125,8 +4125,11 @@ function genericTarget(id, lv, m) {
   }
   // kind "hit": weapon (or holy) strikes on one target
   const dur = Math.max(0.55, Math.min(1.2, 0.18 * hits + 0.4));
-  const impacts = [];
-  for (let i = 0; i < hits; i++) impacts.push([0.3 + (0.6 * i) / Math.max(1, hits), () => {
+  const impacts = [], bow = sk.anim === "draw";                 // bow skills: the arrow leaves at full draw and flies to the target
+  for (let i = 0; i < hits; i++) impacts.push([bow ? Math.min(0.95, 0.72 + 0.06 * i) : 0.3 + (0.6 * i) / Math.max(1, hits), () => {
+    if (bow) { if (m.hp > 0) fx.projectile(handPos(), m, "arrow", 26, () => strike()); return; }
+    strike();
+    function strike() {
     if (m.hp <= 0) return;
     if (sk.banish && (m.def.spirit || m.def.race === "Undead") && !m.def.boss && !m.def.mini && Math.random() * 100 < fnv(sk.banish, lv)) {
       floatText(headPos(m), "Usir!", "crit"); fx.sparkles(m.obj, "#fff6a8", 24, 1); hurtMonster(m, m.hp, true); return;
@@ -4135,17 +4138,18 @@ function genericTarget(id, lv, m) {
     if (ok && i === 0) {
       if (sk.fx === "holy") fx.sparkles(m.obj, "#fff6a8", 14, 0.7);
       else if (sk.fx === "roots") fx.burst(m.obj.position.clone().setY(0.2), "#4a9a3a", 12, 2, 0.08, 0.3);
-      else fx.slashArc(me, i % 2 ? -1 : 1, sk.color || "#ffffff");
+      else if (!bow) fx.slashArc(me, i % 2 ? -1 : 1, sk.color || "#ffffff");
     }
     if (ok && sk.weaken && i === 0) { m.weak = 20; floatText(headPos(m), "Lucuti!", "miss"); }
     if (ok && sk.steal === "zeny" && i === 0) mug(m, lv);
+    }
   }]);
   const extra = {};
   if (sk.dash) {
     const from = me.position.clone(), dir = m.obj.position.clone().sub(from); dir.y = 0;
     extra.move = { from, to: from.clone().add(dir.clone().setLength(Math.max(0, dir.length() - 0.9))), height: 0, until: 0.3 };
   }
-  startAction(sk.anim || "swing", dur, impacts, extra);
+  startAction(sk.anim || "swing", bow ? Math.max(dur, 0.8) : dur, impacts, extra);
 }
 function mug(m, lv) {
   if (m.mugged) return floatText(headPos(m), "Kosong!", "miss");

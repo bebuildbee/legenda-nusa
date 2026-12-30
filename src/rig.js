@@ -1,6 +1,7 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import { artShield, SHIELD_ART } from "./art_shields.js";
+import { artMask, MASKS, patternMat } from "./art_heads.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -548,13 +549,18 @@ function hat(head, o, r) {
   } else if (o.hat === "caping") {
     head.add(part(new THREE.ConeGeometry(r * 2.1, 0.3, 24), toon("#d9b26a"), 0, r * 1.05, 0));
   } else if (o.hat === "blangkon") {
-    head.add(part(new THREE.CylinderGeometry(r * 1.02, r * 1.05, 0.15, 24), c, 0, r * 0.72, -0.02));
-    const k = part(sph(0.09, 12, 10), c, 0, r * 0.45, -r * 1.0); k.scale.set(1, 0.8, 0.7); head.add(k);
+    // a wrapped batik cloth (pattern from the Blangkon icon): a snug band, a rounded crown and the knot (mondolan) at the back
+    const bat = patternMat("blangkon", [0.3, 0.22, 0.3, 0.28], [4, 1]), batK = patternMat("blangkon", [0.3, 0.22, 0.3, 0.28], [1.5, 1.5]);
+    head.add(part(new THREE.CylinderGeometry(r * 1.02, r * 1.06, 0.17, 28), bat, 0, r * 0.68, -0.02));
+    const dome = part(sph(r * 1.02, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), batK, 0, r * 0.68 + 0.08, -0.02); dome.scale.set(1, 0.42, 1); head.add(dome);
+    [-1, 1].forEach(s => { const f = part(new THREE.TorusGeometry(r * 1.04, 0.012, 6, 28, Math.PI * 0.9), bat, 0, r * 0.62 + s * 0.05, -0.02, 0);
+      f.rotation.set(Math.PI / 2, 0, Math.PI * 0.05 + (s > 0 ? 0 : Math.PI)); head.add(f); });      // folds in the cloth
+    const k = part(sph(0.1, 14, 10), batK, 0, r * 0.42, -r * 1.02); k.scale.set(1.1, 0.85, 0.75); head.add(k);
+    [-1, 1].forEach(s => { const t = part(cap(0.035, 0.1), batK, s * 0.07, r * 0.25, -r * 1.02); t.rotation.set(0.3, 0, s * 0.7); t.scale.set(1, 1, 0.45); head.add(t); });
   } else if (o.hat && o.hat !== "kerudung") {
     headgear(head, o.hat, r, { part, toon, sph, cap }, null);
   }
-  if (o.mid) headgear(head, o.mid, r, { part, toon, sph, cap });
-  if (o.low) headgear(head, o.low, r, { part, toon, sph, cap });
+  for (const k of [o.mid, o.low]) if (k) { if (MASKS[k]) artMask(head, k, r); else headgear(head, k, r, { part, toon, sph, cap }); }
   if (o.hat === "kerudung") {
     const k = part(sph(r * 1.12, 24, 16), c, 0, 0.0, -0.03);
     k.scale.set(1.02, 1.08, 1.05);
