@@ -1,0 +1,106 @@
+// Parametric outfit pieces for the Character Studio. Every shape is built from a few numbers, so a piece can be
+// resized and reshaped freely: a plate whose top width goes to 0 becomes a triangle whose corners meet in one point.
+import * as THREE from "./lib/three.min.js";
+import { GEAR } from "./gear_data.js";
+export const GEAR_JOINTS = ["spine", "neck", "head", "hips", "lSh", "rSh", "lEl", "rEl", "lHand", "rHand", "lHip", "rHip", "lKn", "rKn"];
+export const MIRROR = { lSh: "rSh", rSh: "lSh", lEl: "rEl", rEl: "lEl", lHand: "rHand", rHand: "lHand", lHip: "rHip", rHip: "lHip", lKn: "rKn", rKn: "lKn" };
+// shape settings for each kind of piece: [key, label, min, max, default]
+export const TYPES = {
+  band: { label: "Ring / collar / muffler / mantle / belt", params: [["rt", "Top radius", 0, 0.5, 0.12], ["rb", "Bottom radius", 0, 0.6, 0.2], ["h", "Height", 0.005, 0.8, 0.1],
+    ["t", "Thickness", 0.002, 0.1, 0.015], ["bulge", "Bulge (rounded side)", -0.1, 0.15, 0], ["arc", "How far round (1 = all the way)", 0.05, 1, 1], ["face", "Opening faces (0 front, 0.5 back)", 0, 1, 0.5], ["depth", "Front-to-back squash", 0.3, 1.5, 0.8]] },
+  plate: { label: "Plate / tabard / faulds / tassets / panel", params: [["wt", "Top width", 0, 0.8, 0.3], ["wb", "Bottom width", 0, 0.8, 0.3], ["h", "Height", 0.01, 1.2, 0.3],
+    ["t", "Thickness", 0.002, 0.1, 0.012], ["curve", "Wrap round the body (radius, 0 = flat)", 0, 1, 0.22], ["flare", "Flare out at the bottom", -0.3, 0.4, 0], ["tilt", "Lean (top in / out)", -0.3, 0.3, 0], ["round", "Round the bottom edge", 0, 1, 0]] },
+  pad: { label: "Shoulder pad / dome", params: [["w", "Width", 0.02, 0.5, 0.13], ["d", "Depth", 0.02, 0.5, 0.12], ["h", "Height", 0.01, 0.4, 0.08], ["cap", "Dome size (1 = half ball)", 0.1, 1, 0.7],
+    ["lames", "Extra layers below", 0, 4, 0], ["lgap", "Layer spacing", 0, 0.08, 0.025]] },
+  box: { label: "Box", params: [["w", "Width", 0.005, 0.6, 0.06], ["h", "Height", 0.005, 0.6, 0.06], ["d", "Depth", 0.005, 0.6, 0.03], ["r", "Corner rounding", 0, 1, 0.3]] },
+  ball: { label: "Ball / stud / button", params: [["w", "Width", 0.005, 0.5, 0.03], ["h", "Height", 0.005, 0.5, 0.03], ["d", "Depth", 0.005, 0.5, 0.015]] },
+  tube: { label: "Tube / cylinder / cone", params: [["rt", "Top radius", 0, 0.4, 0.03], ["rb", "Bottom radius", 0, 0.4, 0.03], ["h", "Height", 0.005, 1, 0.1], ["sides", "Sides", 3, 32, 16]] },
+  torus: { label: "Hoop / rope / bead ring", params: [["R", "Ring radius", 0.01, 0.5, 0.15], ["r", "Rope thickness", 0.002, 0.08, 0.012], ["arc", "How far round (1 = all the way)", 0.05, 1, 1], ["depth", "Front-to-back squash", 0.3, 1.5, 0.8]] },
+};
+export const KINDS = ["cloth", "leather", "metal", "skin"];
+const P = (piece, k) => piece.p?.[k] ?? TYPES[piece.type].params.find(q => q[0] === k)[4];
+export function gearGeo(piece) {
+  const g = k => P(piece, k);
+  switch (piece.type) {
+    case "band": {
+      const rt = g("rt"), rb = g("rb"), h = g("h"), t = g("t"), bu = g("bulge"), N = 10, pts = [];
+      for (let i = 0; i <= N; i++) { const v = i / N; pts.push(new THREE.Vector2(Math.max(0, rb + (rt - rb) * v + bu * Math.sin(Math.PI * v)), h * v)); }
+      for (let i = N; i >= 0; i--) { const v = i / N; pts.push(new THREE.Vector2(Math.max(0, rb + (rt - rb) * v + bu * Math.sin(Math.PI * v) - t), h * v)); }
+      pts.push(pts[0].clone());
+      const arc = g("arc") * Math.PI * 2, geo = new THREE.LatheGeometry(pts, 40, Math.PI * 2 * g("face") + (Math.PI * 2 - arc) / 2 - Math.PI, arc);
+      geo.scale(1, 1, g("depth")); return geo;
+    }
+    case "plate": {
+      const wt = g("wt"), wb = g("wb"), h = g("h"), t = g("t"), R = g("curve"), fl = g("flare"), tl = g("tilt"), rd = g("round");
+      const geo = new THREE.BoxGeometry(1, 1, 1, 16, 12, 1), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const bx = p.getX(i), by = p.getY(i) + 0.5, bz = p.getZ(i);
+        const w = wb + (wt - wb) * by;
+        let y = by * h - h;                                   // hangs down from the top edge
+        if (rd > 0) y += rd * h * 0.35 * (1 - Math.cos(Math.PI * bx)) * (1 - by) * 0.5;   // rounded bottom corners
+        let x = bx * w, z = bz * t;
+        z += fl * (1 - by) * h + tl * by * h;                  // flare at the bottom, lean at the top
+        if (R > 0.001) { const a = x / R, rr = R + z; x = Math.sin(a) * rr; z = Math.cos(a) * rr - R; }
+        p.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals(); return geo;
+    }
+    case "pad": {
+      const cap = g("cap"), geos = [], n = Math.round(g("lames"));
+      for (let i = 0; i <= n; i++) {
+        const s = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5 * cap);
+        const k = 1 - i * 0.08; s.scale(g("w") * k, g("h") * k, g("d") * k); s.translate(0, -i * g("lgap"), 0); geos.push(s);
+      }
+      return merge(geos);
+    }
+    case "box": {
+      const w = g("w"), h = g("h"), d = g("d"), r = g("r") * Math.min(w, h, d) * 0.5;
+      const geo = new THREE.BoxGeometry(w, h, d, 6, 6, 6), p = geo.attributes.position, v = new THREE.Vector3();
+      if (r > 0) for (let i = 0; i < p.count; i++) {          // round the corners by pulling them onto a smaller box's offset surface
+        v.fromBufferAttribute(p, i); const c = new THREE.Vector3(Math.max(-w / 2 + r, Math.min(w / 2 - r, v.x)), Math.max(-h / 2 + r, Math.min(h / 2 - r, v.y)), Math.max(-d / 2 + r, Math.min(d / 2 - r, v.z)));
+        const o = v.clone().sub(c); if (o.lengthSq() > 0) v.copy(c.add(o.setLength(r))); p.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals(); return geo;
+    }
+    case "ball": { const geo = new THREE.SphereGeometry(1, 16, 12); geo.scale(g("w") / 2, g("h") / 2, g("d") / 2); return geo; }
+    case "tube": { const geo = new THREE.CylinderGeometry(g("rt"), g("rb"), g("h"), Math.round(g("sides"))); geo.translate(0, -g("h") / 2, 0); return geo; }
+    case "torus": { const geo = new THREE.TorusGeometry(g("R"), g("r"), 8, 40, g("arc") * Math.PI * 2); geo.rotateX(Math.PI / 2); geo.scale(1, 1, g("depth")); return geo; }
+  }
+}
+function merge(list) {
+  let n = 0; const ix = []; for (const g of list) n += g.attributes.position.count;
+  const P2 = new Float32Array(n * 3), N2 = new Float32Array(n * 3); let o = 0;
+  for (const g of list) { P2.set(g.attributes.position.array, o * 3); N2.set(g.attributes.normal.array, o * 3); for (const i of g.index.array) ix.push(i + o); o += g.attributes.position.count; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(P2, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(N2, 3)); geo.setIndex(ix); return geo;
+}
+const D2R = Math.PI / 180;
+// build the added pieces and apply the changes to the job's own ones. B: [{ id, joint, obj }] of the job's own pieces
+export function applyGear(J, job, female, B, h, root) {
+  const E = GEAR[job + ":" + (female ? "f" : "m")];
+  root.userData.builtins = B;
+  if (!E) return;
+  for (const b of B) {
+    const c = E.builtin?.[b.id]; if (!c) continue;
+    if (!b.orig) b.orig = { p: b.obj.position.clone(), r: b.obj.rotation.clone(), s: b.obj.scale.clone() };
+    b.obj.visible = !c.hide;
+    if (c.pos) b.obj.position.copy(b.orig.p).add(new THREE.Vector3(...c.pos));
+    if (c.rot) b.obj.rotation.set(b.orig.r.x + c.rot[0] * D2R, b.orig.r.y + c.rot[1] * D2R, b.orig.r.z + c.rot[2] * D2R);
+    if (c.scale) b.obj.scale.set(b.orig.s.x * c.scale[0], b.orig.s.y * c.scale[1], b.orig.s.z * c.scale[2]);
+  }
+  (E.add || []).forEach((pc, i) => buildPiece(J, pc, i, h));
+}
+export function buildPiece(J, pc, i, h) {
+  const make = (joint, flip) => {
+    const parent = J[joint]; if (!parent) return;
+    const geo = gearGeo(pc), mat = h.toon(pc.color || "#8a6a40", { kind: pc.kind === "cloth" ? undefined : pc.kind, side: THREE.DoubleSide });
+    const m = h.part(geo, mat, 0, 0, 0, pc.outline === false ? 0 : 1.04);
+    const ps = pc.pos || [0, 0, 0], rt = pc.rot || [0, 0, 0], sc = pc.scale || [1, 1, 1];
+    m.position.set(flip ? -ps[0] : ps[0], ps[1], ps[2]);
+    m.rotation.set(rt[0] * D2R, (flip ? -rt[1] : rt[1]) * D2R, (flip ? -rt[2] : rt[2]) * D2R);
+    m.scale.set(flip ? -sc[0] : sc[0], sc[1], sc[2]);
+    m.userData.gear = i; m.traverse(o => { o.userData.gear = i; });
+    parent.add(m);
+  };
+  make(pc.joint || "spine", false);
+  if (pc.mirror) make(MIRROR[pc.joint] || pc.joint, true);
+}

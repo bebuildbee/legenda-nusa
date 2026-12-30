@@ -4,6 +4,8 @@ import { character, defaultLook } from "../rig.js";
 import { CHAR_TUNE } from "../char_tune.js";
 import { OUTFIT_ART, SLOTS, setOverride } from "../art_outfits.js";
 import { JOBS } from "../data.js";
+import { GEAR } from "../gear_data.js";
+import { TYPES, KINDS, GEAR_JOINTS } from "../gear.js";
 const $ = id => document.getElementById(id);
 const view = $("view"), renderer = new THREE.WebGLRenderer({ antialias: true, canvas: view });
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -23,9 +25,9 @@ const GROUPS = [
   ["Outfit parts", [["sleeveLen", "Sleeve length", 0.4, 1.6], ["sleevePuff", "Sleeve puffiness", 0.7, 1.5], ["bootHeight", "Boot height", 0.4, 1.8], ["skirtLen", "Skirt length", 0.5, 2]]],
 ];
 const FIT = [["backCloth", "Back of shirt: 0 = back picture, 1 = sleeve cloth", 0, 1, 0, 1], ["collar", "Collar / top stretch", 1, 2.2, 1.45], ["sleeveTile", "Sleeve pattern size", 0.3, 3], ["pantsTile", "Trouser pattern size", 0.3, 3], ["bootsTile", "Boot pattern size", 0.3, 3], ["glovesTile", "Glove pattern size", 0.3, 3], ["female_skirtTile", "Skirt pattern size", 0.3, 3]];
-const BASE = JSON.stringify(CHAR_TUNE), KEY = "ln-charstudio", ORIG = JSON.parse(BASE);
-try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = S.data[k] || {}; } catch {}
-let openFit = false, gender = "m", both = false, kid = false, hair = 0, job = "novice", fitJob = "novice", char = null, showOrig = false;
+const BASE = JSON.stringify([CHAR_TUNE, GEAR]), KEY = "ln-charstudio", ORIG = JSON.parse(JSON.stringify(CHAR_TUNE)), GORIG = JSON.parse(JSON.stringify(GEAR));
+try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) { for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = S.data[k] || {}; if (S.gear) { for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, S.gear); } } } catch {}
+let openPieces = false, openFit = false, gender = "m", both = false, kid = false, hair = 0, job = "novice", fitJob = "novice", char = null, showOrig = false;
 let yaw = 0.5, pitch = 0.12, dist = 4.2, aimY = 0.95, focus = "full", zoom = 1;
 const def = (row) => row[4] ?? 1;
 const SLOT_NAMES = { male_torso_front: "Shirt front (male)", male_torso_back: "Shirt back (male)", female_torso_front: "Shirt front (female)", female_torso_back: "Shirt back (female)",
@@ -57,7 +59,8 @@ function render() {
       <select id="fitJob">${Object.keys(JOBS).map(j => `<option ${j === fitJob ? "selected" : ""} value="${j}">${JOBS[j]?.name || j}${OUTFIT_ART[j] && !OUTFIT_ART[j].trial ? " (painted)" : ""}</option>`).join("")}</select>
       <p class="help">Try your own pictures on this job: pick a file for any part. Shirt pictures are trimmed to their painted area automatically. Parts without a picture keep the game's own.</p>
       ${SLOTS.map(sl => `<div class="slot"><span>${SLOT_NAMES[sl]}</span><label class="file">${loaded[fitJob]?.[sl] ? "✓ " + loaded[fitJob][sl] : "Choose picture"}<input type="file" accept="image/*" data-slot="${sl}"></label>${loaded[fitJob]?.[sl] ? `<button data-clear="${sl}">✕</button>` : ""}</div>`).join("")}
-      ${FIT.map(r => sliderRow("fit:" + r[0], r[1], r[2], r[3], CHAR_TUNE.fit[fitJob]?.[r[0]] ?? def(r), r[5])).join("")}</details>`;
+      ${FIT.map(r => sliderRow("fit:" + r[0], r[1], r[2], r[3], CHAR_TUNE.fit[fitJob]?.[r[0]] ?? def(r), r[5])).join("")}</details>
+    <details id="piecesBox" ${openPieces ? "open" : ""}><summary>Outfit pieces: collars, mufflers, shoulder pads, plates...</summary><div id="pieces"></div></details>`;
   const set = (id, v) => {
     const [g, k] = id.split(":");
     if (g === "fit") { (CHAR_TUNE.fit[fitJob] ||= {})[k] = +v; }
@@ -82,14 +85,125 @@ function render() {
   });
   $("groups").querySelectorAll("[data-clear]").forEach(b => b.onclick = () => { setOverride(fitJob, b.dataset.clear, null); delete loaded[fitJob][b.dataset.clear]; openFit = true; render(); rebuild(); });
   const fb = $("fitBox"); if (fb) fb.ontoggle = () => { openFit = fb.open; };
+  const pb = $("piecesBox"); if (pb) pb.ontoggle = () => { openPieces = pb.open; if (pb.open) renderPieces(); };
+  renderPieces();
   document.querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open && d.querySelector("summary").textContent === "Face and hair") { focus = "face"; zoom = 1; } });
 }
+// ---------- outfit pieces ----------
+let sel = null;                     // { kind: "add" | "own", i | id }
+let helper = null;
+const gkey = () => job + ":" + gender;
+const entry = () => (GEAR[gkey()] ||= { add: [], builtin: {} });
+function selObjects() {
+  const out = []; if (!char || !sel) return out;
+  if (sel.kind === "add") char.traverse(o => { if (o.isMesh && o.userData.gear === sel.i && !o.userData.isOutline) out.push(o); });
+  else { const b = char.userData.builtins?.find(b => b.id === sel.id); if (b) out.push(b.obj); }
+  return out;
+}
+function highlight() {
+  if (helper) { scene.remove(helper); helper = null; }
+  const objs = selObjects(); if (!objs.length) return;
+  const box = new THREE.Box3(); objs.forEach(o => box.expandByObject(o));
+  helper = new THREE.Box3Helper(box, new THREE.Color("#ff3b30")); scene.add(helper);
+}
+const vec3Rows = (pre, label, v, lo, hi, st) => ["X (left / right)", "Y (up / down)", "Z (forward / back)"].map((ax, c) => sliderRow(`${pre}:${c}`, `${label} ${ax}`, lo, hi, v[c], st)).join("");
+function ownName(b) {
+  const m = b.obj.isMesh ? b.obj : b.obj.children.find(c => c.isMesh) || b.obj;
+  const t = (m.geometry?.type || "Group").replace("Geometry", "").replace("Buffer", "");
+  const col = m.material?.color ? "#" + m.material.color.getHexString() : "#999";
+  return `<i class="sw" style="background:${col}"></i>${b.joint} ${b.id.split("#")[1]} <small>${t}</small>`;
+}
+function renderPieces() {
+  const box = $("pieces"); if (!box) return;
+  const E = GEAR[gkey()] || { add: [], builtin: {} }, B = char?.userData.builtins || [];
+  let h = `<p class="help">For <b>${JOBS[job]?.name || job}</b>, ${gender === "m" ? "male" : "female"} (pick the job at the bottom left, and the gender at the top). Click a piece on the character, or in the lists, to select it.</p>
+    <div class="row"><select id="newType">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button id="addPiece">+ Add piece</button></div>
+    <h4>Added pieces</h4>${(E.add || []).map((pc, i) => `<div class="pl ${sel?.kind === "add" && sel.i === i ? "on" : ""}" data-add="${i}"><i class="sw" style="background:${pc.color}"></i>${TYPES[pc.type].label.split(" /")[0]} ${i + 1} <small>${pc.joint}${pc.mirror ? " + mirror" : ""}</small></div>`).join("") || '<p class="help">None yet.</p>'}
+    <h4>The job's own pieces</h4><div class="own">${B.map(b => { const c = E.builtin?.[b.id]; return `<div class="pl ${sel?.kind === "own" && sel.id === b.id ? "on" : ""} ${c?.hide ? "hid" : ""}" data-own="${b.id}">${ownName(b)}${c ? " ●" : ""}</div>`; }).join("") || '<p class="help">This outfit has no extra pieces.</p>'}</div>`;
+  if (sel?.kind === "add" && E.add?.[sel.i]) {
+    const pc = E.add[sel.i];
+    h += `<div class="ed"><h4>Editing: ${TYPES[pc.type].label.split(" /")[0]} ${sel.i + 1}</h4>
+      <div class="row"><label class="inl">On <select id="pJoint">${GEAR_JOINTS.map(j => `<option ${j === pc.joint ? "selected" : ""}>${j}</option>`).join("")}</select></label>
+      <label class="inl"><input type="checkbox" id="pMirror" ${pc.mirror ? "checked" : ""}> mirror on the other side</label></div>
+      <div class="row"><label class="inl">Colour <input type="color" id="pColor" value="${pc.color}"></label><label class="inl">Material <select id="pKind">${KINDS.map(k => `<option ${k === pc.kind ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label class="inl"><input type="checkbox" id="pOutline" ${pc.outline !== false ? "checked" : ""}> outline</label></div>
+      <details open><summary>Shape</summary>${TYPES[pc.type].params.map(([k, l, lo, hi, d]) => sliderRow("gp:" + k, l, lo, hi, pc.p?.[k] ?? d, k === "lames" || k === "sides" ? 1 : 0.002)).join("")}</details>
+      <details open><summary>Position, turn and size</summary>${vec3Rows("gpos", "Move", pc.pos, -0.8, 0.8, 0.002)}${vec3Rows("grot", "Turn", pc.rot, -180, 180, 1)}${vec3Rows("gscl", "Size", pc.scale, 0.01, 3, 0.01)}</details>
+      <div class="row"><button id="pDup">Duplicate</button><button id="pDel">Delete</button></div></div>`;
+  } else if (sel?.kind === "own") {
+    const c = E.builtin?.[sel.id] || {};
+    h += `<div class="ed"><h4>Editing: ${sel.id}</h4><div class="row"><label class="inl"><input type="checkbox" id="oHide" ${c.hide ? "checked" : ""}> hide this piece</label><button id="oReset">Back to normal</button></div>
+      ${vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002)}${vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
+  }
+  box.innerHTML = h;
+  bindRows(box);
+  $("addPiece").onclick = () => {
+    const t = $("newType").value, E2 = entry();
+    E2.add.push({ type: t, joint: t === "pad" ? "lSh" : t === "plate" ? "hips" : "spine", mirror: t === "pad", pos: t === "band" ? [0, 0.44, 0] : t === "plate" ? [0, 0.06, 0.28] : t === "pad" ? [0, 0.04, 0] : t === "torus" ? [0, 0.46, 0] : [0, 0.3, 0.24],
+      rot: [0, 0, 0], scale: [1, 1, 1], color: "#8a6a40", kind: t === "pad" ? "metal" : "cloth",
+      p: t === "band" ? { rt: 0.13, rb: 0.3, h: 0.12, depth: 0.75 } : t === "pad" ? { w: 0.16, d: 0.15, h: 0.1 } : t === "torus" ? { R: 0.2 } : {} });   // starts outside the body, where it can be seen
+    sel = { kind: "add", i: E2.add.length - 1 }; save(); rebuild(); renderPieces();
+  };
+  box.querySelectorAll("[data-add]").forEach(d => d.onclick = () => { sel = { kind: "add", i: +d.dataset.add }; highlight(); renderPieces(); });
+  box.querySelectorAll("[data-own]").forEach(d => d.onclick = () => { sel = { kind: "own", id: d.dataset.own }; highlight(); renderPieces(); });
+  const pc = sel?.kind === "add" ? E.add?.[sel.i] : null;
+  const upd = () => { save(); rebuild(); };
+  if (pc) {
+    $("pJoint").onchange = () => { pc.joint = $("pJoint").value; upd(); };
+    $("pMirror").onchange = () => { pc.mirror = $("pMirror").checked; upd(); };
+    $("pColor").oninput = () => { pc.color = $("pColor").value; upd(); };
+    $("pKind").onchange = () => { pc.kind = $("pKind").value; upd(); };
+    $("pOutline").onchange = () => { pc.outline = $("pOutline").checked; upd(); };
+    $("pDup").onclick = () => { E.add.push(JSON.parse(JSON.stringify(pc))); sel = { kind: "add", i: E.add.length - 1 }; upd(); renderPieces(); };
+    $("pDel").onclick = () => { E.add.splice(sel.i, 1); sel = null; upd(); renderPieces(); };
+  }
+  if (sel?.kind === "own") {
+    $("oHide").onchange = () => { const c = (entry().builtin[sel.id] ||= {}); c.hide = $("oHide").checked || undefined; if (!c.hide) delete c.hide; upd(); renderPieces(); };
+    $("oReset").onclick = () => { delete entry().builtin[sel.id]; upd(); renderPieces(); };
+  }
+}
+// sliders inside the pieces panel
+function bindRows(box) {
+  const apply = (id, v) => {
+    const [g, k] = id.split(":"), E = entry();
+    if (g === "gp") { const pc = E.add[sel.i]; (pc.p ||= {})[k] = +v; }
+    else if (g.startsWith("g")) { const pc = E.add[sel.i], f = { gpos: "pos", grot: "rot", gscl: "scale" }[g]; pc[f][+k] = +v; }
+    else { const c = (E.builtin[sel.id] ||= {}), f = { opos: "pos", orot: "rot", oscl: "scale" }[g]; c[f] ||= f === "scale" ? [1, 1, 1] : [0, 0, 0]; c[f][+k] = +v;
+      if (c[f].every((x, i) => Math.abs(x - (f === "scale" ? 1 : 0)) < 1e-6)) delete c[f]; }
+    save(); rebuild();
+  };
+  box.querySelectorAll("input[type=range]").forEach(i => i.oninput = () => { const n = box.querySelector(`[data-n="${i.dataset.id}"]`); n.value = (+i.value).toFixed(+i.step < 0.01 ? 3 : 2); apply(i.dataset.id, i.value); });
+  box.querySelectorAll("input[type=number]").forEach(i => i.onchange = () => { box.querySelector(`[data-id="${i.dataset.n}"]`).value = i.value; apply(i.dataset.n, i.value); });
+  box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
+    const [g, k] = b.dataset.r.split(":");
+    const d = g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
+    apply(b.dataset.r, d); renderPieces();
+  });
+}
+// click on the character to pick a piece
+const ray = new THREE.Raycaster(); let downAt = null;
+view.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+view.addEventListener("click", e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || !char) return;
+  const r = view.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), cam);
+  const hits = ray.intersectObject(char, true).filter(h => h.object.visible && Number.isFinite(h.distance));
+  for (const h of hits) {
+    let o = h.object;
+    if (o.userData.gear != null) { sel = { kind: "add", i: o.userData.gear }; break; }
+    const B = char.userData.builtins || []; let found = null;
+    while (o && !found) { found = B.find(b => b.obj === o); o = o.parent; }
+    if (found) { sel = { kind: "own", id: found.id }; break; }
+  }
+  highlight(); renderPieces(); const d = $("piecesBox"); if (d) d.open = true;
+});
 function save() {
   const out = {};
   for (const g of ["m", "f"]) for (const [k, v] of Object.entries(CHAR_TUNE[g])) { const row = GROUPS.flatMap(x => x[1]).find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE[g][k]; }
   for (const j of Object.keys(CHAR_TUNE.fit)) { for (const [k, v] of Object.entries(CHAR_TUNE.fit[j])) { const row = FIT.find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE.fit[j][k]; } if (!Object.keys(CHAR_TUNE.fit[j]).length) delete CHAR_TUNE.fit[j]; }
-  try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: CHAR_TUNE })); } catch {}
-  const n = Object.keys(CHAR_TUNE.m).length + Object.keys(CHAR_TUNE.f).length + Object.values(CHAR_TUNE.fit).reduce((a, o) => a + Object.keys(o).length, 0);
+  for (const k of Object.keys(GEAR)) { const E = GEAR[k]; if (E.builtin) for (const [id, c] of Object.entries(E.builtin)) if (!c.hide && !c.pos && !c.rot && !c.scale) delete E.builtin[id];
+    if ((!E.add || !E.add.length) && (!E.builtin || !Object.keys(E.builtin).length)) delete GEAR[k]; }
+  try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: CHAR_TUNE, gear: GEAR })); } catch {}
+  const n = Object.values(GEAR).reduce((a, E) => a + (E.add?.length || 0) + Object.keys(E.builtin || {}).length, 0) + Object.keys(CHAR_TUNE.m).length + Object.keys(CHAR_TUNE.f).length + Object.values(CHAR_TUNE.fit).reduce((a, o) => a + Object.keys(o).length, 0);
   $("count").textContent = n ? `${n} setting${n > 1 ? "s" : ""} changed` : "No changes yet";
 }
 // ---------- character ----------
@@ -101,19 +215,20 @@ function rebuild() {
   char = character({ ...L, outfit: job, look: { ...defaultLook(gender), hair }, kid });
   if (stash) for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = stash[k];
   scene.add(char);
+  highlight();
 }
 // ---------- buttons ----------
-$("gender").onclick = () => { gender = gender === "m" ? "f" : "m"; $("gender").textContent = gender === "m" ? "Editing: Male" : "Editing: Female"; hair = gender === "f" ? 3 : 0; render(); rebuild(); };
+$("gender").onclick = () => { gender = gender === "m" ? "f" : "m"; $("gender").textContent = gender === "m" ? "Editing: Male" : "Editing: Female"; hair = gender === "f" ? 3 : 0; sel = null; render(); rebuild(); renderPieces(); };
 $("both").onchange = () => { both = $("both").checked; };
 $("kid").onclick = () => { kid = !kid; $("kid").textContent = kid ? "Kid" : "Adult"; rebuild(); };
 $("hair").onclick = () => { hair = (hair + 1) % 8; $("hair").textContent = "Hair " + (hair + 1); rebuild(); };
 $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].name || j}</option>`).join(""); $("job").value = job;
-$("job").onchange = () => { job = $("job").value; rebuild(); };
+$("job").onchange = () => { job = $("job").value; sel = null; rebuild(); renderPieces(); };
 $("orig").onclick = () => { showOrig = !showOrig; $("orig").textContent = showOrig ? "Showing original" : "Showing your version"; $("orig").classList.toggle("on", showOrig); rebuild(); };
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { const [y, p, f] = b.dataset.view.split(","); yaw = +y; pitch = +p; focus = f || "full"; zoom = 1; });
 const text = () => {
   const pics = Object.entries(loaded).flatMap(([j, o]) => Object.entries(o).map(([sl, n]) => `${j}_${sl} = ${n}`));
-  return "Legenda Nusa character studio changes:\n" + JSON.stringify(CHAR_TUNE) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
+  return "Legenda Nusa character studio changes:\n" + JSON.stringify(CHAR_TUNE) + "\nOutfit pieces:\n" + JSON.stringify(GEAR) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
 };
 $("copy").onclick = async () => {
   const t = text();
@@ -121,7 +236,8 @@ $("copy").onclick = async () => {
   setTimeout(() => ($("copy").textContent = "Copy changes for Claude"), 2000);
 };
 $("download").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text()], { type: "text/plain" })); a.download = "character-changes.txt"; a.click(); };
-$("resetAll").onclick = () => { if (!confirm("Undo every change in the studio?")) return; for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {})); save(); render(); rebuild(); };
+$("resetAll").onclick = () => { if (!confirm("Undo every change in the studio?")) return; for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {}));
+  for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, JSON.parse(JSON.stringify(GORIG))); sel = null; save(); render(); rebuild(); };
 // ---------- camera ----------
 const pts = new Map(); let pinch0 = 0, dist0 = 0;
 view.addEventListener("pointerdown", e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = zoom; } });
@@ -146,4 +262,4 @@ function loop() {
   cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, aimY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(0, aimY, 0);
   renderer.render(scene, cam); requestAnimationFrame(loop);
 }
-render(); save(); rebuild(); loop();
+render(); save(); rebuild(); renderPieces(); loop();

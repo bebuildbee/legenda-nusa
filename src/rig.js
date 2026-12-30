@@ -7,6 +7,7 @@ import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune } from "./char_tune.js";
 import { makeHand } from "./hands.js";
+import { applyGear, GEAR_JOINTS } from "./gear.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -255,7 +256,12 @@ export function character(o = {}) {
   const LL = leg(-1), RL = leg(1);
   J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn;
 
+  // the job's own pieces are recorded (joint and order) so the Character Studio can hide, move or resize them
+  const before = new Map(GEAR_JOINTS.map(k => [k, J[k] ? J[k].children.length : 0]));
   if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female, tsc: [torsoScale, torsoScale * torsoY, torsoScale * 0.78], legMat, pants, o });
+  const builtins = [];
+  if (outfit) for (const k of GEAR_JOINTS) if (J[k]) J[k].children.slice(before.get(k)).forEach((obj, n) => builtins.push({ id: k + "#" + n, joint: k, obj }));
+  if (outfit && !tuyul) applyGear(J, outfit, female, builtins, { part, toon }, root);
   // painted outfits (art_outfits.js): the shirt body and the fabrics of sleeves, trousers, boots, gloves and skirt
   if (outfit && OUTFIT_ART[outfit] && !o.robe) applyOutfitArt(root, torso, outfit, female, { shirt: o.shirt || "#e9e4d8", pants: o.pants || "#4a5a78", shoes: o.shoes || "#3b2a20", glove: GL?.c, gloveKind: GL?.k, skirt: skirtJob });
 
