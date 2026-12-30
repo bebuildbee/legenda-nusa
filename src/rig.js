@@ -766,7 +766,7 @@ export const ACTIONS = {
     const rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
     const swing = lerp(lerp(-T + 0.12, 0.45, a), 1.95, b) + rel * 0.3;         // upper arm: at the bow, out to the side, straight back
     const bend = lerp(lerp(-0.05, -1.57, a), -2.36, b) + rel * 0.6;             // elbow: straight, 90 degrees, 45 degrees left between the bones
-    return { lSh: [lerp(-1.2, -1.57, raise), 0, lerp(-0.6, -T, raise)], lEl: [lerp(-1.25, 0, a), DRAW_TWIST * (1 - a), 0],   // the bow comes in close for the right hand, then pushes out
+    return { lSh: [lerp(-1.2, -1.57, raise), 0, lerp(-0.6, -T, raise)], lEl: [0, 0, 0],                                    // bow arm straight, in line with the bow
              rSh: [lerp(-1.2, -1.57, raise), 0, swing], rEl: [bend, DRAW_TWIST * Math.min(1, a * 2), 0],
              spine: [0.03, 0.7 * raise, 0], head: [0, -1.05 * raise, 0], hips: [0, 0.5 * raise, 0],
              lHip: [-0.3, 0, -0.18], lKn: [0.3, 0, 0], rHip: [0.25, 0, 0.2], rKn: [0.25, 0, 0], y: -0.05 };
