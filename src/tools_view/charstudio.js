@@ -101,7 +101,7 @@ function render() {
 let sel = null;                     // { kind: "add" | "own", i | id }
 let helper = null;
 const gkey = () => job + ":" + gender;
-const entry = () => (GEAR[gkey()] ||= { add: [], builtin: {} });
+const entry = () => { const E = (GEAR[gkey()] ||= { add: [], builtin: {} }); E.add ||= []; E.builtin ||= {}; return E; };
 function selObjects() {
   const out = []; if (!char || !sel) return out;
   if (sel.kind === "add") char.traverse(o => { if (o.isMesh && o.userData.gear === sel.i && !o.userData.isOutline) out.push(o); });
@@ -125,7 +125,9 @@ function renderPieces() {
   const box = $("pieces"); if (!box) return;
   const E = GEAR[gkey()] || { add: [], builtin: {} }, B = char?.userData.builtins || [];
   let h = `<p class="help">For <b>${JOBS[job]?.name || job}</b>, ${gender === "m" ? "male" : "female"} (pick the job at the bottom left, and the gender at the top). Click a piece on the character, or in the lists, to select it.</p>
-    <div class="row"><select id="newType">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button id="addPiece">+ Add piece</button></div>
+    <h4>Remove parts (show skin instead)</h4><div class="row">${[["shirt", "Shirt body"], ["sleeves", "Sleeves"], ["pants", "Trousers"], ["gloves", "Gloves"], ["boots", "Boots"], ["skirt", "Skirt (female)"]].map(([k, l]) =>
+      `<label class="inl"><input type="checkbox" data-bare="${k}" ${E.bare?.[k] ? "checked" : ""}> ${l}</label>`).join("")}</div>
+    <h4>Add a piece</h4><div class="row"><select id="newType">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button id="addPiece">+ Add piece</button></div>
     <h4>Added pieces</h4>${(E.add || []).map((pc, i) => `<div class="pl ${sel?.kind === "add" && sel.i === i ? "on" : ""}" data-add="${i}"><i class="sw" style="background:${pc.color}"></i>${TYPES[pc.type].label.split(" /")[0]} ${i + 1} <small>${pc.joint}${pc.mirror ? " + mirror" : ""}</small></div>`).join("") || '<p class="help">None yet.</p>'}
     <h4>The job's own pieces</h4><div class="own">${B.map(b => { const c = E.builtin?.[b.id]; return `<div class="pl ${sel?.kind === "own" && sel.id === b.id ? "on" : ""} ${c?.hide ? "hid" : ""}" data-own="${b.id}">${ownName(b)}${c ? " ●" : ""}</div>`; }).join("") || '<p class="help">This outfit has no extra pieces.</p>'}</div>`;
   if (sel?.kind === "add" && E.add?.[sel.i]) {
@@ -152,6 +154,7 @@ function renderPieces() {
       p: t === "band" ? { rt: 0.13, rb: 0.3, h: 0.12, depth: 0.75 } : t === "pad" ? { w: 0.16, d: 0.15, h: 0.1 } : t === "torus" ? { R: 0.2 } : {} });   // starts outside the body, where it can be seen
     sel = { kind: "add", i: E2.add.length - 1 }; save(); rebuild(); renderPieces();
   };
+  box.querySelectorAll("[data-bare]").forEach(c => c.onchange = () => { const E2 = entry(); (E2.bare ||= {})[c.dataset.bare] = c.checked ? 1 : 0; sel = null; save(); rebuild(); renderPieces(); });
   box.querySelectorAll("[data-add]").forEach(d => d.onclick = () => { sel = { kind: "add", i: +d.dataset.add }; highlight(); renderPieces(); });
   box.querySelectorAll("[data-own]").forEach(d => d.onclick = () => { sel = { kind: "own", id: d.dataset.own }; highlight(); renderPieces(); });
   const pc = sel?.kind === "add" ? E.add?.[sel.i] : null;
@@ -209,7 +212,8 @@ function save() {
   for (const g of ["m", "f"]) for (const [k, v] of Object.entries(CHAR_TUNE[g])) { const row = GROUPS.flatMap(x => x[1]).find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE[g][k]; }
   for (const j of Object.keys(CHAR_TUNE.fit)) { for (const [k, v] of Object.entries(CHAR_TUNE.fit[j])) { const row = FIT.find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE.fit[j][k]; } if (!Object.keys(CHAR_TUNE.fit[j]).length) delete CHAR_TUNE.fit[j]; }
   for (const k of Object.keys(GEAR)) { const E = GEAR[k]; if (E.builtin) for (const [id, c] of Object.entries(E.builtin)) if (!c.hide && !c.pos && !c.rot && !c.scale) delete E.builtin[id];
-    if ((!E.add || !E.add.length) && (!E.builtin || !Object.keys(E.builtin).length)) delete GEAR[k]; }
+    if (E.bare) for (const b of Object.keys(E.bare)) if (!E.bare[b]) delete E.bare[b];
+    if ((!E.add || !E.add.length) && (!E.builtin || !Object.keys(E.builtin).length) && (!E.bare || !Object.keys(E.bare).length)) delete GEAR[k]; }
   try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: CHAR_TUNE, gear: GEAR })); } catch {}
   const n = Object.values(GEAR).reduce((a, E) => a + (E.add?.length || 0) + Object.keys(E.builtin || {}).length, 0) + Object.keys(CHAR_TUNE.m).length + Object.keys(CHAR_TUNE.f).length + Object.values(CHAR_TUNE.fit).reduce((a, o) => a + Object.keys(o).length, 0);
   $("count").textContent = n ? `${n} setting${n > 1 ? "s" : ""} changed` : "No changes yet";

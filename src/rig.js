@@ -8,6 +8,7 @@ import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune } from "./char_tune.js";
 import { makeHand } from "./hands.js";
 import { applyGear, GEAR_JOINTS } from "./gear.js";
+import { GEAR } from "./gear_data.js";
 import { setSculptGender } from "./anime.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
@@ -74,6 +75,10 @@ export function character(o = {}) {
   const female = look.gender === "f";
   if (o.outfit && RO_BASE[o.outfit] && !o.tuyul) o = { ...o, ...RO_BASE[o.outfit](female, palette(o.outfit, o.dye || 0)) };    // Ragnarok-style 1st-job outfits set their own base colours
   const TU = (k, d = 1) => (o.tuyul ? d : tune(female ? "f" : "m", k, d));   // Character Studio adjustments
+  // Character Studio: outfit parts removed for this job and gender show bare skin instead
+  const BARE = (!o.tuyul && o.outfit && GEAR[o.outfit + ":" + (female ? "f" : "m")]?.bare) || {};
+  if (BARE.sleeves) o = { ...o, bareArms: true };
+  if (BARE.skirt) o = { ...o, noSkirt: true };
   const skinC = o.skinColor || SKINS[look.skin];
   const skin = toon(skinC, { kind: "skin" }), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
   const shoes = toon(o.shoes || "#3b2a20", { kind: "leather" });
@@ -86,7 +91,7 @@ export function character(o = {}) {
   const TALL = !tuyul;
   J.hips = grp(0, tuyul ? 0.5 : 1.05 + 0.65 * (TU("legLen") - 1), 0);
   root.add(J.hips);
-  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : pants, 0, 0, 0);
+  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : BARE.pants ? skin : pants, 0, 0, 0);
   // the hips continue the waist (no wider than the chest, no bulge behind); under a robe they stay inside it
   pelvis.scale.set((TALL ? (o.robe ? 0.98 : female ? 1.16 : 1.18) : (female ? 1.3 : 1.2)) * TU("hipW"), TALL ? 0.9 : 0.85, TALL ? (o.robe ? 0.8 : 0.84) : 0.95);
   J.hips.add(pelvis);
@@ -111,7 +116,7 @@ export function character(o = {}) {
     }
     torsoGeo.computeVertexNormals();
   }
-  const torso = part(torsoGeo, tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
+  const torso = part(torsoGeo, tuyul || BARE.shirt ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
   torso.scale.set(torsoScale * TU("chestW"), torsoScale * torsoY, torsoScale * 0.78 * TU("chestD"));
   torso.userData.part = "torso";
   J.spine.add(torso);
@@ -151,7 +156,7 @@ export function character(o = {}) {
 
   // arms: shoulder -> elbow -> hand
   // gloves: every job has its own (colour, material, wrist cuff, fingerless or not)
-  const GL = !tuyul && o.outfit && GLOVES[o.outfit] ? GLOVES[o.outfit](female, palette(o.outfit, o.dye || 0)) : null;
+  const GL = !tuyul && !BARE.gloves && o.outfit && GLOVES[o.outfit] ? GLOVES[o.outfit](female, palette(o.outfit, o.dye || 0)) : null;
   const gloveM = GL ? toon(GL.c, { kind: GL.k }) : skin, fingerM = GL && !GL.fl ? gloveM : skin;
   const arm = side => {
     const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale * TU("shoulderW"), top - 0.08, 0);
@@ -211,7 +216,7 @@ export function character(o = {}) {
   // legs: hip -> knee -> foot
   // girls: short skirt for Novice (bare legs), Pemburu and Maling (with leggings)
   const skirtJob = female && !tuyul && !o.robe && !o.noSkirt && { novice: "#3f6390", archer: "#6b4a2a", thief: "#2a3346", assassin: "#2a1f33", rogue: "#4a3420", hunter: "#4a3a26", bard: "#7a2a5a", monk: "#1d1d1d" }[outfit || "novice"];
-  const legMat = tuyul ? skin : pants;               // RO: everyone wears puffy trousers to the knee, girls included
+  const legMat = tuyul || BARE.pants ? skin : pants;               // RO: everyone wears puffy trousers to the knee, girls included
   if (skirtJob) {
     pelvis.scale.set(0.96, 0.9, 0.82);                // the hips sit inside the skirt's waistband
     const g = new THREE.LatheGeometry([[0.165, 0.06], [0.2, -0.04], [0.25, -0.17], [0.28, -0.26]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
@@ -249,6 +254,10 @@ export function character(o = {}) {
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
       const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
+      if (BARE.boots) {                            // bare feet: a rounded foot, no boot
+        const ft = part(bootFoot(rb * 0.78), skin, 0, -0.004, 0.045, 1.03); ft.scale.set(0.95 * TU("footSize"), 0.75, 1.0 * TU("footSize")); foot.add(ft);
+        return { hip, kn };
+      }
       foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03)); foot.children[foot.children.length - 1].scale.y = TU("bootHeight");
       const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(bf);      // round RO toe
       const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(sole);
@@ -265,7 +274,7 @@ export function character(o = {}) {
   if (outfit) for (const k of GEAR_JOINTS) if (J[k]) J[k].children.slice(before.get(k)).forEach((obj, n) => builtins.push({ id: k + "#" + n, joint: k, obj }));
   if (outfit && !tuyul) applyGear(J, outfit, female, builtins, { part, toon }, root);
   // painted outfits (art_outfits.js): the shirt body and the fabrics of sleeves, trousers, boots, gloves and skirt
-  if (outfit && OUTFIT_ART[outfit] && !o.robe) applyOutfitArt(root, torso, outfit, female, { shirt: o.shirt || "#e9e4d8", pants: o.pants || "#4a5a78", shoes: o.shoes || "#3b2a20", glove: GL?.c, gloveKind: GL?.k, skirt: skirtJob });
+  if (outfit && OUTFIT_ART[outfit] && !o.robe) applyOutfitArt(root, BARE.shirt ? null : torso, outfit, female, { shirt: o.shirt || "#e9e4d8", pants: o.pants || "#4a5a78", shoes: o.shoes || "#3b2a20", glove: GL?.c, gloveKind: GL?.k, skirt: skirtJob });
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {
