@@ -43,7 +43,7 @@ export const ell = (rx, ry, rz, w = 24, h = 16) => { const g = new THREE.SphereG
 
 // painted fur with stripes (u around the body, v along it); the belly side stays light
 const stripeCache = new Map();
-function stripeFur(base, belly, stripe, count = 11) {
+export function stripeFur(base, belly, stripe, count = 11) {
   const key = base + belly + stripe + count;
   if (stripeCache.has(key)) return stripeCache.get(key);
   const W = 256, H = 512, cv = document.createElement("canvas"); cv.width = W; cv.height = H;

@@ -4,6 +4,7 @@ import * as THREE from "./lib/three.min.js";
 import { character, toon } from "./rig.js";
 import { macanSiliwangi, kudaSembrani } from "./mounts.js";
 import { orangutan } from "./apes.js";
+import { alleyCat, strayDog, goat, waterBuffalo, wildBoar } from "./animals.js";
 const scaled = (o, k) => { o.scale.setScalar(k); return o; };
 import * as M from "./models.js";
 import { LOOKS } from "./monster_looks.js";
@@ -507,16 +508,20 @@ const SPEC = {
   bebek_sawah: () => bird({ body: "#f4f1e6", belly: "#ffffff", head: "#3f7f4a", beakC: "#f2a23a", beakW: 0.2, beak: 0.4, r: 0.33, legH: 0.18, tail: 0.5, legC: "#f2a23a" }),
   tikus_sawah: () => quadruped({ ears: "round", tail: "thin", earIn: "#e8a8a8",  body: "#8a7a62", belly: "#c9b89a", len: 0.35, legH: 0.12, wid: 0.15, head: 0.14, snout: 0.08, legR: 0.03 }),
   ayam_jago: () => bird({ body: "#b8322a", belly: "#e8a030", tailC: "#1f3a2a", crest: "#e8202a", r: 0.36, legH: 0.3, tail: 1.4, tailUp: 1.3 }),
-  kambing_ngamuk: () => horned(quadruped({ ears: "point", tail: "stub", hooves: true,  body: "#e8e2d0", belly: "#d8d0c0", len: 0.6, legH: 0.42, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, eye: "#ff5a3a" }), "#8a7a62", 0.25, "goat"),
+  kambing_ngamuk: () => goat({ patch: "#6a4a30" }),
+  // kambing_ngamuk_old: () => horned(quadruped({ ears: "point", tail: "stub", hooves: true,  body: "#e8e2d0", belly: "#d8d0c0", len: 0.6, legH: 0.42, wid: 0.25, head: 0.2, snout: 0.1, legR: 0.05, eye: "#ff5a3a" }), "#8a7a62", 0.25, "goat"),
   orang_orangan_sawah: () => rigM({ shirt: "#8a5a2a", pants: "#3f6390", hat: "caping", skinColor: "#d8c48a", look: { gender: "m", hair: 1, hairColor: 4, face: 1 }, angry: true }, J => { J.lSh.rotation.z = -1.4; J.rSh.rotation.z = 1.4; }),
-  kerbau: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true,  body: "#4a4a52", belly: "#5a5a62", len: 1.1, legH: 0.6, wid: 0.45, head: 0.32, snout: 0.15, legR: 0.1, headUp: 0.8 }), "#d8d0c0", 0.6, "buffalo"),
+  kerbau: () => waterBuffalo(),
+  // kerbau_old: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true,  body: "#4a4a52", belly: "#5a5a62", len: 1.1, legH: 0.6, wid: 0.45, head: 0.32, snout: 0.15, legR: 0.1, headUp: 0.8 }), "#d8d0c0", 0.6, "buffalo"),
   merpati_kota: () => bird({ body: "#8a929e", belly: "#a8b0bc", head: "#5a6a7a", r: 0.26, legH: 0.14, beakC: "#3a3a3a", legC: "#c05a5a" }),
   kecoak_terbang: () => bug({ color: "#6a3a1a", stripe: "#5a2a10", segs: 3, r: 0.13, wings: true, wingC: "#8a5a3a", antenna: true }),
   tikus_got: () => quadruped({ ears: "round", tail: "thin",  body: "#5a5248", belly: "#7a7268", len: 0.45, legH: 0.14, wid: 0.18, head: 0.16, snout: 0.1, legR: 0.035, eye: "#ff4a2a" }),
   nyamuk_dbd: () => bug({ color: "#2a2a2a", stripe: "#f2f2f2", segs: 3, r: 0.09, wings: true, fly: true, needle: true, eye: "#ff3a2a" }),
-  kucing_garong: () => cat(quadruped({  body: "#d8902a", belly: "#f2d0a0", len: 0.5, legH: 0.25, wid: 0.18, head: 0.18, legR: 0.045, eye: "#c0ff3a" })),
+  kucing_garong: () => alleyCat(),
+  // kucing_garong_old: () => cat(quadruped({  body: "#d8902a", belly: "#f2d0a0", len: 0.5, legH: 0.25, wid: 0.18, head: 0.18, legR: 0.045, eye: "#c0ff3a" })),
   copet: () => rigM({ shirt: "#3a3a3a", pants: "#2a3a5a", hat: "bandana", hatColor: "#1c1c1e", skinColor: "#a8724a", angry: true, look: { gender: "m", hair: 1, hairColor: 0, face: 4 }, weapon: "pisau_dapur" }),
-  anjing_liar: () => dog(quadruped({  body: "#b89a6a", belly: "#d8c4a0", len: 0.6, legH: 0.35, wid: 0.2, head: 0.2, snout: 0.12, legR: 0.05 })),
+  anjing_liar: () => strayDog({ angry: true }),
+  // anjing_liar_old: () => dog(quadruped({  body: "#b89a6a", belly: "#d8c4a0", len: 0.6, legH: 0.35, wid: 0.2, head: 0.2, snout: 0.12, legR: 0.05 })),
   pengamen_ngamuk: () => rigM({ shirt: "#e8443a", pants: "#2a2a2a", skinColor: "#a8724a", angry: true, look: { gender: "m", hair: 7, hairColor: 0, face: 1 }, weapon: "stick" }),
   jambret: () => rigM({ shirt: "#2f6a4a", pants: "#3a3a3a", hat: "peci", skinColor: "#9a6440", angry: true, look: { gender: "m", hair: 0, hairColor: 0, face: 4 }, weapon: "stick" }),
   calo_tiket: () => rigM({ shirt: "#f2c230", pants: "#2a2a2a", hat: "caping", skinColor: "#b07a52", look: { gender: "m", hair: 8, hairColor: 0, face: 3 }, angry: true }),
@@ -532,7 +537,8 @@ const SPEC = {
   burung_hantu: () => bird({ body: "#8a6a45", belly: "#d8c4a0", r: 0.38, legH: 0.12, neck: 1.6, beak: 0.25, owl: true, eye: "#ffd23a", tail: 0.5, fly: true }),
   kalajengking: () => bug({ color: "#2a1a1a", segs: 4, r: 0.15, claws: true, sting: true, eye: "#ff3a2a" }),
   ular_sanca: () => snake({ n: 14, r: 0.2, color: "#7a6a3a", band: "#3a2a1a" }),
-  babi_hutan: () => SPEC_OLD("babi_hutan"),
+  babi_hutan: () => wildBoar(),
+  // babi_hutan_old: () => SPEC_OLD("babi_hutan"),
   banteng: () => horned(quadruped({ ears: "side", tail: "tuft", hooves: true, foot: "#f2efe6",  body: "#3a2a1e", belly: "#f2efe6", len: 1.1, legH: 0.6, wid: 0.42, head: 0.3, snout: 0.14, legR: 0.1, headUp: 0.9 }), "#e8e0c8", 0.45, "bull"),
   macan_tutul: () => spots(cat(quadruped({ body: "#d8a030", belly: "#f2e0b0", len: 0.95, legH: 0.42, wid: 0.28, head: 0.26, legR: 0.08, eye: "#c0ff3a" })), "#2a1a10"),
   kelomang: () => { const c = K.crabby({ color: "#c85a3a" }); c.scale.setScalar(0.7); const sh = K.snaily({}).userData.parts.body.children[1]; sh.position.set(-0.05, 0.95, -0.2); sh.scale.setScalar(1.3); c.userData.parts.body.add(sh); return c; },
