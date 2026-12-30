@@ -112,7 +112,7 @@ export function character(o = {}) {
   const headR = tuyul ? 0.34 : 0.27;
   const HK = TALL ? 0.9 : 1;                          // head scale (face, hair and hats scale with it)
   J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
-  if (TALL) J.head.scale.set(HK * 0.78, HK * 1.02, HK * 0.9); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
+  if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
   if (tuyul) headM.scale.set(1, 1.04, 0.97);
@@ -281,7 +281,8 @@ export function character(o = {}) {
   root.userData.anim.hipsY = J.hips.position.y;
   bakeAO(root, 1.5);
   // drawn heads from the player's sheets replace the modelled head on people (not on tuyul or when asked not to)
-  if (TALL && !o.modelHead && o.hat !== "kerudung") attachSpriteHead(root, J, female, head3D);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
+  // drawn heads (headsprite.js) are switched off for now: the modelled head is used
+  if (false && TALL && !o.modelHead && o.hat !== "kerudung") attachSpriteHead(root, J, female, head3D);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
   return root;
 }
 
