@@ -35,6 +35,10 @@ export const SKILLS3 = {
                    buff: lv => ({ agi: 2 + lv, speedPct: 15 }), desc: lv => `Bless a target: +${2 + lv} AGI and faster walking for ${40 + 20 * lv}s.` }),
   doa_pelindung: sk("acolyte", "Doa Pelindung", "Angelus", "🛐", 10, { kind: "buff", party: true, target: false, sp: R(20, 3), dur: R(30, 30), anim: "pray", color: "#fff6a8",
                    buff: lv => ({ def: 2 * lv }), desc: lv => `Party: +${2 * lv} DEF for ${30 + 30 * lv}s.` }),
+  teleportasi:   sk("acolyte", "Teleportasi", "Teleport", "🌀", 2, { kind: "teleport", target: false, sp: lv => (lv === 1 ? 10 : 9), anim: "pray", color: "#b06bff",
+                   desc: lv => (lv === 1 ? "Vanish and reappear at a random spot on this map. Not in towns." : "Vanish to a random spot on this map, or straight back to your save point.") }),
+  pintu_gaib:    sk("acolyte", "Pintu Gaib", "Warp Portal", "🌌", 4, { kind: "warp", target: false, sp: lv => 38 - 3 * lv, anim: "pray", color: "#7ad0ff",
+                   desc: lv => `Open a portal for 20s to your save point${lv > 1 ? ` or one of ${lv - 1} remembered place${lv > 2 ? "s" : ""} (type /memo where you stand to remember it)` : ""}. Party members nearby can step in too.` }),
   perisai_ilahi: sk("acolyte", "Perisai Ilahi", "Divine Protection", "😇", 10, { kind: "passive", passive: true, bonus: lv => ({ raceRes: { Undead: 3 * lv, Demon: 3 * lv } }),
                    desc: lv => `Take ${3 * lv}% less damage from Undead and Demon monsters.` }),
   // ---------------------------------------------------------------- Makelar (Merchant): 15 -> 60

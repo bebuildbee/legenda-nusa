@@ -541,6 +541,11 @@ function handle(c, msg) {
 
     case "aid": {
       const o = clients.get(msg.to);
+      if (o && o.inst === c.inst && msg.kind === "warp") {      // Pintu Gaib: tell a party member where the portal stands and where it leads
+        const id = v => (/^[a-z_0-9]{1,40}$/.test(v || "") ? v : null);
+        if (id(msg.map) && id(msg.to) && Array.isArray(msg.pos)) send(o, { t: "aid", from: c.name, kind: "warp", map: msg.map, to: msg.to, x: clamp(+msg.x || 0, -200, 200), z: clamp(+msg.z || 0, -200, 200), pos: [clamp(+msg.pos[0] || 0, -200, 200), clamp(+msg.pos[1] || 0, -200, 200)] });
+        return;
+      }
       if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff", "revive"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
       return;
     }

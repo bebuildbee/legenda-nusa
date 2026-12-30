@@ -2262,6 +2262,15 @@ function runSecretCommand(text) {
     if (player.dead) { player.dead = false; P.hp = Math.max(1, Math.floor(derived().maxHp / 2)); }
     goHome(); log(`Kembali ke ${MAPS[P.savePoint?.map]?.name || "Kota Nusa"}. (Back to your save point.)`, "sys"); return true;
   }
+  if (/^\/memo\s*$/i.test(text)) {                            // remember this spot for Pintu Gaib (Warp Portal)
+    const n = Math.max(0, (P.skills.pintu_gaib || 0) - 1), m = MAPS[mapId];
+    if (!n) { log("Butuh Pintu Gaib Lv 2 untuk mengingat tempat. (You need Warp Portal Lv 2 to remember places.)", "sys"); return true; }
+    if (P.run || m.dungeon || m.room) { log("Tempat ini tidak bisa diingat. (This place can't be remembered.)", "sys"); return true; }
+    const pos = [+player.obj.position.x.toFixed(1), +player.obj.position.z.toFixed(1)];
+    P.memo = [{ map: mapId, pos }, ...(P.memo || []).filter(d => d.map !== mapId)].slice(0, n);
+    log(`Tempat diingat: ${m.name}. (Remembered: ${m.en}.) ${P.memo.map((d, i) => `${i + 1}. ${MAPS[d.map]?.en}`).join(", ")}`, "sys"); save();
+    return true;
+  }
   const jc = text.match(/^\/setjob_cha\s+(.+)$/i);
   if (jc) {
     const id = findJob(jc[1]);
@@ -3262,6 +3271,8 @@ Object.assign(NET.handlers, {
       fx.sparkles(player.obj, "#9aff8a", 30, 1.5); updateHud(); save();
       return;
     }
+    if (msg.kind === "warp") { if (msg.map === mapId && MAPS[msg.to]) openWarp(msg.x, msg.z, msg.to, msg.pos, msg.from); return; }
+    if (msg.kind === "heal" && !msg.amt) return;
     if (msg.kind === "buff" && SKILLS[msg.skill]) { applyBuff(msg.skill, msg.lv, false); log(`${msg.from}: ${SKILLS[msg.skill].name} untukmu!`, "party"); return; }
     if (player.dead) return;
     if (msg.kind === "heal") { P.hp = Math.min(derived().maxHp, P.hp + msg.amt); floatText(headPos(player), "+" + msg.amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); }
@@ -3890,11 +3901,60 @@ function genericArea(id, lv, m, free = false) {
   else startAction(sk.anim || "swing", 0.6, [[0.5, play]], sk.at === "self" && sk.anim === "heavy" ? {} : {});
 }
 // skills without a target: buffs (self / party), area heals, area attacks around you
+// Teleport: a random spot on this map (Lv 2: or your save point)
+function castTeleport(id, lv) {
+  const sk = SKILLS[id], m = MAPS[mapId];
+  const random = () => {
+    if (MAPS[mapId].town) return log("Tidak bisa di kota. (Not in town.)", "sys");
+    if (!spendSp(sk, lv)) return;
+    startAction("pray", 0.5, [[0.3, () => {
+      const [x, z] = freeSpot({ x: bounds.x - 2, z: bounds.z - 2 }, () => true, 1);
+      fx.sparkles(player.obj, sk.color, 20, 1.2);
+      player.dest = null; player.target = null; player.obj.position.set(x, 0, z);
+      fx.sparkles(player.obj, sk.color, 20, 1.2);
+    }]]);
+  };
+  if (lv < 2) return random();
+  dialog(sk.name, "Ke mana? (Where to?)", [
+    ...(m.town ? [] : [["Tempat acak di peta ini (Random spot on this map)", random]]),
+    ["Kembali ke titik simpan (Back to your save point)", () => {
+      if (!spendSp(sk, lv)) return;
+      startAction("pray", 0.5, [[0.3, () => { fx.sparkles(player.obj, sk.color, 20, 1.2); if (P.run) { P.run = null; renderRunHud(); } goHome(); }]]);
+    }], ["Batal (Cancel)", null]]);
+}
+// Warp Portal: a portal for 20s to the save point or a remembered place (/memo); party members nearby are told and can step in
+function castWarp(id, lv) {
+  const sk = SKILLS[id];
+  if (P.run || MAPS[mapId].dungeon) return log("Tidak bisa membuka pintu di dalam dungeon. (No portals inside a dungeon run.)", "sys");
+  const dests = [];
+  if (P.savePoint && MAPS[P.savePoint.map]) dests.push(P.savePoint); else dests.push({ map: "kota", pos: [0, 6] });
+  (P.memo || []).slice(0, lv - 1).forEach(d => MAPS[d.map] && dests.push(d));
+  const open = d => {
+    if (!spendSp(sk, lv)) return;
+    const f = player.obj.rotation.y, x = player.obj.position.x + Math.sin(f) * 1.8, z = player.obj.position.z + Math.cos(f) * 1.8;
+    startAction("pray", 0.8, [[0.45, () => openWarp(x, z, d.map, d.pos, P.name)]]);
+    if (NET.on) partyNear(12).forEach(pc => NET.send({ t: "aid", to: pc.netId, kind: "warp", map: mapId, x: +x.toFixed(2), z: +z.toFixed(2), to: d.map, pos: d.pos }));
+  };
+  dialog(sk.name, `Buka pintu ke mana? (Open a portal to where?)${lv > 1 && !(P.memo || []).length ? "\nKetik /memo di suatu tempat untuk mengingatnya. (Type /memo somewhere to remember it.)" : ""}`,
+    [...dests.map((d, i) => [`${i ? "" : "Titik simpan: "}${MAPS[d.map].name} (${i ? "" : "Save point: "}${MAPS[d.map].en})`, () => open(d)]), ["Batal (Cancel)", null]]);
+}
+function openWarp(x, z, to, pos, who) {
+  const before = entities.length;
+  addPortal(x, z, to, pos, `Pintu Gaib → ${MAPS[to].name}`, `Warp Portal → ${MAPS[to].en}`, "#7ad0ff");
+  const e = entities[before], map = mapId;
+  if (!e) return;
+  e.waitLeave = false;
+  fx.groundBlast(e.obj.position, 1.6, "#7ad0ff", 0.8);
+  if (who && who !== P.name) log(`${who} membuka Pintu Gaib ke ${MAPS[to].name}. (${who} opened a Warp Portal to ${MAPS[to].en}.)`, "sys");
+  setTimeout(() => { if (mapId === map && entities.includes(e)) removeEntity(e); }, 20000);
+}
 function genericSelf(id, lv) {
   const sk = SKILLS[id];
   if (player.action) return;
   if (sk.kind === "area") { if (!spendSp(sk, lv)) return; return genericArea(id, lv, null); }
   if (sk.kind === "mount") return toggleMount(sk.mount);
+  if (sk.kind === "teleport") return castTeleport(id, lv);
+  if (sk.kind === "warp") return castWarp(id, lv);
   if (!spendSp(sk, lv)) return;
   if (sk.kind === "buff") {
     startAction(sk.anim || "pray", 0.8, [[0.45, () => {
