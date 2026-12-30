@@ -476,7 +476,7 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   obj.position.set(x, 0, z);
   obj.rotation.y = rot;
   world.add(obj);
-  if (!wander) obstacles.push({ x, z, r: 0.7 });
+  if (!wander) obstacles.push({ x, z, r: 0.7, pass: true });        // keeps things from being placed on them; walking passes through
   const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2,
     idle: look.outfit || ["sprawl", "novice", "lean", "pray", "warrior"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], label: makeLabel("npc", `${name}<span class="en">${subLang(en)}</span>`),
               wander: wander ? { home: { x, z }, r: wander, dest: null, wait: rand(1, 3) } : null };
@@ -485,6 +485,25 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   return e;
 }
 
+// walking through NPCs, monsters and other players is fine, but you never stop on top of one: step to the nearest free spot
+const STACK_R = { npc: 0.6, monster: 0.55, pc: 0.55 };
+function crowded(x, z) {
+  for (const e of entities) {
+    const r = STACK_R[e.type];
+    if (!r || !e.obj.visible || (e.type === "monster" && e.hp <= 0) || (e.type === "pc" && e.dead)) continue;
+    if (Math.hypot(e.obj.position.x - x, e.obj.position.z - z) < r) return true;
+  }
+  return false;
+}
+function unstack(me) {
+  const x = me.position.x, z = me.position.z;
+  if (!crowded(x, z)) return;
+  for (let r = 0.7; r <= 2.6; r += 0.3) for (let i = 0; i < 12; i++) {
+    const a = me.rotation.y + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 6);   // behind you first, then around
+    const nx = x + Math.sin(a) * r, nz = z + Math.cos(a) * r;
+    if (!crowded(nx, nz) && !moveBlocked(nx, nz, 0.4) && Math.abs(nx) < bounds.x && Math.abs(nz) < bounds.z) { player.dest = { x: nx, z: nz }; return; }
+  }
+}
 function usePortal(t) {
   if (t.to.startsWith("@")) return talkDungeon(t.to.slice(1));
   if (t.to === "#next") return nextFloor();
@@ -2439,7 +2458,7 @@ function frame(now) {
           }
         }
       } else {
-        const reach = t.type === "loot" ? 1.0 : t.type === "chest" ? 1.8 : 2.4;
+        const reach = t.type === "loot" ? 1.0 : t.type === "chest" ? 1.8 : t.type === "npc" ? 4.8 : 2.4;
         if (distTo(me, t.obj) > reach) { moveToward(me, t.obj.position.x, t.obj.position.z, D.speed, dt); moving = true; }
         else {
           player.target = null;
@@ -2458,6 +2477,7 @@ function frame(now) {
       moving = !moveToward(me, player.dest.x, player.dest.z, D.speed, dt);
       if (!moving) player.dest = null;
     }
+    if (!moving && !player.target && !player.dest && !player.action && !joy && !player.sitting && !player.dead) unstack(me);
   }
   player.atkTimer -= dt;
   // ---------- current action (attack / skill animation) ----------
