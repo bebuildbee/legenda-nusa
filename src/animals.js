@@ -263,7 +263,7 @@ export function bigCat(o = {}) {
   return beast({ mats: M, L: 1.25, height: 1.05,
     w: bw([[0, 0.14], [0.18, 0.2], [0.45, 0.17], [0.75, 0.21], [1, 0.18]]), top: bw([[0, 0.12], [0.3, 0.15], [0.6, 0.13], [1, 0.15]]),
     bot: bw([[0, 0.13], [0.25, 0.18], [0.48, 0.12], [0.78, 0.22], [1, 0.18]]), yc: [[0, 0.66], [0.5, 0.66], [1, 0.7]],
-    neck: { r: [0.14 * (B + BB) / 2, 0.16 * (B + BB) / 2, 0.2], p: [0, 0.76, 0.6], rx: -0.45 }, headAt: [0, 0.8, 0.74 + (BB - 1) * 0.08],
+    neck: { r: [0.14 * (B + BB) / 2 * (o.neck || 1), 0.16 * (B + BB) / 2 * (o.neck || 1), 0.2], p: [0, 0.76, 0.6], rx: -0.45 }, headAt: [0, 0.8, 0.74 + (BB - 1) * 0.08],
     head(hg, M) {
       const H = (g, m, x, y, z, ol) => { const p = part(g, m, x, y, z, ol); hg.add(p); return p; };
       hg.scale.setScalar(1 + (B - 1) * 0.45);           // a heavier cat gets a broader head too
@@ -273,7 +273,7 @@ export function bigCat(o = {}) {
         const ear = grp(s * 0.1, 0.12, -0.04); ear.rotation.set(-0.2, s * 0.3, -s * 0.25); hg.add(ear);
         ear.add(part(cone(0.05, 0.08, 12).scale(1, 1, 0.45), M.head, 0, 0.025, 0)); ear.add(part(cone(0.03, 0.05, 10).scale(1, 1, 0.3), M.pink, 0, 0.016, 0.013, 0));
         if (o.pattern === "stripes") for (let k = 0; k < 2; k++) H(ell(0.045, 0.006, 0.01), M.dark, s * 0.12, 0.0 - k * 0.035, 0.08 - k * 0.01, 0).rotation.set(0, s * 0.9, s * 0.3);
-        H(ell(0.045, 0.008, 0.012), M.dark, s * 0.065, 0.06, 0.13, 0).rotation.z = s * 0.4;        // brow
+        if (!o.noBrow) H(ell(0.045, 0.008, 0.012), M.dark, s * 0.065, 0.06, 0.13, 0).rotation.z = s * 0.4;        // brow
       }
       H(ell(0.065, 0.048, 0.1), M.head, 0, 0.0, 0.09).rotation.x = -0.25;           // nose bridge
       H(ell(0.09, 0.06, 0.08), M.white, 0, -0.055, 0.13);                           // muzzle
