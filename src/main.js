@@ -559,7 +559,8 @@ function loadMap(id, pos) {
   obstacles = [];
   scene.remove(world);
   fx.clear();
-  if (player.buffs?.berkah) { player.buffs.berkah.fx = fx.aura(player.obj); }
+  // the map's effects were cleared: give every active buff its glow back
+  for (const [id, b] of Object.entries(player.buffs || {})) if (b && typeof b === "object") b.fx = fx.aura(() => player.obj, id === "berkah" ? undefined : SKILLS[id]?.color || "#ffd86b");
   player.action = null;
   world = new THREE.Group();
   scene.add(world);
@@ -1354,7 +1355,7 @@ function doSelfSkill(id, lv) {
   } else if (id === "berkah") {
     startAction("pray", 0.8, [[0.45, () => {
       if (player.buffs.berkah) player.buffs.berkah.fx.stop();
-      player.buffs.berkah = { lv, t: 60 + lv * 20, fx: fx.aura(me) };
+      player.buffs.berkah = { lv, t: 60 + lv * 20, fx: fx.aura(() => player.obj) };
       fx.sparkles(me, "#ffd86b", 22, 1.3);
       log(`Berkah aktif: STR, DEX, INT +${lv}.`, "sys");
       updateHud(); renderOpenWindows();
@@ -1695,7 +1696,7 @@ function applySupport(id, lv, t) {
       const dur = 60 + lv * 20;
       if (t.type === "self") {
         if (player.buffs.berkah) player.buffs.berkah.fx.stop();
-        player.buffs.berkah = { lv, t: dur, fx: fx.aura(player.obj) };
+        player.buffs.berkah = { lv, t: dur, fx: fx.aura(() => player.obj) };
         fx.sparkles(player.obj, "#ffd86b", 22, 1.3);
         log(`Berkah aktif: STR, DEX, INT +${lv}.`, "sys"); updateHud(); renderOpenWindows();
       } else if (t.type === "pc") {
@@ -3249,7 +3250,7 @@ Object.assign(NET.handlers, {
     if (msg.kind === "heal") { P.hp = Math.min(derived().maxHp, P.hp + msg.amt); floatText(headPos(player), "+" + msg.amt, "heal"); fx.sparkles(player.obj, "#6dff8a"); }
     if (msg.kind === "bless") {
       if (player.buffs.berkah) player.buffs.berkah.fx.stop();
-      player.buffs.berkah = { lv: msg.lv, t: msg.dur, fx: fx.aura(player.obj) };
+      player.buffs.berkah = { lv: msg.lv, t: msg.dur, fx: fx.aura(() => player.obj) };
       fx.sparkles(player.obj, "#ffd86b", 22, 1.3);
     }
     log(`${msg.from}: ${msg.kind === "heal" ? "Penyembuhan" : "Berkah"} untukmu! (${msg.kind === "heal" ? "healed" : "blessed"} you)`, "party");
@@ -3934,7 +3935,7 @@ function applyBuff(id, lv, announce, dur, bonus) {
     player.safeT = Math.max(player.safeT || 0, b.t); b.hide = true;
     entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; e.provoked = 0; } });
   }
-  b.fx = fx.aura(player.obj, sk.color || "#ffd86b"); sfx("buff");
+  b.fx = fx.aura(() => player.obj, sk.color || "#ffd86b"); sfx("buff");
   player.buffs[id] = b;
   fx.sparkles(player.obj, sk.color || "#ffd86b", 18, 1.1);
   if (announce) log(`${b.name} aktif (${Math.round(b.t)}s).`, "sys");

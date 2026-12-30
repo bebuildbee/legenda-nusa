@@ -335,13 +335,16 @@ export function createCombatFx(scene) {
   }
 
   // soft gold glow while Blessing lasts (removed by the caller)
-  function aura(obj, color = "#ffd86b") {
+  // obj may be a function returning the current object (the player's model is rebuilt when gear or riding changes)
+  function aura(target, color = "#ffd86b") {
+    const objOf = typeof target === "function" ? target : () => target;
     const glow = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 12), basic(color, 0.18, { side: THREE.BackSide }));
     scene.add(glow);
     let alive = true, t = 0;
     const e = add({
       update(dt) {
         t += dt;
+        const obj = objOf(); if (!obj) return alive;
         glow.position.set(obj.position.x, obj.position.y + 1.1, obj.position.z);
         glow.scale.set(0.9, 1.35 + Math.sin(t * 3) * 0.05, 0.9);
         glow.material.opacity = 0.14 + Math.sin(t * 3) * 0.05;
