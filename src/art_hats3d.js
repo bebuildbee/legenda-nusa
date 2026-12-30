@@ -19,15 +19,17 @@ export const HAT3D = {
   tusuk_sate: FC(1.3, -0.5, 1.4), udeng_bali: H(2.3, 0.12, -0.05),
 };
 // the rig is given a headgear kind (ITEMS[id].hat); this finds the item it was drawn for
-const BASE = { blangkon: "blangkon", peci: "peci", ikat_kepala: "bandana" };
-export const HAT3D_OF_KIND = Object.fromEntries(Object.keys(HAT3D).map(id => [ITEMS[id]?.hat || BASE[id] || id, id]));
+const KBASE = { blangkon: "blangkon", peci: "peci", ikat_kepala: "bandana" };
+export const HAT3D_OF_KIND = Object.fromEntries(Object.keys(HAT3D).map(id => [ITEMS[id]?.hat || KBASE[id] || id, id]));
+// the laptop server doesn't carry these files: load them from GitHub Pages there
+const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
 const cache = new Map(), loader = new THREE.TextureLoader();
-const tex = (id, v) => { const t = loader.load(`art/hats/${id}_${v}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+const tex = (id, v) => { const t = loader.load(BASE + `art/hats/${id}_${v}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 function build(id) {
   if (cache.has(id)) return cache.get(id);
   const geo = new THREE.BufferGeometry(), U = { uW: { value: 1 }, uH: { value: 1 }, uD: { value: 1 }, uMain: { value: new THREE.Color("#8a6a40") },
     tF: { value: tex(id, "front") }, tS: { value: tex(id, "side") }, tB: { value: tex(id, "back") }, tT: { value: tex(id, "top") } };
-  const img = new Image(); img.onload = () => mainColour(img, U.uMain.value); img.src = `art/hats/${id}_front.webp`;
+  const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => mainColour(img, U.uMain.value); img.src = BASE + `art/hats/${id}_front.webp`;
   fetchJ(id).then(J => {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(J.p, 3)); geo.setIndex(J.i); geo.computeVertexNormals(); geo.computeBoundingSphere();
     U.uW.value = J.W; U.uH.value = J.H; U.uD.value = J.D;
@@ -61,6 +63,6 @@ export function artHat(head, id, r) {
 }
 const jCache = new Map(), Jknown = {};
 function fetchJ(id) {
-  if (!jCache.has(id)) jCache.set(id, fetch(`art/hats/${id}.json`).then(r => r.json()).then(J => (Jknown[id] = J)));
+  if (!jCache.has(id)) jCache.set(id, fetch(BASE + `art/hats/${id}.json`).then(r => r.json()).then(J => (Jknown[id] = J)));
   return jCache.get(id);
 }
