@@ -2990,6 +2990,7 @@ function netTick(dt) {
     netHpT = 0.5;
     const D = derived(), exp = +(100 * P.bexp / baseExpNeed(P.baseLv)).toFixed(1);
     const h = `${Math.max(0, Math.round(P.hp))}/${D.maxHp}/${Math.round(P.sp)}/${D.maxSp}/${P.baseLv}/${exp}/${P.job}`;
+    if (h !== lastHp && partyMembers.length) renderParty();
     if (h !== lastHp) { lastHp = h; NET.send({ t: "hp", hp: Math.max(0, Math.round(P.hp)), max: D.maxHp, sp: Math.round(P.sp), maxSp: D.maxSp, lv: P.baseLv, exp, job: P.job }); }
   }
 }
@@ -3069,12 +3070,15 @@ function renderParty() {
         [["single", bi("Sendiri", "Each own", " (", ")")], ["leader", bi("Ke ketua", "To leader", " (", ")")], ["even", bi("Rata", "Even", " (", ")")]].map(([v, t]) =>
           `<button data-ploot="${v}" class="${partyInfo.loot === v ? "on" : ""}" ${partyInfo.leader === NET.name ? "" : "disabled"}>${partyInfo.loot === v ? "● " : "○ "}${t}</button>`).join("") +
         `<div class="sep"></div><button data-phide>◀ ${bi("Sembunyikan", "Hide", " (", ")")}</button><button data-pleave>⏻ ${bi("Keluar party", "Leave party", " (", ")")}</button></div>` : "") +
-      partyMembers.map(m =>
-        `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
+      partyMembers.map(m0 => {
+        // your own row always shows your live stats (the server's copy of them can be a step behind)
+        const D = m0.name === NET.name ? derived() : null;
+        const m = D ? { ...m0, online: true, dead: !!player.dead, lv: P.baseLv, exp: 100 * P.bexp / baseExpNeed(P.baseLv), hp: Math.max(0, P.hp), max: D.maxHp, sp: P.sp, maxSp: D.maxSp, job: P.job, map: mapId } : m0;
+        return `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
         `<div class="pm-top"><span class="pm-n">${m.dead ? "💀" : ""}${m.name === partyInfo.leader ? "👑" : ""}${m.name}${m.name === NET.name ? " ★" : ""}</span><em>Lv ${m.lv || 1} · ${Math.floor(m.exp || 0)}%</em></div>` +
         (partySel === m.name ? `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` : "") +
         `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
-        `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`).join("");
+        `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`; }).join("");
   if (box._html === html) return;                    // nothing changed: keep the DOM so taps aren't lost
   box._html = html; box.innerHTML = html;
   if (box._wired) return;
