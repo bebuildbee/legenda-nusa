@@ -14,16 +14,17 @@ export function headShape(p, R) {
   const l = p.length() || 1, dx = p.x / l, dy = p.y / l, dz = p.z / l;
   let x = p.x, y = p.y, z = p.z;
   if (dy < 0) {
-    const t = Math.pow(-dy, 1.3);
-    x *= 1 - 0.22 * t;
-    z *= 1 - 0.13 * t;
-    z += R * 0.06 * t * Math.max(0, dz);             // chin comes forward a little
-    y *= 1 - 0.1 * t;                                // short, soft lower face
+    const t = Math.pow(-dy, 1.15);
+    const jaw = Math.max(0, -dy - 0.35) / 0.65;      // below the cheekbones the jaw angles in to the chin
+    x *= 1 - 0.12 * t - 0.34 * jaw * jaw;
+    z *= 1 - 0.1 * t - 0.1 * jaw;
+    z += R * 0.1 * jaw * Math.max(0, dz);            // the chin comes forward to a point
+    y *= 1 + 0.16 * t;                               // a longer lower face
   }
   if (dz < -0.2) z *= 1.05;                          // fuller back of the head
   if (dz > 0.55 && dy > -0.3) z -= R * 0.05 * (dz - 0.55);   // flatter face
   if (Math.abs(dx) > 0.75 && dy > -0.2) x *= 0.97;
-  p.set(x * 1.05, y * 0.98, z * 0.97);
+  p.set(x * 0.98, y * 1.02, z * 0.97);
   return p;
 }
 function shapeGeo(g, R) { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); headShape(v, R); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }
@@ -43,7 +44,7 @@ function faceTex(P, iris, female, skin) {
   const eyeT = 0.552 * Math.PI, eyeY = Vv(eyeT), dark = "#2a160e";
   // Ragnarok eyes: big dark irises half covered by a heavy upper lid, little white showing,
   // a soft lid shadow, one shine, a faint lower lid; brows are thin and mostly hidden by the fringe
-  const ew = (female ? 74 : 70) * (P.ew || 1), eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1);
+  const ew = (female ? 74 : 70) * (P.ew || 1), eh = (female ? 84 : 66) * Math.min(1.15, P.eh || 1);
   const skinC = new THREE.Color(skin), shade = "#" + skinC.clone().multiplyScalar(0.72).getHexString();
   [-1, 1].forEach(s => {
     const cx = U(s * 0.44), cy = eyeY;
@@ -107,6 +108,8 @@ function faceTex(P, iris, female, skin) {
   });
   // nose: a little shadow tick; mouth
   const noseY = Vv(0.6 * Math.PI);
+  { x.strokeStyle = "rgba(140,70,50,.55)"; x.lineWidth = 3; x.lineCap = "round";          // the side of the nose: a thin line down to the tip
+    x.beginPath(); x.moveTo(S / 2 + 4, noseY - 46); x.quadraticCurveTo(S / 2 + 12, noseY - 10, S / 2 + 6, noseY + 2); x.stroke(); }
   { const ng = x.createRadialGradient(S / 2 + 6, noseY, 1, S / 2 + 6, noseY, 14); ng.addColorStop(0, "rgba(150,70,50,.45)"); ng.addColorStop(1, "rgba(150,70,50,0)"); x.fillStyle = ng; x.fillRect(S / 2 - 12, noseY - 16, 36, 32); }
   const my = Vv(0.655 * Math.PI);
   x.strokeStyle = "rgba(90,35,25,.85)"; x.lineWidth = 4; x.lineCap = "round";
@@ -142,7 +145,7 @@ const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x
 //   fall: { len, from, to, flare } hair hanging down the back (yaw range in degrees)
 const H = (o) => ({ front: 4, side: -6, back: -42, fw: 42, n: 20, lock: 10, vol: 1.1, ...o });
 export const HAIR_SPEC = [
-  /* 0 Pendek  */ H({ front: 6, side: -4, back: -40, lock: 9 }),
+  /* 0 Pendek  */ H({ front: -6, side: -16, back: -46, fw: 50, n: 22, lock: 17, vol: 1.17, flare: 0.13, sw: 0.1, ahoge: 1, bangs: [[-6, 0.2], [14, 0.18], [-26, 0.16], [32, 0.14], [-44, 0.12], [48, 0.11]] }),
   /* 1 Jabrik  */ H({ front: 4, side: -6, back: -36, n: 16, lock: 18, vol: 1.18, sw: 0.16, spikes: [[180, 34, 0.187], [150, 36, 0.18], [210, 36, 0.18], [120, 24, 0.158], [240, 24, 0.158], [165, 56, 0.158], [195, 56, 0.158], [135, 52, 0.144], [225, 52, 0.144], [95, 12, 0.144], [265, 12, 0.144], [80, 34, 0.13], [280, 34, 0.13], [180, 9, 0.144], [155, 6, 0.13], [205, 6, 0.13], [110, 49, 0.13], [250, 49, 0.13], [60, 56, 0.122], [300, 56, 0.122], [-25, 64, 0.115], [25, 64, 0.115], [0, 72, 0.108], [40, 44, 0.115], [-40, 44, 0.115]], bangs: [[-28, 0.13], [-8, 0.15], [12, 0.14], [32, 0.12], [-48, 0.1], [50, 0.1]] }),
   /* 2 Poni    */ H({ front: -4, side: -12, back: -46, n: 24, lock: 8, fw: 48 }),
   /* 3 Panjang */ H({ front: 2, side: -14, back: -38, fall: { len: 0.62, from: 62, to: 298, flare: 0.25, pitch: -18 } }),
@@ -188,7 +191,7 @@ function shellGeo(sp, R) {
     const edge = (base - lockLen * lk.tip) * DEG;
     const pp = edge + (pitch + Math.PI / 2) / Math.PI * (Math.PI / 2 - edge);          // spread the sphere from the edge to the crown
     const near = sm((pp - edge) / (32 * DEG));                                         // 0 at the edge -> 1 higher up
-    let r = 1.012 + (sp.vol - 1.012) * near;                                           // lock tips lie against the head
+    let r = 1.012 + (sp.vol - 1.012) * near + (sp.flare || 0) * (1 - near) * (0.6 + 0.4 * lk.tip) * (Math.cos(yaw) > 0.6 ? 0.25 : 1);   // lock tips lie against the head (or flick out: flare)
     r *= 1 + 0.06 * (lk.w - 0.5) * (1 - near * 0.5);                                  // each lock is a soft rounded ridge
     r *= 1 + 0.04 * sm(Math.sin(pp) * 1.4) * (Math.cos(yaw) < 0 ? 1.2 : 0.6);          // fuller crown and back
     if (sp.curls) r *= 1 + 0.04 * Math.sin(yaw * 7) * Math.sin(pp * 9);
@@ -269,6 +272,11 @@ export function animeHair(head, style, color, R) {
       const a = k / 5 * Math.PI * 2, lobe = piece(new THREE.SphereGeometry(r * 0.55, 18, 14), ballM, 0.007);
       lobe.position.copy(at).add(new THREE.Vector3(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.55, -r * 0.18)); lobe.scale.set(1.1, 0.8, 0.8); g.add(lobe);
     }
+  }
+  if (sp.ahoge) {
+    const a = headShape(dirOf(10 * DEG, 70 * DEG).multiplyScalar(R * 0.96), R);
+    const pts = [a, a.clone().add(new THREE.Vector3(0.01, 0.07, 0.0)), a.clone().add(new THREE.Vector3(0.04, 0.12, -0.03)), a.clone().add(new THREE.Vector3(0.08, 0.11, -0.07))];
+    g.add(piece(taper(pts, 0.035, 0.004, 10, 14, 0.2), lockM, 0.007));
   }
   for (const [y, len] of sp.bangs || []) {                       // spiky bangs pointing down over the forehead
     const d = dirOf(y * DEG, 38 * DEG), a = headShape(d.clone().multiplyScalar(R * 0.98), R);

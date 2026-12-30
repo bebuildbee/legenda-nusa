@@ -8,6 +8,7 @@ import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
 import { RO_BASE, palette, GLOVES } from "./ro_outfits.js";
 import { animateMount } from "./mounts.js";
+import { attachSpriteHead } from "./headsprite.js";
 
 // ---------------------------------------------------------------------
 // materials: cel shading + dark outline (inverted hull)
@@ -111,7 +112,7 @@ export function character(o = {}) {
   const headR = tuyul ? 0.34 : 0.27;
   const HK = TALL ? 0.9 : 1;                          // head scale (face, hair and hats scale with it)
   J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
-  if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
+  if (TALL) J.head.scale.set(HK * 0.78, HK * 1.02, HK * 0.9); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
   if (tuyul) headM.scale.set(1, 1.04, 0.97);
@@ -120,6 +121,7 @@ export function character(o = {}) {
   [-1, 1].forEach(s => J.head.add(part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02, 0, tuyul ? 1.1 : 0)));
   face(J.head, tuyul ? -1 : look.face, headR, female, o);
   if (!tuyul && o.hat !== "kerudung") animeHair(J.head, look.hair, o.hairColor || HAIR_COLORS[look.hairColor] || HAIR_COLORS[0], headR);
+  const head3D = J.head.children.slice().concat(J.neck.children.filter(c => c !== J.head));   // the modelled neck, head, face and hair (hats come after)
   hat(J.head, o, headR);
 
   // arms: shoulder -> elbow -> hand
@@ -277,7 +279,9 @@ export function character(o = {}) {
   // remember the rest rotation of each joint so poses add on top of it
   for (const k of Object.keys(J)) if (J[k]?.rotation) root.userData.anim.rest[k] = J[k].rotation.clone();
   root.userData.anim.hipsY = J.hips.position.y;
-  bakeAO(root, 1.5);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
+  bakeAO(root, 1.5);
+  // drawn heads from the player's sheets replace the modelled head on people (not on tuyul or when asked not to)
+  if (TALL && !o.modelHead && o.hat !== "kerudung") attachSpriteHead(root, J, female, head3D);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
   return root;
 }
 

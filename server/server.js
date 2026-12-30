@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
   }
   // painted art (weapon textures and later icons): only plain file names inside the art folder
   // a picture missing from this laptop's copy (not updated yet) is loaded from the GitHub Pages copy instead
-  const art = url.match(/^\/art\/(weapons|icons|brand|skills)\/([a-z0-9_-]+)\.png$/);
+  const art = url.match(/^\/art\/(weapons|icons|brand|skills|heads)\/([a-z0-9_-]+)\.png$/);
   if (art) {
     const f = path.join(path.dirname(GAME_PAGE || DIR), "art", art[1], art[2] + ".png");
     if (fs.existsSync(f)) { res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "max-age=86400" }); return fs.createReadStream(f).pipe(res); }
