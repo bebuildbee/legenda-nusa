@@ -712,7 +712,7 @@ function pick(ev) {
   ray.setFromCamera(mouse, camera);
   const objs = entities.filter(e => (e.type !== "monster" || e.hp > 0) && e.obj.visible).map(e => e.obj);
   if (player.cast && SKILLS[player.cast].target === "ally") objs.push(player.obj);
-  const hit = ray.intersectObjects(objs, true)[0];
+  const hit = ray.intersectObjects(objs, true).find(h => Number.isFinite(h.distance));   // a broken mesh can report NaN hits
   if (hit) {
     let o = hit.object;
     while (o && !o.userData.entity) o = o.parent;
@@ -5001,7 +5001,7 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { pick, ray, get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
 
 // ---------- new version notice: GitHub Pages carries version.json; 2 minutes after an update is uploaded, a button at the top offers a reload
 (() => {

@@ -73,7 +73,8 @@ function build(id) {
 }
 export function artHat(head, id, r) {
   const F = HAT3D[id], { geo, mat } = build(id), m = new THREE.Mesh(geo, mat), g = new THREE.Group();
-  m.castShadow = true; g.add(m); head.add(g); g.rotation.set(-F.t, F.ry || 0, 0); g.position.x = (F.x || 0) * r;
+  m.castShadow = true; m.raycast = () => {};          // clicks go to the wearer's body, not the hat
+  g.add(m); head.add(g); g.rotation.set(-F.t, F.ry || 0, 0); g.position.x = (F.x || 0) * r;
   const place = J => {                                       // the mesh is 1 tall, J.W wide and J.D deep, bottom at 0, centred in x and z
     const k = F.w * r / J.W; m.scale.set(k, k * F.sy, k);
     if (F.face) m.position.set(0, F.y * r - 0.5 * k * F.sy, F.z * r - J.D * k / 2); else m.position.set(0, F.y * r, F.z * r);
