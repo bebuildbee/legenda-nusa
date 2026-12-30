@@ -106,7 +106,7 @@ export function tree(s = 1, o = {}) {
   }
   crowns.push([x, y + 0.9 * s, z, 1.35], [x + rr(-0.4, 0.4) * s, y + 1.7 * s, z + rr(-0.4, 0.4) * s, 1.0]);
   const greens = o.greens || ["#3f7f34", "#4c8f3c", "#5a9e45", "#356d2e"];
-  if (o.dead) { const g0 = new THREE.Group(); g0.add(b.mesh()); return g0; }
+  if (o.dead) { const g0 = new THREE.Group(); g0.add(b.mesh()); { const _o = g0; _o.userData.block = true; return _o; } }
   if (o.flowers) crowns.forEach(([cx, cy, cz, r]) => { for (let k = 0; k < 6; k++) b.add(new THREE.IcosahedronGeometry(0.12 * s, 0), o.flowers, M4(cx + rr(-1, 1) * r * s, cy + rr(0, 0.8) * r * s, cz + rr(-1, 1) * r * s)); });
   crowns.forEach(([cx, cy, cz, r], i) => {
     const leaf = lumpy(r * s, 2, 0.16);
@@ -117,7 +117,7 @@ export function tree(s = 1, o = {}) {
   });
   const g = new THREE.Group();
   g.add(b.mesh());
-  return g;
+  { const _o = g; _o.userData.block = true; return _o; }
 }
 
 // ---------------------------------------------------------------------
@@ -171,7 +171,7 @@ export function palm(h = 5) {
   }
   const g = new THREE.Group();
   g.add(trunk.mesh(), leaves.mesh(vcMatLeaf));
-  return g;
+  { const _o = g; _o.userData.block = true; return _o; }
 }
 
 // ---------------------------------------------------------------------

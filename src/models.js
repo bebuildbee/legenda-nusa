@@ -402,7 +402,7 @@ export function tugu() {
   g.add(mesh(new THREE.CylinderGeometry(0.45, 0.7, 3.6, 8), mat("#f2ede2"), 0, 3.9, 0));
   g.add(mesh(new THREE.ConeGeometry(0.5, 1.4, 8), mat("#d8b04a", { metalness: .4, roughness: .4 }), 0, 6.4, 0));
   g.add(mesh(sphere(0.25), mat("#e6c25a", { metalness: .5, roughness: .3, emissive: "#6b4a10", emissiveIntensity: .3 }), 0, 7.25, 0));
-  return g;
+  { const _o = g; _o.userData.block = true; return _o; }
 }
 
 export function gubuk() {

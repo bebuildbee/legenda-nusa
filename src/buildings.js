@@ -170,7 +170,7 @@ export function sumur() {
   b.add(cyl(0.08, 0.08, 1.6, 6), woodDark, M4(0, 2.0, 0, 0, 0, Math.PI / 2));
   b.add(cyl(0.12, 0.1, 0.22, 8), "#8a6a3a", M4(0.2, 1.5, 0));
   gableRoof(b, 1.8, 1.2, 0.6, 2.35, "#9c4a2a", 0.2);
-  return one(b);
+  { const _o = one(b); _o.userData.pass = true; return _o; }
 }
 
 // ---------- gapura candi bentar (split gate) ----------
@@ -185,7 +185,7 @@ export function gapura(w = 6) {
     }
     b.add(new THREE.ConeGeometry(0.3, 0.6, 4), "#c9b892", M4(x, 4.95, 0, 0, Math.PI / 4, 0));
   }
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 
 // ---------- small props ----------
@@ -198,7 +198,7 @@ export function gerobak() {           // food cart
   b.add(new THREE.TorusGeometry(0.35, 0.06, 6, 14), "#2a2a2a", M4(0, 0.4, 0.5));
   b.add(new THREE.TorusGeometry(0.35, 0.06, 6, 14), "#2a2a2a", M4(0, 0.4, -0.5));
   b.add(cyl(0.18, 0.16, 0.3, 10), "#cfd6dd", M4(-0.4, 1.6, 0));
-  return one(b);
+  { const _o = one(b); _o.userData.pass = true; return _o; }
 }
 export function benchTree() {         // banyan tree with a stone bench ring (town square)
   const b = new Builder();
@@ -213,7 +213,7 @@ export function benchTree() {         // banyan tree with a stone bench ring (to
     b.add(lumpy(rr(1.4, 1.9), 2, 0.15), greens[i % 4], M4(Math.cos(a) * r, rr(4.2, 5.4), Math.sin(a) * r, 0, 0, 0, 1, 0.75, 1), jitter(0.22, 0.25));
   }
   b.add(new THREE.TorusGeometry(1.9, 0.28, 6, 20), stone, M4(0, 0.3, 0, Math.PI / 2), jitter(0.1));
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 export function lamp() {
   const b = new Builder();
@@ -231,7 +231,7 @@ export function boat() {
   for (const s of [-1, 1]) b.add(cyl(0.04, 0.04, 2.6, 5), "#e8e0c8", M4(0, 0.9, s * 1.2, Math.PI / 2));   // outriggers
   for (const s of [-1, 1]) b.add(cyl(0.07, 0.07, 3.2, 6), "#9b7a50", M4(0, 0.6, s * 2.4, 0, 0, Math.PI / 2));
   b.add(new THREE.ConeGeometry(0.12, 0.5, 5), "#e8443a", M4(2.5, 0.9, 0, 0, 0, -1.3));
-  return one(b);
+  { const _o = one(b); _o.userData.pass = true; return _o; }
 }
 export function bambooClump(n = 7, h = 7) {
   const b = new Builder();
@@ -249,7 +249,7 @@ export function bambooClump(n = 7, h = 7) {
       b.add(new THREE.ConeGeometry(0.12, 0.9, 3), "#6a9a3a", M4(x + lean * ly * 0.3 + Math.cos(la) * 0.4, ly, z + Math.sin(la) * 0.4, rr(1, 1.6), la, 0, 1, 1, 0.3), jitter(0.2));
     }
   }
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 export function lavaRock(s = 1) {
   const b = new Builder();
@@ -299,7 +299,7 @@ export function stupa(s = 1) {
   b.add(new THREE.SphereGeometry(0.85 * s, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), "#8d877a", M4(0, 0.5 * s, 0), jitter(0.12));
   b.add(box(0.4 * s, 0.3 * s, 0.4 * s), "#7d776a", M4(0, 1.45 * s, 0));
   b.add(new THREE.ConeGeometry(0.16 * s, 0.9 * s, 8), "#7d776a", M4(0, 2.0 * s, 0));
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 export function brokenStatue() {
   const b = new Builder();
@@ -365,7 +365,7 @@ export function furniture(kind = 0) {
     b.add(box(0.6, 0.6, 0.6), "#7a5e3e", M4(0.1, 1.1, 0.05, 0, 0.4, 0), jitter(0.12));
     b.add(box(0.6, 1.2, 0.06), "#9ab0b8", M4(0.9, 0.9, 0, 0, 0, 0.15));
   }
-  return one(b);
+  { const _o = one(b); _o.userData.pass = true; return _o; }
 }
 export function nisan(kind = 0) {         // grave: mound + headstone
   const b = new Builder();
@@ -385,7 +385,7 @@ export function meru(tiers = 3) {           // Balinese pagoda shrine with stack
     b.add(cyl(0.25, 0.25, 0.3, 6), "#7a5634", M4(0, y + 0.35, 0));
   }
   b.add(new THREE.ConeGeometry(0.2, 0.6, 6), "#d9b25a", M4(0, 2.3 + tiers * 0.7 + 0.1, 0));
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 
 // ================================================================ city buildings (one region each)
@@ -438,7 +438,7 @@ export function pier(len = 12) {
   for (let z = -len / 2 + 0.6; z <= len / 2; z += 2) for (const x of [-1.2, 1.2]) b.add(cyl(0.13, 0.15, 1.6), woodDark, M4(x, 0.2, z));
   for (let z = -len / 2; z <= len / 2; z += 0.5) b.add(box(2.62, 0.02, 0.06), "#6a4e30", M4(0, 0.7, z));
   for (const x of [-1.2, 1.2]) b.add(cyl(0.1, 0.1, 1.0, 6), "#5a3c22", M4(x, 1.1, len / 2 - 0.3));
-  return one(b);
+  { const _o = one(b); _o.userData.pass = true; return _o; }
 }
 // ---------- fish drying rack ----------
 export function fishRack() {
@@ -478,7 +478,7 @@ export function totem(h = 4) {
     b.add(box(0.4, 0.06, 0.06), "#b8322a", M4(0, y - 0.18, 0.46));
   }
   b.add(new THREE.ConeGeometry(0.5, 0.7, 6), "#f2c230", M4(0, h + 0.3, 0));
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 // ---------- bale: Balinese open pavilion with high thatch roof (Puri Dewata) ----------
 export function bale(s = 4.5) {
@@ -520,7 +520,7 @@ export function megalith() {
   for (const x of [-1, 1]) for (const z of [-0.6, 0.6]) b.add(box(0.5, 1.0, 0.5), "#8d877a", M4(x, 0.5, z), jitter(0.1));
   b.add(box(3.0, 0.4, 2.0), "#a29c8e", M4(0, 1.2, 0), jitter(0.12));
   b.add(box(0.6, 1.1, 0.25), "#9a9486", M4(0, 1.95, -0.8), jitter(0.12));
-  return one(b);
+  { const _o = one(b); _o.userData.block = true; return _o; }
 }
 // ---------- gerbang ghoib: the spirit gate, a dark stone gapura around a glowing veil ----------
 export function ghoibGate() {

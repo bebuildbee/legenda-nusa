@@ -312,11 +312,14 @@ function freeSpot(area, free, r) {
   }
   return [area.x, area.z];
 }
+// What blocks walking: fences, trees, walls (buildings, dungeon walls) and pillars. Everything else on the ground
+// (rocks, bushes, stumps, carts, boats, wells, piers, furniture) is walked through by players and monsters alike,
+// so nothing gets stuck on it; those still count when placing things on the map (pass: true).
 function addObstacle(obj, x, z, r, rotY = 0) {
   obj.position.set(x, 0, z);
   obj.rotation.y = rotY;
   world.add(obj);
-  if (r) obstacles.push({ x, z, r });
+  if (r) obstacles.push({ x, z, r, pass: !obj.userData.block });
   return obj;
 }
 
@@ -329,7 +332,7 @@ function addSolid(obj, x, z, w, d, rot = 0) {
   const n = Math.max(1, Math.ceil((long - short) / r) + 1);
   for (let i = 0; i < n; i++) {
     const t = n === 1 ? 0 : -((long - short) / 2) + i * ((long - short) / (n - 1));
-    obstacles.push({ x: x + along[0] * t, z: z + along[1] * t, r: r * 0.95 });
+    obstacles.push({ x: x + along[0] * t, z: z + along[1] * t, r: r * 0.95, pass: !!obj.userData.pass });
   }
   return obj;
 }
@@ -539,9 +542,13 @@ function removeEntity(e) {
   if (player.target === e) player.target = null;
 }
 
-function blocked(x, z, r) {
+function blocked(x, z, r) {                      // for placing things: every obstacle counts
   if (Math.abs(x) > bounds.x || Math.abs(z) > bounds.z) return true;
   return obstacles.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2);
+}
+function moveBlocked(x, z, r) {                  // for walking: only fences, trees, walls and pillars
+  if (Math.abs(x) > bounds.x || Math.abs(z) > bounds.z) return true;
+  return obstacles.some(o => !o.pass && (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2);
 }
 
 let lastMusicMap = null, stepT = 0, bossMusicT = 0;
@@ -603,7 +610,7 @@ function loadMap(id, pos) {
   save();
   snapMinimap();
   if (NET.on) NET.send({ t: "enter", map: id, x: pos[0], z: pos[1], run: P.run?.runId || null, app: appearance(),
-    info: { bounds, obstacles: obstacles.map(o => ({ x: +o.x.toFixed(2), z: +o.z.toFixed(2), r: +o.r.toFixed(2) })), spawns: m.local ? [] : m.spawns,
+    info: { bounds, obstacles: obstacles.filter(o => !o.pass).map(o => ({ x: +o.x.toFixed(2), z: +o.z.toFixed(2), r: +o.r.toFixed(2) })), spawns: m.local ? [] : m.spawns,
             dungeon: m.dungeon || null, floor: m.floor || 0, last: !!m.last, avoid: m.dungeon ? pos : null } });
 }
 
@@ -1388,7 +1395,7 @@ function stepBack(m, d) {
   const dir = me.position.clone().sub(m.obj.position); dir.y = 0;
   if (dir.length() < 0.01) return;
   const to = me.position.clone().add(dir.setLength(d));
-  if (!blocked(to.x, to.z, 0.45)) player.nudge = { from: me.position.clone(), to, t: 0, dur: 0.18 };
+  if (!moveBlocked(to.x, to.z, 0.45)) player.nudge = { from: me.position.clone(), to, t: 0, dur: 0.18 };
 }
 
 // small camera shake for heavy hits
@@ -2309,9 +2316,9 @@ function moveToward(obj, tx, tz, speed, dt, r = 0.45) {
   const step = Math.min(dist, speed * dt);
   const nx = obj.position.x + (dx / dist) * step, nz = obj.position.z + (dz / dist) * step;
   obj.rotation.y = Math.atan2(dx, dz);
-  if (!blocked(nx, nz, r)) { obj.position.x = nx; obj.position.z = nz; }
-  else if (!blocked(nx, obj.position.z, r)) obj.position.x = nx;        // slide along walls
-  else if (!blocked(obj.position.x, nz, r)) obj.position.z = nz;
+  if (!moveBlocked(nx, nz, r)) { obj.position.x = nx; obj.position.z = nz; }
+  else if (!moveBlocked(nx, obj.position.z, r)) obj.position.x = nx;    // slide along walls
+  else if (!moveBlocked(obj.position.x, nz, r)) obj.position.z = nz;
   else return true;                                                     // stuck
   return dist - step < 0.05;
 }
@@ -4600,4 +4607,4 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
