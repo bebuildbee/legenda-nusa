@@ -255,7 +255,7 @@ export function character(o = {}) {
   // weapon in hand
   if (o.weapon) {
     const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w; };
-    if (o.hand === "left") put(J.lHand);
+    if (o.hand === "left") { const w = put(J.lHand); if ((o.weaponKind || o.weapon) === "busur") J.bow = w; }
     else {
       const w = put(J.rHand);
       if (o.hand === "both") put(J.lHand);
@@ -922,4 +922,15 @@ export function animateRig(obj, dt, s) {
     }
     if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
   }
+  // a bow always stands upright, its belly toward where the body faces and the string toward the archer, whatever the arm does
+  if (J.bow) {
+    if (s.dead) J.bow.quaternion.identity();
+    else {
+      obj.updateMatrixWorld(true);
+      J.lHand.getWorldQuaternion(_bq1); obj.getWorldQuaternion(_bq2);
+      _bq2.multiply(_bq3.setFromEuler(_be.set(0, 0, s.sit ? 1.3 : 0)));      // sitting: laid across the lap
+      J.bow.quaternion.copy(_bq1.invert().multiply(_bq2));
+    }
+  }
 }
+const _bq1 = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bq3 = new THREE.Quaternion(), _be = new THREE.Euler();
