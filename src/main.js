@@ -80,7 +80,7 @@ var uiScale = 1;
 const uz = px => Math.round(px / (uiScale || 1));   // a screen position for an element drawn at the Display size zoom
 const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
-import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS } from "./rig.js";
+import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS, EYE_NAMES, EYE_COLORS } from "./rig.js";
 import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
 import * as M from "./models.js";
@@ -641,7 +641,11 @@ function charFromApp(app) {
                           sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
-  if (app.mount && MOUNTS[app.mount]) {                   // the rider sits on the mount; the rig lifts the hips (rig.js)
+  if (app.mount) {                                        // Tunggang Arwah (Spirit Ride): the character floats in the air (rig.js)
+    obj.userData.spirit = true;
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: "#5ab8ff", transparent: true, opacity: 0.3, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; glow.userData.noFlash = true; glow.raycast = () => {}; obj.add(glow); obj.userData.spiritGlow = glow;
+  } else if (false && app.mount && MOUNTS[app.mount]) {
     const MT = MOUNTS[app.mount], mob = MT.make({ saddle: true }), k = (MT.scale || 1) / (obj.scale.x || 1);
     mob.scale.setScalar(k); mob.position.set(0, 0, (MT.z || 0) * k);
     mob.traverse(o => { o.userData.mountPart = true; });
@@ -981,7 +985,7 @@ addEventListener("keyup", ev => { if (ev.key === "Alt") ev.preventDefault(); });
 
 function toggleSit() {
   if (player.dead) return;
-  if (P.riding && !player.sitting) return log("Turun dulu dari tunggangan untuk duduk. (Step down from your mount to sit.)", "sys");
+  if (P.riding && !player.sitting) return log("Turun dulu ke tanah untuk duduk. (Land first to sit down.)", "sys");
   player.sitting = !player.sitting;
   player.dest = null; player.target = null;
   log(player.sitting ? "Kamu duduk. (Sitting: faster recovery.)" : "Kamu berdiri. (Standing up.)", "sys");
@@ -2072,8 +2076,8 @@ function statusList() {
     const extra = id === "berkah" ? `+${b.lv} STR, DEX and INT` : b.hide ? "Monsters cannot see you. Attacking or using a skill ends it." : bonusText(b.bonus);
     L.push([id, base && ITEMS[base] ? icI(base) : sk ? icS(id) : `<span class="sq">✨</span>`, b.t, name, [desc, extra && !base && extra !== desc ? `<span class="muted">Now: ${extra}</span>` : ""].filter(Boolean).join("<br>"), bad || !!b.debuff]);
   }
-  if (P?.riding) L.push(["riding", `<span class="sq st-emoji">${P.riding === "kuda_sembrani" ? "🐎" : "🐅"}</span>`, null, `Riding ${MONSTERS[P.riding]?.name || ""}`,
-    "+25% walking speed. Attacks are slower until you train Cavalier Mastery. Use the riding skill again to step down.", false]);
+  if (P?.riding) L.push(["riding", `<span class="sq st-emoji">👻</span>`, null, "Spirit Ride",
+    "Floating on spirit power: +25% movement speed. Attacks are slower until you train Cavalier Mastery. Use Spirit Ride again to land.", false]);
   if (player.safeT > 0 && !Object.values(player.buffs || {}).some(b => b.hide)) L.push(["safe", `<span class="sq st-emoji">🛡️</span>`, player.safeT, "Protected", "You just got back up: monsters leave you alone for a few seconds.", false]);
   return L;
 }
@@ -3517,6 +3521,8 @@ let onlineNew = false;
 // character customisation (title screen and Salon Mbak Ayu)
 // =====================================================================
 function renderCreator(box, look, onChange) {
+  if (look.eye == null) look.eye = 0;
+  if (look.eyeColor == null) look.eyeColor = 0;
   const row = (label, inner) => `<div class="cr-row"><span>${label}</span>${inner}</div>`;
   const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${getLang() === "en" ? en[look[key]] : getLang() === "id" ? list[look[key]] : `${list[look[key]]}<br><small class="muted">${en[look[key]]}</small>`}</b><button data-next="${key}">›</button></div>`;
   box.innerHTML =
@@ -3524,14 +3530,17 @@ function renderCreator(box, look, onChange) {
     row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN)) +
     row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" style="background:${c}"></button>`).join("")}</div>`) +
     row("Wajah<br><small class='muted'>Face</small>", pick("face", FACES, FACES_EN)) +
+    row("Mata<br><small class='muted'>Eyes</small>", `<div class="cr-pick"><button data-prev="eye">‹</button><b>${String(look.eye + 1).padStart(2, "0")} · ${EYE_NAMES[look.gender === "f" ? "f" : "m"][look.eye]}</b><button data-next="eye">›</button></div>`) +
+    row("Warna mata<br><small class='muted'>Eye colour</small>", `<div class="swatches">${EYE_COLORS.map((c, i) => `<button class="sw ${look.eyeColor === i ? "on" : ""}" data-ec="${i}" style="background:radial-gradient(circle at 40% 35%, #fff8 0 12%, ${c} 30%, #0006 100%)"></button>`).join("")}</div>`) +
     row("Kulit<br><small class='muted'>Skin</small>", `<div class="swatches">${SKINS.map((c, i) => `<button class="sw ${look.skin === i ? "on" : ""}" data-sk="${i}" style="background:${c}"></button>`).join("")}</div>`);
-  const counts = { hair: HAIR_STYLES.length, face: FACES.length };
+  const counts = { hair: HAIR_STYLES.length, face: FACES.length, eye: 10 };
   const changed = () => { renderCreator(box, look, onChange); onChange(look); };
   box.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { if (look.gender !== b.dataset.g) { look.gender = b.dataset.g; changed(); } });
   box.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const k = b.dataset.prev; look[k] = (look[k] - 1 + counts[k]) % counts[k]; changed(); });
   box.querySelectorAll("[data-next]").forEach(b => b.onclick = () => { const k = b.dataset.next; look[k] = (look[k] + 1) % counts[k]; changed(); });
   box.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { look.hairColor = +b.dataset.hc; changed(); });
   box.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => { look.skin = +b.dataset.sk; changed(); });
+  box.querySelectorAll("[data-ec]").forEach(b => b.onclick = () => { look.eyeColor = +b.dataset.ec; changed(); });
 }
 
 const SALON_PRICE = 500;
@@ -3899,8 +3908,8 @@ function toggleMount(kind) {
   if (player.dead) return;
   standUp();
   P.riding = P.riding ? null : kind;
-  log(P.riding ? `Kamu menunggang ${MONSTERS[kind]?.name || kind}. (Riding: faster walking.)` : "Kamu turun dari tunggangan. (You step down.)", "sys");
-  fx.sparkles(player.obj, "#fff2a0", 16, 1); sfx("buff");
+  log(P.riding ? "Tunggang Arwah: kamu melayang di udara. (Spirit Ride: you float in the air, moving faster.)" : "Kamu turun ke tanah. (You land.)", "sys");
+  fx.sparkles(player.obj, "#9fe8ff", 22, 1.3); sfx("buff");
   rebuildPlayerKeepPos(); updateHud(); renderOpenWindows(); save();
 }
 function healSelf(amt) {

@@ -111,7 +111,7 @@ const PHRASE_EN = [
   ["Senjata", "Weapons"], ["Kepala Atas", "Upper Headgear"], ["Kepala Tengah", "Mid Headgear"], ["Kepala Bawah", "Lower Headgear"],
   ["Pesisir Jawa", "Java Coast"], ["Kerajaan Jawa", "Javanese Kingdom"], ["Tanah Sumatera", "Sumatra Highlands"], ["Tanah Bali", "Bali"], ["Pulau Timur", "Eastern Isles"],
   ["Pak Nelayan Tua", "Old Fisherman"], ["Pak Dayak Muda", "Young Dayak"], ["Jelajahi Legenda. Ukir Takdirmu.", "Explore the Legend. Carve Your Fate."],
-  ["Laki-laki", "Male"], ["Perempuan", "Female"], ["Jenis kelamin", "Gender"],
+  ["Warna mata", "Eye colour"], ["Mata", "Eyes"], ["Laki-laki", "Male"], ["Perempuan", "Female"], ["Jenis kelamin", "Gender"],
 ];
 // whole sentences that only exist in Indonesian
 const TEMPL_EN = [

@@ -1,7 +1,8 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
-import { headGeo, faceMesh, animeHair, headShape } from "./anime.js";
+import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS } from "./anime.js";
+export { EYE_NAMES, EYE_COLORS } from "./anime.js";
 import { paint, outlineMat, inflate, limb, smoothLathe, bakeAO } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
@@ -362,8 +363,9 @@ function face(head, style, r, female, o) {
     { ew: 1, eh: 0.75, tilt: 0.1, brow: -0.1, mouth: "flat", lid: true }, // Dingin
     { ew: 1.15, eh: 1.4, tilt: 0, brow: -0.15, mouth: "open" },  // Semangat
   ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
-  const irisC = o.eyeColor || ["#7a4a22", "#2f4f8a", "#8a5a2a", "#5a3a22", "#2f6a4a", "#9a3a22"][style] || "#7a4a22";
-  head.add(faceMesh(r, P, irisC, female, o.skinColor || SKINS[(o.look || {}).skin ?? 2]));
+  const lk = o.look || {};
+  const irisC = o.eyeColor || (lk.eyeColor != null ? EYE_COLORS[lk.eyeColor] : null) || ["#7a4a22", "#2f4f8a", "#8a5a2a", "#5a3a22", "#2f6a4a", "#9a3a22"][style] || "#7a4a22";
+  head.add(faceMesh(r, { ...P, eyeStyle: lk.eye ?? 0 }, irisC, female, o.skinColor || SKINS[lk.skin ?? 2]));
   if (o.mask) {                                     // cloth over the nose and mouth, tied behind (assassin)
     const g = new THREE.SphereGeometry(r * 1.035, 40, 20, Math.PI / 2 - 1.45, 2.9, Math.PI * 0.6, Math.PI * 0.27), p = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); headShape(v, r); p.setXYZ(i, v.x, v.y, v.z); }
@@ -864,6 +866,19 @@ export function animateRig(obj, dt, s) {
       if (Array.isArray(h[k])) target[k] = (target[k] || [0, 0, 0]).map((v, i) => v + h[k][i]);
       else target[k] = (target[k] || 0) + h[k];
     }
+  }
+  // Tunggang Arwah (Spirit Ride): floating upright in the air, legs together with one knee a little bent, toes down,
+  // arms hanging a little away from the body; a slow bob, and leaning into the direction of travel when moving
+  if (obj.userData.spirit && !s.dead && !s.sit) {
+    const bob = Math.sin(A.t * 1.6) * 0.07, lean = s.moving ? 0.28 : 0;
+    Object.assign(target, {
+      hips: [lean, 0, 0], spine: [lean * 0.2 + 0.02, 0, 0], neck: [-lean * 0.3, 0, 0], head: [-lean * 0.4 + 0.04, Math.sin(A.t * 0.37) * 0.12, 0],
+      lHip: [0.06 + (s.moving ? 0.15 : 0), 0, -0.03], rHip: [-0.1 + (s.moving ? 0.22 : 0), 0, 0.03], lKn: [0.12, 0, 0], rKn: [0.42 + (s.moving ? 0.2 : 0), 0, 0],
+    });
+    if (!s.action && !(J.weapon && s.combat)) Object.assign(target, { lSh: [0.05 + Math.sin(A.t * 1.6) * 0.03, 0, -0.2], rSh: [0.05 + Math.sin(A.t * 1.6 + 0.5) * 0.03, 0, 0.2], lEl: [-0.18, 0, 0], rEl: [-0.18, 0, 0] });
+    target.y = 0.55 + bob;
+    const glow = obj.userData.spiritGlow;
+    if (glow) { glow.material.opacity = 0.26 + 0.1 * Math.sin(A.t * 3.2); glow.scale.setScalar(1 + 0.08 * Math.sin(A.t * 1.6)); }
   }
   // riding: astride the saddle, thighs hugging the sides, feet in the stirrups; the mount trots under you
   const MT = obj.userData.mount;
