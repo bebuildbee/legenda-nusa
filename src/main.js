@@ -1951,9 +1951,9 @@ function renderWin(id) {
     if (invSel && P.inv[invSel]) {
       const it = ITEMS[invSel];
       const usable = ["heal", "use", ...WEARABLE].includes(it.type);
-      const label = it.type === "heal" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
+      const label = it.type === "heal" || it.type === "use" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
       html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Ruple</span>
-        <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
+        <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" || it.type === "use" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
     } else html += `<div class="detail muted">Klik barang untuk detail, klik dua kali untuk pakai. (Click: details · double-click: use / wear.)</div>`;
   } else if (id === "equipWin") {
     const row = (slot, label) => { const e = P.equip[slot];
@@ -2692,6 +2692,8 @@ function updateLabels() {
     e.label.style.left = ((v3.x + 1) / 2) * innerWidth + "px";
     e.label.style.top = ((1 - v3.y) / 2) * innerHeight + "px";
     if (e.type === "monster") {
+      const onMe = NET.on && e.netId ? !!e.combat && e.combat === NET.id : e.target === "player";   // this monster is after you
+      if (onMe !== !!e.aggroMe) { e.aggroMe = onMe; e.label.classList.toggle("aggro", onMe); }
       const bar = e.label.querySelector(".mhp");
       bar.style.visibility = e.hp < e.maxHp ? "visible" : "hidden";
       bar.firstChild.style.width = (e.hp / e.maxHp) * 100 + "%";

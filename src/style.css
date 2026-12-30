@@ -532,3 +532,4 @@ body.titling #statusBar, body.titling #statusTip { display: none !important; }
   box-shadow: 0 4px 14px #0007; cursor: pointer; animation: updPop .4s ease-out, updPulse 2s ease-in-out .4s infinite; }
 @keyframes updPop { from { transform: translate(-50%, -40px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @keyframes updPulse { 50% { box-shadow: 0 4px 22px #f2c24aaa; } }
+.lbl.aggro::before { content: "!"; display: inline-block; margin-right: 3px; color: #ff4b3a; font-weight: 900; font-size: 13px; text-shadow: 0 0 4px #000, 0 0 2px #000; }

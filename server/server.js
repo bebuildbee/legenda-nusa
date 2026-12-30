@@ -145,7 +145,7 @@ function spawn(inst, kind, xr, zr, quiet = false) {
   do { x = rand(xr[0], xr[1]); z = rand(zr[0], zr[1]); tries++; }
   while ((blocked(inst, x, z, 0.6) || (avoid && !def.boss && Math.hypot(x - avoid[0], z - avoid[1]) < 11)) && tries < 40);
   const m = { id: nextId++, kind, def, x, z, ry: rand(0, 6.28), hp: def.hp, maxHp: def.hp, home: { x, z }, range: [xr, zr],
-              target: null, dest: null, wait: rand(1, 4), atkT: 0, mv: false, dmgBy: new Map(), cursed: 0, slamT: def.slam?.every, dirty: true };
+              target: null, dest: null, wait: rand(1, 4), atkT: 0, mv: false, dmgBy: new Map(), hate: new Map(), tauntT: 0, cursed: 0, slamT: def.slam?.every, dirty: true };
   inst.monsters.set(m.id, m);
   if (!quiet) toInst(inst, { t: "mspawn", m: monsterView(m) });
   if (def.fieldBoss && !inst.runId) {
@@ -171,26 +171,46 @@ setInterval(() => {
     for (const m of inst.monsters.values()) tickMonster(inst, m, alive);
     inst.respawn = inst.respawn.filter(r => { r.t -= TICK; if (r.t <= 0) { spawn(inst, r.kind, r.xr, r.zr); return false; } return true; });
     const list = [];
-    for (const m of inst.monsters.values()) if (m.dirty) { m.dirty = false; list.push([m.id, +m.x.toFixed(2), +m.z.toFixed(2), +m.ry.toFixed(2), m.mv ? 1 : 0, m.target ? 1 : 0]); }
+    for (const m of inst.monsters.values()) if (m.dirty) { m.dirty = false; list.push([m.id, +m.x.toFixed(2), +m.z.toFixed(2), +m.ry.toFixed(2), m.mv ? 1 : 0, m.target || 0]); }
     if (list.length) toInst(inst, { t: "ms", l: list });
     const pl = [...inst.players].filter(c => c.moved).map(c => { c.moved = false; return [c.id, c.x, c.z, c.ry, c.mv]; });
     if (pl.length) toInst(inst, { t: "ps", l: pl });
   }
 }, TICK * 1000);
 
+function addHate(m, cid, amt) { if (!m.def.dummy) m.hate.set(cid, (m.hate.get(cid) || 0) + amt); }
+// a heal or buff on a player angers every monster fighting that player at the one who cast it
+function supportHate(inst, from, to, amt) {
+  for (const m of inst.monsters.values()) if (m.target === to.id && dist(m, from) < 15) addHate(m, from.id, amt);
+}
 function tickMonster(inst, m, alive) {
   const d = m.def;
   if (m.stun > 0) { m.stun -= TICK; if (m.mv) { m.mv = false; m.dirty = true; } return; }
   const speedK = m.cursed > 0 ? 0.45 : 1;
   if (m.cursed > 0) m.cursed -= TICK;
   m.atkT -= TICK * (m.cursed > 0 ? 0.6 : 1);
+  // aggro: every player builds hate on this monster (damage, provoking, healing or buffing whoever it fights);
+  // it goes after the one with the most hate, and only switches when someone passes its current target by 20%
+  if (m.tauntT > 0) m.tauntT -= TICK;
+  for (const [cid, h] of m.hate) {
+    const c = clients.get(cid);
+    if (!c || c.dead || c.inst !== inst || dist(m, c) > 22) { m.hate.delete(cid); continue; }
+    m.hate.set(cid, h * (1 - 0.02 * TICK));                            // slowly forgets
+  }
   let target = m.target && clients.get(m.target);
-  if (target && (target.dead || target.inst !== inst || dist(m, target) > 22)) { m.target = null; target = null; m.dirty = true; }
+  if (target && !m.hate.has(target.id) && (target.dead || target.inst !== inst || dist(m, target) > 22)) target = null;
+  if (!(m.tauntT > 0) || !target) {
+    let best = null, bh = 0;
+    for (const [cid, h] of m.hate) if (h > bh) { bh = h; best = clients.get(cid); }
+    const cur = target ? m.hate.get(target.id) || 0 : 0;
+    if (best && (!target || (best !== target && bh > cur * 1.2))) target = best;
+  }
   if (!target && d.aggressive) {
     let best = null, bd = d.sight || 6;
     for (const c of alive) { const dd = dist(m, c); if (dd < bd) { bd = dd; best = c; } }
-    if (best) { m.target = best.id; target = best; }
+    if (best) { target = best; addHate(m, best.id, 1); }
   }
+  if ((target?.id || null) !== m.target) { m.target = target?.id || null; m.dirty = true; }
   const wasMv = m.mv;
   m.mv = false;
   if (target && d.coward && m.hp < m.maxHp * 0.3) {
@@ -407,16 +427,16 @@ function handle(c, msg) {
       const dmg = clamp(Math.round(+msg.dmg || 0), 0, 999999);
       m.hp -= dmg;
       m.dmgBy.set(c.id, (m.dmgBy.get(c.id) || 0) + dmg);
-      if (!m.target || !clients.get(m.target)) m.target = c.id;
+      addHate(m, c.id, dmg + 5);
       m.dirty = true;
       // assist monsters of the same kind nearby join in
-      for (const o of inst.monsters.values()) if (o !== m && o.kind === m.kind && o.def.assist && !o.target && dist(o, m) < 10) o.target = c.id;
+      for (const o of inst.monsters.values()) if (o !== m && o.kind === m.kind && o.def.assist && dist(o, m) < 10) addHate(o, c.id, o.target ? 2 : dmg + 5);
       toInst(inst, { t: "mhit", id: m.id, hp: Math.max(0, m.hp), dmg, by: c.id, crit: !!msg.crit });
       if (m.hp <= 0) killMonster(inst, m);
       return;
     }
     case "mheal": { const m = c.inst?.monsters.get(msg.id); if (m) { m.hp = Math.min(m.maxHp, m.hp + clamp(+msg.amt || 0, 0, 99999)); toInst(c.inst, { t: "mhit", id: m.id, hp: m.hp, dmg: 0, by: c.id }); } return; }
-    case "stun": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { m.stun = clamp(+msg.sec || 0, 0, 8); if (!m.target) m.target = c.id; } return; }
+    case "stun": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { m.stun = clamp(+msg.sec || 0, 0, 8); addHate(m, c.id, 20); } return; }
     case "tame": {
       const inst = c.inst, m = inst?.monsters.get(msg.id);
       if (!m || m.def.boss || m.def.mini) return;
@@ -433,8 +453,8 @@ function handle(c, msg) {
       }
       return send(c, { t: "bossinfo", list });
     }
-    case "provoke": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { m.target = c.id; m.dirty = true; } return; }
-    case "curse": { const m = c.inst?.monsters.get(msg.id); if (m) { m.cursed = clamp(+msg.sec || 0, 0, 30); m.target = c.id; } return; }
+    case "provoke": { const m = c.inst?.monsters.get(msg.id); if (m && !m.def.dummy) { const top = Math.max(0, ...m.hate.values()); m.hate.set(c.id, top * 1.5 + 50); m.target = c.id; m.tauntT = 6; m.dirty = true; } return; }
+    case "curse": { const m = c.inst?.monsters.get(msg.id); if (m) { m.cursed = clamp(+msg.sec || 0, 0, 30); addHate(m, c.id, 30); } return; }
     case "pick": {
       const inst = c.inst, l = inst?.loot.get(msg.id);
       if (!l) return send(c, { t: "unloot", id: msg.id });
@@ -546,6 +566,7 @@ function handle(c, msg) {
         if (id(msg.map) && id(msg.to) && Array.isArray(msg.pos)) send(o, { t: "aid", from: c.name, kind: "warp", map: msg.map, to: msg.to, x: clamp(+msg.x || 0, -200, 200), z: clamp(+msg.z || 0, -200, 200), pos: [clamp(+msg.pos[0] || 0, -200, 200), clamp(+msg.pos[1] || 0, -200, 200)] });
         return;
       }
+      if (o && o.inst === c.inst && o !== c && ["heal", "bless", "buff", "revive"].includes(msg.kind || "heal")) supportHate(c.inst, c, o, msg.kind === "heal" || !msg.kind ? clamp(+msg.amt || 0, 0, 99999) * 0.35 : msg.kind === "revive" ? 60 : 15);
       if (o && o.inst === c.inst) send(o, { t: "aid", from: c.name, kind: ["bless", "buff", "revive"].includes(msg.kind) ? msg.kind : "heal", skill: /^[a-z_0-9]{1,40}$/.test(msg.skill || "") ? msg.skill : null, amt: clamp(+msg.amt || 0, 0, 99999), lv: clamp(+msg.lv || 1, 1, 10), dur: clamp(+msg.dur || 60, 1, 300) });
       return;
     }
