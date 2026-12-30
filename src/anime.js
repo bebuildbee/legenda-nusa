@@ -15,8 +15,8 @@ export function headShape(p, R) {
   let x = p.x, y = p.y, z = p.z;
   if (dy < 0) {
     const t = Math.pow(-dy, 1.3);
-    x *= 1 - 0.17 * t;
-    z *= 1 - 0.12 * t;
+    x *= 1 - 0.22 * t;
+    z *= 1 - 0.13 * t;
     z += R * 0.06 * t * Math.max(0, dz);             // chin comes forward a little
     y *= 1 - 0.1 * t;                                // short, soft lower face
   }
@@ -43,7 +43,7 @@ function faceTex(P, iris, female, skin) {
   const eyeT = 0.552 * Math.PI, eyeY = Vv(eyeT), dark = "#2a160e";
   // Ragnarok eyes: big dark irises half covered by a heavy upper lid, little white showing,
   // a soft lid shadow, one shine, a faint lower lid; brows are thin and mostly hidden by the fringe
-  const ew = (female ? 68 : 64) * (P.ew || 1), eh = (female ? 84 : 76) * Math.min(1.15, P.eh || 1);
+  const ew = (female ? 74 : 70) * (P.ew || 1), eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1);
   const skinC = new THREE.Color(skin), shade = "#" + skinC.clone().multiplyScalar(0.72).getHexString();
   [-1, 1].forEach(s => {
     const cx = U(s * 0.44), cy = eyeY;
@@ -59,7 +59,7 @@ function faceTex(P, iris, female, skin) {
     sg.addColorStop(0, "rgba(120,60,50,.22)"); sg.addColorStop(1, "rgba(120,60,50,0)");
     x.fillStyle = sg; x.fillRect(-ew * 1.6, -eh * 1.8, ew * 3.2, eh * 2.6);
     // almond: flatter top lid line, rounder bottom
-    const top = -eh * (0.62 - (P.lid ? 0.2 : 0)), bot = eh * 0.6;
+    const top = -eh * (0.7 - (P.lid ? 0.2 : 0)), bot = eh * 0.62;
     const almond = () => { x.beginPath(); x.moveTo(-ew, eh * 0.02); x.quadraticCurveTo(-ew * 0.35, top * 1.35, ew * 0.25, top); x.quadraticCurveTo(ew * 0.8, top * 0.85, ew * 1.02, -eh * 0.05); x.quadraticCurveTo(ew * 0.6, bot * 1.15, 0, bot); x.quadraticCurveTo(-ew * 0.75, bot * 0.95, -ew, eh * 0.02); x.closePath(); };
     x.save(); almond(); x.clip();
     x.fillStyle = "#f3ece6"; x.fillRect(-ew * 1.2, -eh * 1.2, ew * 2.4, eh * 2.4);
@@ -74,7 +74,7 @@ function faceTex(P, iris, female, skin) {
     x.beginPath(); x.ellipse(-ew * 0.05, icy - eh * 0.05, irx * 0.42, iry * 0.5, 0, 0, Math.PI * 2); x.fill();
     // shadow the upper lid casts across the eye
     const lg = x.createLinearGradient(0, top, 0, top + eh * 0.55);
-    lg.addColorStop(0, "rgba(40,20,15,.65)"); lg.addColorStop(1, "rgba(40,20,15,0)");
+    lg.addColorStop(0, "rgba(40,20,15,.42)"); lg.addColorStop(1, "rgba(40,20,15,0)");
     x.fillStyle = lg; x.fillRect(-ew * 1.2, top - 4, ew * 2.4, eh * 0.6);
     // shines
     x.fillStyle = "rgba(255,255,255,.95)";
@@ -143,11 +143,11 @@ const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x
 const H = (o) => ({ front: 4, side: -6, back: -42, fw: 42, n: 20, lock: 10, vol: 1.1, ...o });
 export const HAIR_SPEC = [
   /* 0 Pendek  */ H({ front: 6, side: -4, back: -40, lock: 9 }),
-  /* 1 Jabrik  */ H({ front: 8, side: -2, back: -34, n: 14, lock: 14, spikes: [[150, 40, 0.2], [180, 45, 0.22], [210, 40, 0.2], [125, 28, 0.17], [235, 28, 0.17], [160, 62, 0.16], [200, 62, 0.16], [100, 22, 0.13], [260, 22, 0.13], [-25, 58, 0.15], [25, 58, 0.15], [0, 70, 0.14]] }),
+  /* 1 Jabrik  */ H({ front: 4, side: -6, back: -36, n: 16, lock: 18, vol: 1.18, sw: 0.16, spikes: [[180, 34, 0.187], [150, 36, 0.18], [210, 36, 0.18], [120, 24, 0.158], [240, 24, 0.158], [165, 56, 0.158], [195, 56, 0.158], [135, 52, 0.144], [225, 52, 0.144], [95, 12, 0.144], [265, 12, 0.144], [80, 34, 0.13], [280, 34, 0.13], [180, 9, 0.144], [155, 6, 0.13], [205, 6, 0.13], [110, 49, 0.13], [250, 49, 0.13], [60, 56, 0.122], [300, 56, 0.122], [-25, 64, 0.115], [25, 64, 0.115], [0, 72, 0.108], [40, 44, 0.115], [-40, 44, 0.115]], bangs: [[-28, 0.13], [-8, 0.15], [12, 0.14], [32, 0.12], [-48, 0.1], [50, 0.1]] }),
   /* 2 Poni    */ H({ front: -4, side: -12, back: -46, n: 24, lock: 8, fw: 48 }),
   /* 3 Panjang */ H({ front: 2, side: -14, back: -38, fall: { len: 0.62, from: 62, to: 298, flare: 0.25, pitch: -18 } }),
   /* 4 Kuncir  */ H({ front: 6, side: -2, back: -28, lock: 6, tail: [{ at: [180, 30], len: 0.46, w: 0.09, dir: [0, -0.55, -1] }] }),
-  /* 5 Sanggul */ H({ front: 6, side: -2, back: -30, lock: 6, bun: [[180, 50, 0.13]] }),
+  /* 5 Sanggul */ H({ front: 2, side: -4, back: -30, lock: 9, tilt: 10, bun: [[180, 44, 0.165]], bunRoll: 1, sideLocks: [[72, 0.34], [-72, 0.34]] }),
   /* 6 Kepang  */ H({ front: 4, side: -8, back: -36, lock: 7, braids: [[100, -8], [-100, -8]] }),
   /* 7 Ikal    */ H({ front: 2, side: -16, back: -48, vol: 1.17, n: 18, lock: 13, curls: 1 }),
   /* 8 Belah Tengah */ H({ front: -2, side: -18, back: -44, part: [0, 22], fall: { len: 0.16, from: 60, to: 300, flare: 0.15, pitch: -20 } }),
@@ -246,7 +246,7 @@ export function animeHair(head, style, color, R) {
     const d = dirOf(y * DEG, p * DEG), back = dirOf(y * DEG, (p - 25) * DEG);
     const a = headShape(d.clone().multiplyScalar(R * 0.92), R), b = headShape(d.clone().multiplyScalar(R * (sp.vol + 0.02)), R);
     const c = b.clone().addScaledVector(d, len * 0.5).addScaledVector(back, len * 0.25), e = b.clone().addScaledVector(d, len * 0.75).addScaledVector(back, len * 0.6);
-    g.add(piece(taper([a, b, c, e], 0.085, 0.006, 12, 16, 0.1), lockM, 0.008));
+    g.add(piece(taper([a, b, c, e], sp.sw || 0.085, 0.006, 12, 16, 0.1), lockM, 0.008));
   }
   if (sp.mohawk) for (let i = 0; i < 6; i++) {
     const pitch = (78 - i * 24) * DEG, d = dirOf(Math.PI, pitch), up = new THREE.Vector3(0, 1, 0);
@@ -263,7 +263,23 @@ export function animeHair(head, style, color, R) {
   }
   for (const [y, p, r] of sp.bun || []) {
     const b = piece(new THREE.SphereGeometry(r, 24, 18), ballM, 0.008);
-    b.position.copy(headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * (sp.vol + 0.04)), R)); b.scale.set(1, 0.92, 1); g.add(b);
+    const at = headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * (sp.vol + 0.04)), R);
+    b.position.copy(at); b.scale.set(1, 0.92, 1); g.add(b);
+    if (sp.bunRoll) for (let k = 0; k < 5; k++) {                // the bun is hair rolled round: soft lobes on its surface
+      const a = k / 5 * Math.PI * 2, lobe = piece(new THREE.SphereGeometry(r * 0.55, 18, 14), ballM, 0.007);
+      lobe.position.copy(at).add(new THREE.Vector3(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.55, -r * 0.18)); lobe.scale.set(1.1, 0.8, 0.8); g.add(lobe);
+    }
+  }
+  for (const [y, len] of sp.bangs || []) {                       // spiky bangs pointing down over the forehead
+    const d = dirOf(y * DEG, 38 * DEG), a = headShape(d.clone().multiplyScalar(R * 0.98), R);
+    const down = new THREE.Vector3(Math.sin(y * DEG) * 0.25, -1, 0.55).normalize();
+    const b = a.clone().addScaledVector(d, 0.05), c = b.clone().addScaledVector(down, len * 0.55).addScaledVector(d, 0.02), e = b.clone().addScaledVector(down, len);
+    g.add(piece(taper([a, b, c, e], 0.075, 0.005, 12, 14, 0.1), lockM, 0.008));
+  }
+  for (const [y, len] of sp.sideLocks || []) {                   // long locks framing the face, down past the jaw
+    const a = headShape(dirOf(y * DEG, 10 * DEG).multiplyScalar(R * (sp.vol + 0.01)), R), sd = Math.sign(y);
+    const pts = [a, a.clone().add(new THREE.Vector3(sd * 0.012, -len * 0.35, 0.02)), a.clone().add(new THREE.Vector3(sd * 0.008, -len * 0.7, 0.03)), a.clone().add(new THREE.Vector3(-sd * 0.01, -len, 0.035))];
+    g.add(piece(taper(pts, 0.05, 0.006, 12, 18, 0.2), lockM, 0.008));
   }
   for (const [y, p] of sp.braids || []) {                        // a braid: a smooth rope of tapering lobes
     const base = headShape(dirOf(y * DEG, p * DEG).multiplyScalar(R * sp.vol), R), sd = Math.sign(y);

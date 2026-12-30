@@ -48,7 +48,8 @@ function makeTex(kind) {
     g.addColorStop(0.75, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(40,25,20,.3)");
     x.fillStyle = g; x.fillRect(0, 0, S, S);
   } else if (kind === "leather") {
-    blotches(x, S, 5, 205, 255, 1); blotches(x, S, 14, 215, 255, 0.6); blotches(x, S, 40, 225, 255, 0.35);
+    blotches(x, S, 5, 200, 255, 1); blotches(x, S, 14, 210, 255, 0.6); blotches(x, S, 64, 200, 255, 0.45);   // mottling + fine grain
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(60,40,30,${0.05 + rnd() * 0.08})`; x.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 2, 1); }
   } else if (kind === "metal") {
     blotches(x, S, 4, 200, 255, 1);
     const g = x.createLinearGradient(0, 0, 0, S);
@@ -56,8 +57,8 @@ function makeTex(kind) {
     x.fillStyle = g; x.fillRect(0, 0, S, S);
   } else {                                            // cloth: soft folds running down the garment + weave mottling
     blotches(x, S, 6, 215, 255, 1);
-    for (let i = 0; i < 9; i++) {
-      const p = rnd() * S, w = 8 + rnd() * 18, v = 170 + rnd() * 50;
+    for (let i = 0; i < 13; i++) {                   // folds: darker valleys with a lit ridge beside each
+      const p = rnd() * S, w = 7 + rnd() * 16, v = 140 + rnd() * 45;
       const g = x.createLinearGradient(p - w, 0, p + w, 0);
       g.addColorStop(0, `rgba(${v},${v},${v},0)`); g.addColorStop(0.5, `rgba(${v},${v},${v},.5)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`);
       x.fillStyle = g; x.fillRect(p - w, 0, w * 2, S);
@@ -73,17 +74,44 @@ function tex(k) { return (TEX[k] ??= makeTex(k)); }
 
 // ---------------------------------------------------------------- material
 // adds a top-down "sky" shade (tops of shapes lighter, undersides warmer and darker) and a soft rim
+// Painterly character lighting (stylised MMORPG look):
+//  - a key light from the top left of the screen with a smooth gradient: warm light, cool shadow (skin: warm shadow)
+//  - baked ambient occlusion (attribute aoOcc, 0 = open, 1 = deep crease; meshes without it get 0)
+//  - specular: tight and bright on metal, broad and soft on leather, a sheen band on hair, none on cloth
+//  - a thin rim light along the silhouette, stronger on the lit side
+// The scene's own light level is kept (night, dungeons) by blending with the standard toon result.
+const SPEC = { metal: [1.0, 46.0], leather: [0.28, 10.0], hair: [0.35, 18.0], hairU: [0.35, 18.0], skin: [0.08, 8.0], cloth: [0.04, 6.0] };
 function paintShader(sh) {
+  const kind = this.userData.kind || "cloth";
+  sh.uniforms.uSpec = { value: new THREE.Vector2(...(SPEC[kind] || SPEC.cloth)) };
+  sh.uniforms.uSkin = { value: kind === "skin" ? 1 : 0 };
   sh.vertexShader = sh.vertexShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vWN;")
-    .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvWN = normalize(mat3(modelMatrix) * objectNormal);");
+    .replace("#include <common>", "#include <common>\nvarying vec3 vWN;\nattribute float aoOcc;\nvarying float vAO;")
+    .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvWN = normalize(mat3(modelMatrix) * objectNormal);\nvAO = aoOcc;");
   sh.fragmentShader = sh.fragmentShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vWN;")
+    .replace("#include <common>", "#include <common>\nvarying vec3 vWN;\nvarying float vAO;\nuniform vec2 uSpec;\nuniform float uSkin;")
     .replace("#include <opaque_fragment>",
-      `float sky = smoothstep(-0.8, 0.9, normalize(vWN).y);
-       outgoingLight *= mix(vec3(0.74, 0.68, 0.70), vec3(1.05), sky);
-       float rim = pow(1.0 - clamp(abs(dot(normalize(normal), vec3(0.0, 0.0, 1.0))), 0.0, 1.0), 3.0);
-       outgoingLight += diffuseColor.rgb * rim * 0.16;
+      `vec3 N = normalize(normal);
+       vec3 L = normalize(vec3(-0.55, 0.72, 0.42));          // key light: top left of the screen, a little in front
+       vec3 V = vec3(0.0, 0.0, 1.0);
+       float ndl = dot(N, L);
+       float wrap = clamp(ndl * 0.5 + 0.5, 0.0, 1.0);
+       float g = smoothstep(0.05, 0.95, wrap);                  // soft gradient, no hard terminator
+       vec3 shadowTint = mix(vec3(0.50, 0.50, 0.64), vec3(0.78, 0.52, 0.48), uSkin);
+       vec3 lightTint = vec3(1.10, 1.05, 0.96);
+       float sky = smoothstep(-0.8, 0.9, normalize(vWN).y);   // tops of shapes catch the sky, undersides darker
+       vec3 base = diffuseColor.rgb;
+       vec3 painted = base * mix(shadowTint, lightTint, g) * mix(0.86, 1.04, sky);
+       float occ = clamp(vAO, 0.0, 1.0);                       // creases: darker and a little cooler
+       painted *= mix(vec3(1.0), vec3(0.40, 0.38, 0.46), occ);
+       vec3 H = normalize(L + V);
+       float sp = pow(max(dot(N, H), 0.0), uSpec.y) * uSpec.x * (1.0 - occ * 0.8);
+       painted += vec3(1.0, 0.96, 0.88) * sp * smoothstep(0.0, 0.25, ndl);
+       float rim = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
+       float litSide = clamp(0.35 + 0.65 * dot(normalize(N.xy + 1e-4), normalize(L.xy)), 0.0, 1.0);
+       painted += mix(base, vec3(1.0, 0.95, 0.86), 0.55) * rim * 0.42 * litSide * (1.0 - occ);
+       float lvl = clamp(dot(outgoingLight, vec3(0.333)) / max(dot(base, vec3(0.333)), 0.02), 0.0, 1.6);
+       outgoingLight = painted * mix(1.0, clamp(lvl / 1.25, 0.35, 1.15), 0.5);
        #include <opaque_fragment>`);
 }
 const cache = new Map();
@@ -155,4 +183,54 @@ export function band(f, us = 32, vs = 12) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+// ---------------------------------------------------------------- baked ambient occlusion for a character
+const _bA = new THREE.Vector3(), _bB = new THREE.Vector3(), _bP = new THREE.Vector3(), _bN = new THREE.Vector3(), _bS = new THREE.Vector3();
+const BAKED = new WeakSet();
+export function bakeAO(root, strength = 1) {
+  root.updateMatrixWorld(true);
+  const parts = [];
+  root.traverse(m => {
+    if (!m.isMesh || m.userData.noFlash || !m.geometry?.attributes?.position || m.material?.isMeshBasicMaterial) return;
+    const g = m.geometry; if (!g.boundingBox) g.computeBoundingBox();
+    const bb = g.boundingBox, size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
+    m.matrixWorld.decompose(_bA, new THREE.Quaternion(), _bS);
+    const ax = size.x >= size.y && size.x >= size.z ? "x" : size.y >= size.z ? "y" : "z";
+    const len = size[ax], minor = Math.min(...["x", "y", "z"].filter(k => k !== ax).map(k => size[k])) / 2;
+    const n = Math.max(1, Math.min(6, Math.round(len / Math.max(0.02, minor * 2)))), spheres = [];
+    const sc = Math.max(_bS.x, _bS.y, _bS.z);
+    for (let i = 0; i < n; i++) {
+      const c = ctr.clone(); c[ax] = bb.min[ax] + len * (i + 0.5) / n;
+      spheres.push([c.applyMatrix4(m.matrixWorld), Math.max(minor, len / n / 2) * sc * 0.9]);
+    }
+    const ws = new THREE.Sphere(); if (!g.boundingSphere) g.computeBoundingSphere(); ws.copy(g.boundingSphere).applyMatrix4(m.matrixWorld);
+    parts.push({ m, spheres, ws });
+  });
+  for (const P of parts) {
+    const g = P.m.geometry, pos = g.attributes.position, nor = g.attributes.normal;
+    if (!nor) continue;
+    const near = [];
+    for (const Q of parts) if (Q !== P) for (const [c, r] of Q.spheres) if (c.distanceTo(P.ws.center) < P.ws.radius + r * 3.2) near.push([c, r]);
+    const occ = new Float32Array(pos.count);
+    if (near.length) {
+      const nm = new THREE.Matrix3().getNormalMatrix(P.m.matrixWorld);
+      for (let i = 0; i < pos.count; i++) {
+        _bP.fromBufferAttribute(pos, i).applyMatrix4(P.m.matrixWorld);
+        _bN.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+        let o = 0;
+        for (const [c, r] of near) {
+          _bB.subVectors(c, _bP); const d = _bB.length(); if (d < 1e-4) continue;
+          const cos = _bB.dot(_bN) / d; if (cos <= 0) continue;
+          o += cos * Math.min(1, (r * r) / (d * d)) * 0.9;
+        }
+        occ[i] = Math.min(0.85, o * strength);
+      }
+    }
+    // geometry may be shared between characters: give this mesh its own copy before writing
+    if (BAKED.has(P.m.geometry)) P.m.geometry = g.clone();
+    BAKED.add(P.m.geometry);
+    P.m.geometry.setAttribute("aoOcc", new THREE.BufferAttribute(occ, 1));
+  }
+  return root;
 }

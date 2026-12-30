@@ -130,7 +130,7 @@ const mix = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).ge
 const lighten = (a, l, sat = 0) => "#" + new THREE.Color(a).offsetHSL(0, sat, l).getHexString();
 const shade = (a, k) => "#" + new THREE.Color(a).multiplyScalar(k).getHexString();
 // the Hero has its own look in the default colourway: indigo cloth, bronze armour, a crimson sash
-const JOB_THEME = { hero: { main: "#283560", accent: "#a02a2a", light: "#e8dcc0", trim: "#b8823a", leather: "#5a3a22" } };
+const JOB_THEME = { hero: { main: "#34292b", accent: "#a8302a", light: "#e8ddcc", trim: "#cfc8c2", leather: "#3e2a26" } };
 export function palette(job, dye = 0) {
   const line = LINE_OF[job] || "swordsman", T = { ...THEMES[line], ...(JOB_THEME[job] || {}) }, D = DYES[dye] && dye > 0 ? DYES[dye] : {};
   const q = { ...T, ...Object.fromEntries(Object.entries(D).filter(([k]) => !["name", "en"].includes(k))) };
@@ -145,7 +145,7 @@ export const RO_BASE = {
   thief:     (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#2a2220", bareArms: true, robe: null, sash: null, noSkirt: true }),
   archer:    (f, Q) => ({ shirt: Q.main, pants: Q.pants, shoes: "#4a3020", robe: null, sash: null, noSkirt: true }),
   merchant:  (f, Q) => ({ shirt: Q.light, pants: Q.pants, shoes: "#3a2818", robe: null, sash: null }),
-  hero:       (f, Q) => ({ shirt: Q.main, sleeve: Q.dark, pants: f ? shade(Q.main, 0.55) : Q.pants, slimLegs: true, shoes: "#3a2616", robe: null, sash: null, noSkirt: true }),
+  hero:       (f, Q) => ({ shirt: f ? Q.accent : Q.main, sleeve: f ? shade(Q.accent, 0.9) : Q.main, pants: shade(Q.main, f ? 0.8 : 0.85), slimLegs: true, thighHigh: f, shoes: mix(Q.main, "#8a8a90", 0.25), bootToe: shade(Q.accent, 0.85), robe: null, sash: null, noSkirt: true }),
   knight:     (f, Q) => ({ shirt: Q.main, pants: f ? "#2a2630" : Q.pants, slimLegs: f, shoes: "#2e2218", robe: null, sash: null, noSkirt: true }),
   assassin:   (f, Q) => ({ maskColor: shade(Q.main, 0.7), shirt: shade(Q.main, 0.8), pants: shade(Q.main, 0.7), shoes: "#201a18", bareArms: true, robe: null, sash: null, noSkirt: true }),
   rogue:      (f, Q) => ({ shirt: Q.light, sleeve: Q.main, pants: Q.pants, shoes: "#2a2220", robe: null, sash: null, noSkirt: true }),
@@ -461,79 +461,68 @@ export function dressRO(job, J, h, c) {
       break;
     }
     case "hero": {
-      // A Majapahit-era warrior: bronze lamellar over an indigo tunic, a lotus-petal neck guard with a sun-disc emblem,
-      // layered bronze shoulder plates, a crimson sash with hanging ends, a batik kain wrapped over the trousers and a long batik cape.
-      const BRONZE = metal(Q.trim), BRONZE1 = metal(Q.trim, false), BRONZE_D = metal(shade(Q.trim, 0.72), false);
-      const LACE = leather(shade(Q.leather, 0.7), false), SASH = cloth(Q.accent), SASH_D = cloth(shade(Q.accent, 0.78));
-      // motif = a lighter tone of the same colour (mixing in cream turned it grey), outlined in muted bronze
-      const batik = (kind, rx, ry, bg = Q.main, lift = 0.16) => {
-        const m = cloth("#ffffff").clone(); m.color.set("#ffffff");
-        const t = batikTex(kind, bg, lighten(bg, lift, 0.05), mix(Q.trim, bg, 0.35)).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); m.map = t;
-        m.onBeforeCompile = cloth("#ffffff").onBeforeCompile; m.customProgramCacheKey = () => "paint"; return m;
-      };
-      // lamellar: overlapping rows of small bronze plates, each row laced along its top edge
-      const rows = F ? [[0.12, 0.22], [0.2, 0.3], [0.28, 0.38]] : [[0.12, 0.22], [0.2, 0.3], [0.28, 0.38], [0.36, 0.46]];
-      rows.forEach(([y0, y1], i) => {
-        const push = 0.03 - i * 0.002;
-        onTorso(part(band((u, v) => {
-          const phi = u * TAU, plate = Math.cos(phi * 30), y = lerp(y1, y0 - 0.014 * (0.5 + 0.5 * plate), v);
-          let r = torsoR(Math.max(0.02, y)) + push + 0.01 * v + 0.003 * plate;
-          let xx = Math.sin(phi) * r, z = Math.cos(phi) * r, yy = y;
-          if (F && z > 0) { const k = bustK(xx, y); z += 0.085 * k * 1.15; yy -= 0.01 * k; }
-          return [xx, yy, z];
-        }, 120, 6), BRONZE, 0, 0, 0, 1.03));
-        torsoTrim(y1 - 0.004, push + 0.004, LACE, 0, 0.007);
-      });
-      // upper chest: plain indigo tunic with a bronze edge, under the neck guard (the girls' bodice stays cloth)
-      torsoTrim(F ? 0.38 : 0.46, 0.034, BRONZE1, 0, 0.01);
-      // lotus-petal neck guard
-      J.neck.add(part(band((u, v) => {
-        const phi = u * TAU, petal = Math.abs(Math.cos(phi * 6)), h = lerp(0.0, 0.075 + 0.035 * petal, v), r = lerp(0.13, 0.17 + 0.012 * petal, v);
-        return [Math.sin(phi) * r, -0.05 + h, Math.cos(phi) * r * 0.9];
-      }, 96, 6), BRONZE, 0, 0, 0, 1.03));
-      { const t = part(new THREE.TorusGeometry(0.132, 0.012, 8, 40), BRONZE_D, 0, -0.05, 0, 0); t.rotation.x = Math.PI / 2; t.scale.set(1, 0.9, 1); J.neck.add(t); }
-      // sun disc (surya) on the chest: a disc with eight rays
-      {
-        const y = F ? 0.3 : 0.34, z = chestZ(y) + 0.045, g = new THREE.Group(); g.position.set(0, y, z); onTorso(g);
-        g.add(part(new THREE.CylinderGeometry(0.045, 0.045, 0.016, 24).rotateX(Math.PI / 2), BRONZE1, 0, 0, 0, 1.03));
-        g.add(part(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 18).rotateX(Math.PI / 2), SASH_D, 0, 0, 0.004, 0));
-        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, ray = part(new THREE.ConeGeometry(0.014, 0.04, 6), BRONZE1, Math.sin(a) * 0.06, Math.cos(a) * 0.06, 0, 0); ray.rotation.z = -a; g.add(ray); }
-        g.scale.z = 0.6;
+      // Hero, after the player's own sprite sheets.
+      // Male: a dark armoured long coat with red facings, open below the belt, a red standing collar, a round gem
+      // buckle, layered shoulder plates, banded forearms, knee guards and a long red cape with a pale hem.
+      // Female: a red bodice with pale shoulder trims, a dark laced waist with a gold clasp, a short dark skirt under
+      // red coat tails, thigh-high stockings, and the red cape with a thick pale collar and a white emblem.
+      const COAT = cloth(Q.main), COAT_D = cloth(shade(Q.main, 0.8)), RED = cloth(Q.accent), RED_D = cloth(shade(Q.accent, 0.75));
+      const SILVER = metal(Q.trim), SILVER1 = metal(Q.trim, false), DARKM = metal(mix(Q.main, "#6a6a70", 0.35)), DARKM1 = metal(mix(Q.main, "#6a6a70", 0.35), false);
+      const REDM = metal(shade(Q.accent, 1.05)), REDM1 = metal(shade(Q.accent, 1.05), false), PALE = cloth(Q.light), GEM = toon(shade(Q.accent, 1.25), { kind: "metal" });
+      if (!F) {
+        shell(0.02, 0.53, 0.02, COAT);                                                 // coat body
+        panel(0.04, 0.5, 0.03, RED, 0, 0.2); panel(0.04, 0.5, 0.034, COAT_D, 0, 0.09);   // red facings either side of a dark centre placket
+        [1, -1].forEach(sd => onTorso(part(band((u, v) => { const y = lerp(0.5, 0.04, v), phi = sd * (0.2 + u * 0.03), r = torsoR(y) + 0.036; return [Math.sin(phi) * r, y, Math.cos(phi) * r]; }, 2, 12), SILVER1, 0, 0, 0, 0)));
+        torsoTrim(0.36, 0.03, SILVER1, 0.24, 0.008); torsoTrim(0.28, 0.03, SILVER1, 0.24, 0.008);   // banded chest plates on the sides
+        collar(RED, 0.1, 0.1, 0.125, SILVER1, 1.9);                                    // red standing collar all round
+        pauldron(DARKM1, SILVER1, 0.13, 2);
+        [J.lSh, J.rSh].forEach(sh => [-0.1, -0.15].forEach(y => { const t = part(new THREE.TorusGeometry(0.075, 0.01, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; sh.add(t); }));
+        cuffs(DARKM, 0.09, 0.07, -0.04, -0.2, SILVER1);
+        [J.lEl, J.rEl].forEach(e => [-0.1, -0.15].forEach(y => { const t = part(new THREE.TorusGeometry(0.082 - (y + 0.1) * 0.2, 0.008, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; e.add(t); }));
+        // gem belt
+        torsoTrim(0.08, 0.03, leather(Q.leather, false), 0, 0.03);
+        { const g = new THREE.Group(); g.position.set(0, 0.08, torsoR(0.08) + 0.05); onTorso(g);
+          g.add(part(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 24).rotateX(Math.PI / 2), SILVER1, 0, 0, 0, 1.03));
+          g.add(part(new THREE.SphereGeometry(0.03, 16, 12), GEM, 0, 0, 0.008, 0)).scale.set(1, 1, 0.55); }
+        // coat tails: open at the front from the belt, dark outside, red lining showing along the front edges
+        skirt(0.04, -0.5, 0.215, 0.29, COAT, 0.32, 0.62, phi => 0.12 * Math.max(0, Math.cos(phi)) ** 2);
+        [1, -1].forEach(sd => HIPS.add(part(band((u, v) => { const phi = sd * (lerp(0.32, 0.62, v) + u * 0.14), r = lerp(0.212, 0.286, ease(v)), y = lerp(0.04, -0.5 + 0.06 * (1 - u), v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 4, 12), RED, 0, 0, 0, 1.03)));
+        [1, -1].forEach(sd => HIPS.add(part(band((u, v) => { const phi = sd * (lerp(0.32, 0.62, v) + u * 0.025), r = lerp(0.212, 0.29, ease(v)) + 0.002, y = lerp(0.04, -0.5, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 2, 12), SILVER1, 0, 0, 0, 0)));
+        hipTrim(-0.5, 0.292, SILVER1, 0.62, 0.84, 0.01);
+        // knee guards with curved silver rims
+        [J.lKn, J.rKn].forEach(k => {
+          const cop = part(new THREE.SphereGeometry(0.075, 22, 14, 0, TAU, 0, Math.PI * 0.55), DARKM1, 0, 0.0, 0.055, 1.03); cop.rotation.x = Math.PI / 2; cop.scale.set(1.05, 1.15, 0.7); k.add(cop);
+          const rim = part(new THREE.TorusGeometry(0.07, 0.009, 8, 24, Math.PI), SILVER1, 0, -0.01, 0.09, 0); rim.rotation.z = Math.PI; k.add(rim);
+        });
+        [J.lKn, J.rKn].forEach(k => { const t = part(new THREE.TorusGeometry(0.068, 0.01, 8, 24), SILVER1, 0, -0.33, 0, 0); t.rotation.x = Math.PI / 2; k.add(t); });   // band round the boot top
+        cape(RED, 1.12, PALE, 1.08);
+        collar(RED, 0.13, 0.11, 0.17, SILVER1, 0.95);                                 // high back of the cape round the neck
+      } else {
+        shell(0.15, 0.52, 0.018, REDM);                                                // red bodice
+        torsoTrim(0.52, 0.024, SILVER1, 0, 0.01);
+        shell(0.02, 0.17, 0.016, cloth(shade(Q.main, 0.9)));                           // dark laced waist
+        [0.06, 0.1, 0.14].forEach(y => torsoTrim(y, 0.02, RED_D, 0, 0.005));
+        { const g = new THREE.Group(); g.position.set(0, 0.09, torsoR(0.09) + 0.035); onTorso(g);
+          g.add(part(new THREE.SphereGeometry(0.04, 16, 12), metal("#d8b25a", false), 0, 0, 0, 1.03)).scale.set(1.4, 0.8, 0.45); }
+        collar(REDM, 0.07, 0.1, 0.12, SILVER1, 1.9);
+        pauldron(REDM1, SILVER1, 0.12, 2);
+        [J.lSh, J.rSh].forEach(sh => { const t = part(new THREE.TorusGeometry(0.07, 0.012, 8, 24), PALE, 0, 0.02, 0, 0); t.rotation.x = Math.PI / 2; sh.add(t); });   // pale shoulder trims
+        cuffs(DARKM, 0.082, 0.064, -0.04, -0.2, SILVER1);
+        [J.lEl, J.rEl].forEach(e => [-0.09, -0.14].forEach(y => { const t = part(new THREE.TorusGeometry(0.076, 0.008, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; e.add(t); }));
+        skirt(0.03, -0.17, 0.212, 0.25, cloth(shade(Q.main, 0.85)), 0, 0);             // short dark skirt
+        hipTrim(-0.17, 0.252, SILVER1, 0, 0.84, 0.008);
+        // red coat tails at the sides and back, open at the front
+        skirt(0.03, -0.27, 0.214, 0.27, RED, 0.75, 0.95, phi => 0.25 * Math.max(0, Math.cos(phi)) ** 2);
+        hipTrim(-0.27, 0.272, SILVER1, 0.95, 0.84, 0.008);
+        [J.lKn, J.rKn].forEach(k => { const cop = part(new THREE.SphereGeometry(0.068, 22, 14, 0, TAU, 0, Math.PI * 0.55), cloth(shade(Q.main, 0.7)), 0, 0.0, 0.05, 1.03); cop.rotation.x = Math.PI / 2; cop.scale.set(1.05, 1.15, 0.7); k.add(cop);
+          [-0.27, -0.31].forEach(y => { const t = part(new THREE.TorusGeometry(0.066, 0.009, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; k.add(t); }); });
+        cape(RED, 1.02, PALE, 1.05);
+        furRing(J.neck, -0.03, 0.15, PALE, 48, 0.04);                                  // thick pale collar
+        // white emblem on the back of the cape: a long diamond with a bar
+        { const v = 0.42, rr = lerp(0.2, 0.34, Math.sqrt(v)), y = c.top - 0.03 - 1.02 * v, z = -(rr * 0.82 + 0.02 + 0.05 * v) - 0.012;
+          const em = part(new THREE.OctahedronGeometry(0.06, 0), PALE, 0, y, z, 0); em.scale.set(0.45, 1.6, 0.12); J.spine.add(em);
+          const bar = part(new THREE.BoxGeometry(0.1, 0.012, 0.01), PALE, 0, y - 0.03, z - 0.004, 0); J.spine.add(bar); }
       }
-      // layered bronze shoulder plates with a laced edge, bronze arm rings and bracers
-      pauldron(BRONZE1, LACE, 0.135, 3);
-      [J.lSh, J.rSh].forEach(sh => { const t = part(new THREE.TorusGeometry(0.08, 0.016, 10, 24), BRONZE1, 0, -0.17, 0, 0); t.rotation.x = Math.PI / 2; sh.add(t);
-        const t2 = part(new THREE.TorusGeometry(0.078, 0.008, 8, 24), BRONZE_D, 0, -0.195, 0, 0); t2.rotation.x = Math.PI / 2; sh.add(t2); });
-      cuffs(BRONZE, 0.088, 0.07, -0.05, -0.2, LACE);
-      // long batik cape (parang) with a bronze hem, fastened at the shoulders
-      cape(batik("parang", 1.2, 1.3, shade(Q.main, 0.85), 0.2), 1.0, BRONZE1, 1.05);
-      [-1, 1].forEach(sd => { const st = part(new THREE.SphereGeometry(0.035, 16, 12), BRONZE1, sd * 0.2, c.top - 0.06, -0.12, 1.03); st.scale.set(1, 1, 0.5); J.spine.add(st); });
-      // batik kain (kawung) wrapped over the trousers, with a pleated front fold and a bronze hem
-      const kLen = F ? -0.3 : -0.24;   // RO style: short, the long legs show below
-      // the kain: a cloth wrapped close round the hips (not a stiff tube). Soft vertical folds, a hem that dips a little
-      // at the front and back, and the outer end overlapping across the front on a diagonal, tucked under the sash.
-      const KAIN = batik("kawung", 3, F ? 1.3 : 1.05, shade(Q.main, 0.7), 0.12), kR0 = 0.2, kR1 = F ? 0.235 : 0.222, kZ = 0.8;
-      const kr = (phi, v) => lerp(kR0, kR1, v * v) + 0.006 * v * Math.sin(phi * 9) * Math.sin(phi * 4 + 1);
-      const hemY = phi => kLen + 0.025 * Math.cos(phi * 2);
-      HIPS.add(part(band((u, v) => { const phi = u * TAU, y = lerp(0.05, hemY(phi), v); return [Math.sin(phi) * kr(phi, v), y, Math.cos(phi) * kr(phi, v) * kZ]; }, 72, 10), KAIN, 0, 0, 0, 1.03));
-      // the overlapping outer end: from the right hip across the front, its free edge slanting from the waist to the hem
-      const edge = v => lerp(0.32, -0.28, v);
-      HIPS.add(part(band((u, v) => { const phi = lerp(edge(v), 1.5, u), r = kr(phi, v) + 0.008, y = lerp(0.05, hemY(phi) - 0.006, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * kZ]; }, 24, 10), KAIN, 0, 0, 0, 1.03));
-      HIPS.add(part(band((u, v) => { const phi = edge(v) + u * 0.035, r = kr(phi, v) + 0.011, y = lerp(0.04, hemY(phi) - 0.006, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * kZ]; }, 2, 10), BRONZE1, 0, 0, 0, 0));
-      hipTrim(kLen - 0.01, kR1 + 0.004, BRONZE1, 0, kZ, 0.008);
-      // crimson sash wound round the waist, knotted on the left hip with two long ends
-      torsoTrim(0.075, 0.03, SASH, 0, 0.045);
-      torsoTrim(0.075, 0.036, SASH_D, 0, 0.008);
-      { const knot = part(new THREE.SphereGeometry(0.045, 16, 12), SASH, -0.19, 0.06, 0.12, 1.03); knot.scale.set(1, 0.8, 0.6); J.spine.add(knot); }
-      // the two ends hang against the kain, following its curve, and widen a little towards the fringe
-      [[-0.62, 0.34, 0.04], [-0.82, 0.28, 0.036]].forEach(([phiC, len, w]) => {
-        HIPS.add(part(band((u, v) => { const t = Math.min(1, v * len / Math.abs(kLen)), r = lerp(kR0, kR1, t * t) + 0.016 + 0.012 * Math.max(0, v * len - Math.abs(kLen)), phi = phiC + (u - 0.5) * (w * (1 + 0.3 * v)) / r; return [Math.sin(phi) * r, 0.03 - len * v, Math.cos(phi) * r * kZ]; }, 6, 12), SASH, 0, 0, 0, 1.03));
-      });
-      // leg wraps with bronze knee discs
-      [J.lKn, J.rKn].forEach(k => {
-        for (let i = 0; i < 4; i++) { const t = part(new THREE.TorusGeometry(0.083 - i * 0.003, 0.012, 8, 22), LACE, 0, -0.03 - i * 0.045, 0, 0); t.rotation.x = Math.PI / 2 + (i % 2 ? 0.12 : -0.12); k.add(t); }
-        const cop = part(new THREE.SphereGeometry(0.062, 20, 12, 0, TAU, 0, Math.PI * 0.5), BRONZE1, 0, 0.01, 0.06, 1.03); cop.rotation.x = Math.PI / 2; cop.scale.set(1, 1, 0.6); k.add(cop);
-      });
       break;
     }
     case "knight": {

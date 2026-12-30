@@ -2,7 +2,7 @@
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape } from "./anime.js";
-import { paint, outlineMat, inflate, limb, smoothLathe } from "./paint.js";
+import { paint, outlineMat, inflate, limb, smoothLathe, bakeAO } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
@@ -194,7 +194,10 @@ export function character(o = {}) {
     const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
-    hip.add(part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), legMat, 0, 0.02, 0, 1.035));
+    hip.add(part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), o.thighHigh ? skin : legMat, 0, 0.02, 0, 1.035));
+    if (o.thighHigh) {                        // stocking from mid-thigh down, a little proud of the leg
+      const st = part(limb(tw * 0.86, tw * 0.8, thighLen * 0.3 + 0.08, 0.02, 0.4), legMat, 0, -thighLen * 0.72, 0, 1.03); st.scale.set(1.04, 1, 1.04); hip.add(st);
+    }
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
     kn.add(part(limb(tw * (baggy ? 0.86 : 0.78), sw * (baggy ? 0.72 : 0.62), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035));
@@ -204,8 +207,8 @@ export function character(o = {}) {
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
       const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
       foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
-      const bf = part(bootFoot(rb), shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.1, 1.15, 1.2); foot.add(bf);      // round RO toe
-      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.1, 1.15, 1.2); foot.add(sole);
+      const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08, 1.12, 1.02); foot.add(bf);      // round RO toe
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08, 1.12, 1.02); foot.add(sole);
     }
     return { hip, kn };
   };
@@ -264,6 +267,7 @@ export function character(o = {}) {
   // remember the rest rotation of each joint so poses add on top of it
   for (const k of Object.keys(J)) if (J[k]?.rotation) root.userData.anim.rest[k] = J[k].rotation.clone();
   root.userData.anim.hipsY = J.hips.position.y;
+  bakeAO(root, 1.5);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
   return root;
 }
 
