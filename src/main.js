@@ -969,7 +969,7 @@ canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist + Math.sign(e
 addEventListener("keydown", ev => {
   if (!P || document.activeElement?.tagName === "INPUT") return;
   const k = ev.key;
-  if (/^F[1-9]$/.test(k)) { ev.preventDefault(); useHotbar(+k.slice(1) - 1); return; }
+  if (/^F[1-9]$/.test(k)) { ev.preventDefault(); if (hotPick) placeHot(+k.slice(1) - 1); else useHotbar(+k.slice(1) - 1); return; }
   if (ev.altKey) {
     const map = { a: "statWin", e: "invWin", q: "equipWin", s: "skillWin", u: "questWin", h: "helpWin" };
     const w = map[k.toLowerCase()];
@@ -977,6 +977,7 @@ addEventListener("keydown", ev => {
     return;
   }
   if (k === "Escape") {
+    if (hotPick) { cancelHotPick(); return; }
     if (player.cast) { player.cast = null; renderHotbar(); return; }
     if ($("dialog").classList.contains("open")) { closeDialog(); return; }
     document.querySelectorAll(".panel.open").forEach(p => p.classList.remove("open"));
@@ -2033,13 +2034,21 @@ function doubleTap(key) {
   lastTap = dbl ? { key: null, t: 0 } : { key, t: now };
   return dbl;
 }
+// "To hotbar": the slots glow gold and the player picks one (click/tap it or press F1-F9; Esc or a click elsewhere cancels)
+let hotPick = null;
 function toHotbar(entry) {
-  if (P.hotbar.some(s => s && s.t === entry.t && s.id === entry.id)) return log("Sudah ada di hotbar.", "sys");
-  const i = P.hotbar.findIndex(s => !s);
-  if (i < 0) return log("Hotbar penuh. Klik kanan slot untuk mengosongkan. (Right-click a slot to clear it.)", "sys");
-  P.hotbar[i] = entry; renderHotbar();
-  log(`Dipasang di F${i + 1}.`, "sys");
+  hotPick = entry; renderHotbar();
+  log("Pilih slot hotbar untuknya (klik atau tekan F1-F9, Esc untuk batal). (Pick a hotbar slot: click it or press F1-F9, Esc to cancel.)", "sys");
 }
+function placeHot(i) {
+  const e = hotPick; hotPick = null;
+  if (!e) return;
+  P.hotbar = P.hotbar.map(s => (s && s.t === e.t && s.id === e.id ? null : s));   // already on the bar: it moves
+  P.hotbar[i] = e; renderHotbar(); save();
+  log(`Dipasang di F${i + 1}. (Set to F${i + 1}.)`, "sys");
+}
+function cancelHotPick() { if (hotPick) { hotPick = null; renderHotbar(); } }
+document.addEventListener("pointerdown", ev => { if (hotPick && !ev.target.closest?.("#hotbar, [data-hot], [data-hotskill]")) cancelHotPick(); }, true);
 
 // drag windows by their title bar
 document.querySelectorAll(".panel").forEach(w => {
@@ -2138,13 +2147,13 @@ function renderHotbar() {
   P.hotbar = P.hotbar.map(s => s && (s.t === "skill" ? SKILLS[s.id] : ITEMS[s.id]) ? s : null);
   P.hotbar.forEach((s, i) => {
     const d = document.createElement("div");
-    d.className = "slot" + (s && s.t === "skill" && player.cast === s.id ? " armed" : "");
+    d.className = "slot" + (s && s.t === "skill" && player.cast === s.id ? " armed" : "") + (hotPick ? " pick" : "");
     let icon = "", q = "";
     if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
     if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
     d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
     d.title = s ? (s.t === "item" ? nm(ITEMS[s.id]) : nm(SKILLS[s.id], true)) : getLang() === "id" ? "Kosong" : "Empty";
-    d.onclick = () => useHotbar(i);
+    d.onclick = () => (hotPick ? placeHot(i) : useHotbar(i));
     d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
     let lp = null;
     d.onpointerdown = ev => { if (ev.pointerType === "touch" && s) lp = setTimeout(() => { P.hotbar[i] = null; renderHotbar(); log("Slot dikosongkan. (Slot cleared.)", "sys"); }, 700); };
