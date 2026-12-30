@@ -255,10 +255,21 @@ export function character(o = {}) {
   // weapon in hand
   if (o.weapon) {
     const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w; };
-    if (o.hand === "left") { const w = put(J.lHand); if ((o.weaponKind || o.weapon) === "busur") J.bow = w; }
+    const wk0 = o.weaponKind || o.weapon;
+    // out of a fight, one-handed weapons are put away too: sheathed at the hip, hung on the belt or slung on the back
+    const stow = (w, hand, spec) => {
+      if (!spec) return;
+      const a = new THREE.Group(), par = spec.at === "back" ? J.spine : J.hips;
+      a.position.set(spec.pos[0], (spec.at === "back" ? top : 0) + spec.pos[1], spec.pos[2]);
+      a.quaternion.copy(stowQuat(spec));
+      par.add(a);
+      (J.stows ||= []).push({ w, hand, anchor: a });
+    };
+    if (o.hand === "left") { const w = put(J.lHand); if (wk0 === "busur") J.bow = w; stow(w, J.lHand, STOW[wk0]); }
     else {
       const w = put(J.rHand);
-      if (o.hand === "both") put(J.lHand);
+      if (o.hand === "both") { const w2 = put(J.lHand); if (STOW_PAIR[wk0]) { stow(w, J.rHand, STOW_PAIR[wk0][0]); stow(w2, J.lHand, STOW_PAIR[wk0][1]); } }
+      else if (o.hand !== "two") stow(w, J.rHand, STOW[wk0]);
       if (o.hand === "two") {                     // both hands on one weapon: the left hand is placed by IK
         const wk = o.weaponKind || o.weapon;
         J.weapon = w; J.twoGrip = TWO_GRIP[wk] ?? -0.16;
@@ -313,6 +324,31 @@ const BACK_CARRY = {
   palu: { pos: [0.12, 0.0, -0.22], dir: [-0.55, 0.83, 0] },
   tombak: { pos: [0.1, -0.15, -0.22], dir: [-0.45, 0.89, 0] },
 };
+// where a weapon goes when it is put away. at: hips (belt height) or back (from the shoulders); pos in that joint's space;
+// z: the direction the weapon points (from the grip toward the blade or head); y instead for bows (limb direction), with face: where the belly points
+const HIP_L = { at: "hips", pos: [-0.2, 0.0, 0.07], z: [-0.16, -0.86, -0.48] };          // cross-draw sheath on the left hip, hilt forward
+const HIP_R = { at: "hips", pos: [0.2, 0.0, 0.07], z: [0.16, -0.86, -0.48] };
+const BELT_R = { at: "hips", pos: [0.2, 0.02, 0.0], z: [0.12, -1, -0.1] };                // hung from the belt, head down
+const BACK_STAFF = { at: "back", pos: [0.14, -0.42, -0.24], z: [-0.42, 0.91, 0] };
+const STOW = {
+  pisau_dapur: HIP_L, keris: HIP_L, golok: HIP_L, pedang: HIP_L, pedang_kayu: HIP_L, pedang_besar: { ...HIP_L, pos: [-0.21, 0.06, 0.1], z: [-0.12, -0.84, -0.53] },
+  gada: { ...BELT_R, pos: [0.23, 0.02, 0.0] }, kapak: BELT_R, kantong: { at: "hips", pos: [0.2, 0.0, 0.04], z: [0, -1, 0.05] }, buku: { at: "hips", pos: [0.21, 0.0, 0.0], z: [0, -1, 0] },
+  tongkat_kayu: BACK_STAFF, tongkat_sihir: BACK_STAFF,
+  busur: { at: "back", pos: [0.0, -0.22, -0.3], y: [0.55, 0.83, 0], face: [0, 0, -1] },
+  kecapi: { at: "back", pos: [0.02, -0.25, -0.27], z: [0.35, -0.94, 0] },
+};
+const STOW_PAIR = { pisau_kembar: [HIP_R, HIP_L] };
+const _sq = new THREE.Quaternion(), _sm = new THREE.Matrix4();
+function stowQuat(spec) {
+  if (spec.y) {
+    const y = new THREE.Vector3(...spec.y).normalize(), f = new THREE.Vector3(...spec.face).normalize();
+    const x = new THREE.Vector3().crossVectors(y, f).normalize(), z = new THREE.Vector3().crossVectors(x, y);
+    return _sq.setFromRotationMatrix(_sm.makeBasis(x, y, z)).clone();
+  }
+  const z = new THREE.Vector3(...spec.z).normalize(), x0 = new THREE.Vector3(Math.abs(z.x) > 0.9 ? 0 : 1, 0, Math.abs(z.x) > 0.9 ? 1 : 0);
+  const x = x0.sub(z.clone().multiplyScalar(z.dot(x0))).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+  return _sq.setFromRotationMatrix(_sm.makeBasis(x, y, z)).clone();
+}
 const NO_GRIP = new Set(["cast", "pray", "bless", "throw", "cardthrow", "draw", "draw2", "punch", "punch3", "hook", "kick", "thrust", "shieldbash", "strum", "hit"]);
 const _box = new THREE.Box3(), _box2 = new THREE.Box3(), _T = new THREE.Vector3(), _D = new THREE.Vector3(), _H = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(),
       _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), POLE = new THREE.Vector3(-0.55, -1, -0.25).normalize();
@@ -925,8 +961,16 @@ export function animateRig(obj, dt, s) {
     }
     if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
   }
+  // one-handed weapons: in the hand while fighting, put away otherwise
+  if (J.stows) {
+    const armed = (s.combat || !!s.action) && !s.dead && !s.sit;
+    for (const st of J.stows) {
+      const h = armed ? st.hand : st.anchor;
+      if (st.w.parent !== h) { h.add(st.w); if (armed) st.w.position.set(0, -0.03, 0.02); else st.w.position.set(0, 0, 0); st.w.quaternion.identity(); }
+    }
+  }
   // a bow always stands upright, its belly toward where the body faces and the string toward the archer, whatever the arm does
-  if (J.bow) {
+  if (J.bow && J.bow.parent === J.lHand) {
     if (s.dead) J.bow.quaternion.identity();
     else {
       obj.updateMatrixWorld(true);
