@@ -188,7 +188,7 @@ P.monster = id => {
         ${m.motion ? `<p class="muted">${esc(m.motion)}</p>` : ""}
         <div class="stat-row"><div class="stat"><b>${m.lv}</b><span>Level</span></div><div class="stat"><b>${fmt(m.hp)}</b><span>HP</span></div>
           <div class="stat"><b>${fmt(m.exp)}</b><span>Base EXP</span></div><div class="stat"><b>${fmt(m.jexp)}</b><span>Job EXP</span></div>
-          <div class="stat"><b>${(m.zeny || [0, 0]).join(" - ")}</b><span>Ruple</span></div></div>
+          <div class="stat"><b>${(m.zeny || [0, 0]).map(fmt).join(" - ")} r</b><span>Ruple</span></div></div>
         <dl class="kv"><dt>ATK</dt><dd>${(m.atk || []).join(" - ")}</dd><dt>DEF / MDEF</dt><dd>${m.def} / ${m.mdef}</dd>
           <dt>STR AGI VIT INT DEX LUK</dt><dd>${[m.str, m.agi, m.vit, m.int, m.dex, m.luk].join(" · ")}</dd><dt>HIT / FLEE</dt><dd>${m.hit} / ${m.flee}</dd>
           <dt>Behaviour</dt><dd>${esc(m.behaviour || "")}</dd><dt>Respawn</dt><dd>${m.respawn ? m.respawn.join(" - ") + " s" : "-"}</dd>
@@ -228,7 +228,7 @@ P.item = id => {
         ${it.reqLv ? `<dt>Required level</dt><dd>${it.reqLv}</dd>` : ""}${it.wlv ? `<dt>Weapon level</dt><dd>${it.wlv}</dd>` : ""}${it.slots != null ? `<dt>Card slots</dt><dd>${it.slots}</dd>` : ""}
         ${it.jobs ? `<dt>Jobs</dt><dd>${it.jobs.map(j => `<a href="#/job/${j}">${jobName(j)}</a>`).join(" · ")}</dd>` : ""}
         ${B ? `<dt>Bonus</dt><dd>${esc(B)}</dd>` : ""}${it.cslot ? `<dt>Goes in</dt><dd>${esc(it.cslot)} slot</dd>` : ""}
-        ${it.w != null ? `<dt>Weight</dt><dd>${it.w}</dd>` : ""}<dt>Buy / sell</dt><dd>${it.shop && it.price ? fmt(it.price) + " Ruple" : "Not sold"} / ${fmt(it.sell)} Ruple</dd>
+        ${it.w != null ? `<dt>Weight</dt><dd>${it.w}</dd>` : ""}<dt>Buy / sell</dt><dd>${it.shop && it.price ? fmt(it.price) + " r" : "Not sold"} / ${fmt(it.sell)} r</dd>
         </dl></div></div>
     <h2>How to get it</h2>${sourcesHtml(id)}`, it.name);
 };
@@ -273,7 +273,7 @@ function cityInfo(id) {
 P.quests = () => set(`<h1>Quests</h1>${table([{ t: "Quest" }, { t: "Giver" }, { t: "Task" }, { t: "Reward" }],
   Object.entries(D.QUESTS).map(([id, q]) => [`<b>${esc(q.en || q.name)}</b><small>${esc(q.name)}</small>`, esc(q.giver || ""),
     q.target ? `Defeat ${q.count} ${monLink(q.target)}` : esc((q.text || "").split("\n").pop()),
-    `${fmt(q.reward?.zeny)} Ruple · ${fmt(q.reward?.exp)} Base · ${fmt(q.reward?.jexp)} Job${(q.reward?.items || []).map(([i, n]) => ` · ${n}× ${itemLink(i)}`).join("")}`]))}`, "Quests");
+    `${fmt(q.reward?.zeny)} r · ${fmt(q.reward?.exp)} Base · ${fmt(q.reward?.jexp)} Job${(q.reward?.items || []).map(([i, n]) => ` · ${n}× ${itemLink(i)}`).join("")}`]))}`, "Quests");
 
 P.pets = () => set(`<h1>Pets</h1><p>Use the taming item within 6 steps of the monster. The chance starts at 20% and rises to 75% the weaker the monster is; on success you get its egg. Feed your pet to keep it happy; a happy pet gives its bonus. Taming items and pet food are sold by <b>Mbak Rina</b> in Kota Nusa.</p>
   ${table([{ t: "Pet" }, { t: "Taming item" }, { t: "Food" }, { t: "Bonus" }], Object.entries(D.PETS).map(([mid, p]) => [{ h: monLink(mid), s: monName(mid) },
@@ -291,10 +291,10 @@ P.systems = () => set(`<h1>Game Systems</h1>
   <p class="muted">#0 is each line's own theme (shown here for the Swordsman line).</p>
   <h2 id="inventory">Inventory</h2><p>The Items window (<span class="kbd">Alt</span>+<span class="kbd">E</span>) has three tabs: <b>Consumables</b> (potions, food, scrolls), <b>Equipment</b> (weapons, armour, headgear, accessories, costumes) and <b>Misc</b> (materials, Jimat cards, pet eggs). Sort each tab <b>as picked up</b>, by <b>type</b> or by <b>rarity</b>; your choice is remembered.</p>
   <h2 id="costumes">Costumes</h2><p>The Equipment window (<span class="kbd">Alt</span>+<span class="kbd">Q</span>) has an <b>Equipment</b> tab and a <b>Costumes</b> tab. Costumes only change how you look: <b>Top</b>, <b>Mid</b> and <b>Low</b> cover the headgear you wear, and <b>Body</b> covers your job outfit. Your stats always come from your real equipment.</p>
-  <p>Bu Penjahit can dye a body costume for <b>150,000 Ruple</b>, separately from your job clothes. <span class="muted">Costumes are coming soon.</span></p>
+  <p>Bu Penjahit can dye a body costume for <b>150,000 r</b>, separately from your job clothes. <span class="muted">Costumes are coming soon.</span></p>
   <h2 id="cities">Cities</h2><p>Every city has an inn (heal, set your save point), a <b>Warehouse Keeper</b> (Penjaga Gudang) and a <b>Ghoib Gate Master</b> (Kuncen Gerbang Ghoib). Both are free for now. The warehouse has no limit and a search box; items you are wearing stay in your bag. The Ghoib Gate sends you to any other city. Consumables are the same in every city, but gear is sold by level band, so stronger gear means travelling further.</p>
   ${table([{ t: "City" }, { t: "Region" }, { t: "Gear sold" }], Object.entries(D.CITIES || {}).map(([id, c]) => [`<a href="#/map/${id}">${esc(c.en)}</a><small>${esc(c.name)}</small>`, esc(c.region), c.tier ? `Lv ${c.tier[0]}-${c.tier[1]}` : "none"]))}
-  <h2 id="salon">Hair salon</h2><p><b>Mbak Ayu</b> changes your hairstyle, hair colour and face for 500 Ruple.</p>
+  <h2 id="salon">Hair salon</h2><p><b>Mbak Ayu</b> changes your hairstyle, hair colour and face for 500 r.</p>
   <h2 id="party">Parties</h2><p>Invite players with <code>/invite name</code> or from their menu. The party box shows each member's level, EXP, HP and SP; tap a member to heal or buff them. The leader chooses how loot is shared: <b>single</b> (whoever picks it up), <b>leader</b> (all to the leader) or <b>even</b> (spread across the party).</p>
   <h2 id="trade">Trading</h2><p>Use <code>/trade name</code> or the player's menu. Both sides add items and Ruple, lock the offer, then confirm.</p>
   <h2 id="rarity">Rarity</h2><p>Rarity is shown by the colour of an item's frame, never by changing its painting.</p>

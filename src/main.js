@@ -96,7 +96,9 @@ function seeded(str) {
 }
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const fmt = n => Math.floor(n).toLocaleString("id-ID");
+// a plain money bag (no $ sign on it)
+const BAG_IC = `<svg class="bag-ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 3h6l-1.6 3.2h-2.8z" fill="#b9822e" stroke="#5a3a14" stroke-width="1"/><path d="M8.6 6.6h6.8c3.6 2.6 5.6 6 5.6 9.2 0 3.6-3 5.2-9 5.2s-9-1.6-9-5.2c0-3.2 2-6.6 5.6-9.2z" fill="#e0b04a" stroke="#5a3a14" stroke-width="1.2"/><path d="M8.4 6.6h7.2" stroke="#7a4a1a" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="9" cy="12" rx="1.6" ry="2.6" fill="#f6d88a" opacity=".7"/></svg>`;
+const fmt = n => Math.floor(n).toLocaleString("en-US");          // 5,000 (amounts of Ruple are shown as "5,000 r")
 const SAVE_KEY = "legenda-nusa-save-v1";
 
 // =====================================================================
@@ -1476,7 +1478,7 @@ function killMonster(m) {
   gainExp(d.exp, d.jexp);
   const z = randi(d.zeny[0], d.zeny[1]);
   P.zeny += z;
-  log(`+${z} Ruple`, "loot");
+  log(`+${z} r`, "loot");
   const dropMul = 1 + derived().dropPct / 100;
   d.drops.forEach(([id, ch]) => { if (Math.random() < ch * dropMul) dropLoot(m.obj.position.x, m.obj.position.z, id); });
   (m.looted || []).forEach(id => dropLoot(m.obj.position.x, m.obj.position.z, id));
@@ -1827,7 +1829,7 @@ function talkKades() {
       P.zeny += Q.reward.zeny;
       gainExp(Q.reward.exp, Q.reward.jexp);
       Q.reward.items.forEach(([id, n]) => addItem(id, n));
-      log(`Hadiah misi: ${fmt(Q.reward.zeny)} Ruple, ${Q.reward.exp} Base EXP, ${Q.reward.jexp} Job EXP, ` +
+      log(`Hadiah misi: ${fmt(Q.reward.zeny)} r, ${Q.reward.exp} Base EXP, ${Q.reward.jexp} Job EXP, ` +
           Q.reward.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", "), "loot");
       updateHud(); renderOpenWindows(); renderHotbar(); save();
       return dialog("Pak Kades", `Terima kasih, ${P.name}! "${Q.name}" selesai.\n(Thank you! "${Q.en}" is done.)`);
@@ -1877,15 +1879,15 @@ function renderShop() {
   if (shopTab === "buy") {
     html += SHOPS[shopId].map(id => { const it = ITEMS[id], pr = buyPrice(id);
       return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name}<small>${it.desc}${it.jobs ? " · " + it.jobs.map(j => JOBS[j].name).join(", ") : ""}</small></span>` +
-             `<button data-buy="${id}" ${P.zeny < pr ? "disabled" : ""}>${fmt(pr)} Ruple</button></div>`; }).join("");
+             `<button data-buy="${id}" ${P.zeny < pr ? "disabled" : ""}>${fmt(pr)} r</button></div>`; }).join("");
   } else {
     const ids = Object.keys(P.inv).filter(id => !Object.values(P.equip).includes(id) || P.inv[id] > 1);
     html += ids.length ? ids.map(id => { const it = ITEMS[id];
       return `<div class="list-row"><span class="ic">${icI(id)}</span><span class="nm">${it.name} x${P.inv[id]}<small>${it.en}</small></span>` +
-             `<button data-sell="${id}">+${fmt(it.sell)} Ruple</button>${P.inv[id] > 1 ? `<button data-sellall="${id}">All</button>` : ""}</div>`; }).join("")
+             `<button data-sell="${id}">+${fmt(it.sell)} r</button>${P.inv[id] > 1 ? `<button data-sellall="${id}">All</button>` : ""}</div>`; }).join("")
       : `<p class="muted">Tidak ada barang untuk dijual. (Nothing to sell.)</p>`;
   }
-  html += `<div class="sep"></div>💰 ${fmt(P.zeny)} Ruple`;
+  html += `<div class="sep"></div>${BAG_IC} ${fmt(P.zeny)} r`;
   w.innerHTML = html;
   w.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { shopTab = b.dataset.tab; renderShop(); });
   w.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
@@ -1973,7 +1975,7 @@ function renderWin(id) {
       const it = ITEMS[invSel];
       const usable = ["heal", "use", ...WEARABLE].includes(it.type);
       const label = it.type === "heal" || it.type === "use" ? "Pakai (Use)" : P.equip[it.type] === invSel ? "Lepas (Unequip)" : "Pakai (Equip)";
-      html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} Ruple</span>
+      html += `<div class="detail"><b class="dt">${icI(invSel)} ${it.name}</b> <span class="muted">(${it.en})</span><br>${it.desc}<br><span class="muted">Jual: ${it.sell} r</span>
         <div class="btns">${usable ? `<button data-use>${label}</button>` : ""}${it.type === "heal" || it.type === "use" ? `<button data-hot>Ke hotbar</button>` : ""}</div></div>`;
     } else html += `<div class="detail muted">Klik barang untuk detail, klik dua kali untuk pakai. (Click: details · double-click: use / wear.)</div>`;
   } else if (id === "equipWin") {
@@ -2827,9 +2829,9 @@ function cityNPCs(id) {
   if (F.extra) addNPC("extra_" + id, F.extra[0], F.extra[1], 12, -11, folk("m", 3), () => say(F.extra[0], F.extra[2]), -2.4, 4);
 }
 function talkCityTailor(name, shop) {
-  dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [...(SHOPS[shop]?.length ? [["Beli / Jual (Buy / Sell)", () => openShop(shop)]] : []),
+  dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} r).`, [...(SHOPS[shop]?.length ? [["Beli / Jual (Buy / Sell)", () => openShop(shop)]] : []),
     ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }],
-    [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} Ruple (Dye costume, ${fmt(COSTUME_DYE_PRICE)} Ruple)`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
+    [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} r (Dye costume, ${fmt(COSTUME_DYE_PRICE)} r)`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
     ["Tutup (Close)", null]]);
 }
 // storage: unlimited, free, with a search box; equipped items stay in the bag
@@ -2866,18 +2868,18 @@ const WARPS = [["sawah1", [0, 0], 100], ["sawah3", [0, 0], 300], ["pasar1", [0, 
   ["hutan3", [0, 0], 900], ["pantai1", [0, 0], 600], ["rawa1", [0, 0], 1000], ["hujan1", [0, 0], 1500], ["savana1", [0, 0], 2000], ["merapi1", [0, 0], 2600]];
 function talkKusir() {
   dialog("Pak Kusir", "Mau ke mana? Delman siap berangkat!\nWhere to? My cart is ready.",
-    WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} Ruple`, () => {
+    WARPS.map(([id, pos, cost]) => [`${MAPS[id].name} (${MAPS[id].en}) · Lv ${MAPS[id].lv} · ${fmt(cost)} r`, () => {
       if (P.zeny < cost) return say("Pak Kusir", "Uangnya kurang, Nak. (Not enough money.)");
       P.zeny -= cost; updateHud(); loadMap(id, pos);
     }]).concat([["Tidak jadi (Never mind)", null]]));
 }
 function talkKue() { dialog("Nenek Kue", "Kue lapis, pisang, es dawet... semua buatan Nenek!\nCakes and drinks, all homemade.", [["Beli / Jual (Buy / Sell)", () => openShop("kue")], ["Tutup (Close)", null]]); }
-function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }], [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} Ruple (Dye costume, ${fmt(COSTUME_DYE_PRICE)} Ruple)`, () => { if (!P.costume?.body) return say("Bu Penjahit", "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
+function talkTailor() { dialog("Bu Penjahit", `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} r).`, [["Beli / Jual (Buy / Sell)", () => openShop("tailor")], ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }], [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} r (Dye costume, ${fmt(COSTUME_DYE_PRICE)} r)`, () => { if (!P.costume?.body) return say("Bu Penjahit", "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }], ["Tutup (Close)", null]]); }
 function talkCollector() {
   const etc = Object.keys(P.inv).filter(id => ITEMS[id].type === "etc");
   const total = etc.reduce((t, id) => t + ITEMS[id].sell * P.inv[id], 0);
-  dialog("Koh Ahong", etc.length ? `Saya beli semua barang bekasmu: ${etc.length} jenis, ${fmt(total)} Ruple.\nI'll buy all your loot (etc items) at once.` : "Bawa taring, sisik, capit... saya beli semua!\nBring me tusks, scales, claws... I buy them all.",
-    (etc.length ? [[`Jual semua (Sell all) +${fmt(total)} Ruple`, () => { etc.forEach(id => removeItem(id, P.inv[id])); P.zeny += total; log(`Menjual semua barang: +${fmt(total)} Ruple`, "loot"); updateHud(); renderOpenWindows(); save(); }]] : [])
+  dialog("Koh Ahong", etc.length ? `Saya beli semua barang bekasmu: ${etc.length} jenis, ${fmt(total)} r.\nI'll buy all your loot (etc items) at once.` : "Bawa taring, sisik, capit... saya beli semua!\nBring me tusks, scales, claws... I buy them all.",
+    (etc.length ? [[`Jual semua (Sell all) +${fmt(total)} r`, () => { etc.forEach(id => removeItem(id, P.inv[id])); P.zeny += total; log(`Menjual semua barang: +${fmt(total)} r`, "loot"); updateHud(); renderOpenWindows(); save(); }]] : [])
       .concat([["Beli / Jual satu-satu (Shop)", () => openShop("pengepul")], ["Tutup (Close)", null]]));
 }
 function talkGuard() {
@@ -2955,7 +2957,7 @@ function openChest(e) {
   P.zeny += R.zeny;
   R.items.forEach(([id, n]) => addItem(id, n));
   const got = R.rare.filter(([, ch]) => Math.random() < ch).map(([id]) => { addItem(id); return ITEMS[id].name; });
-  log(`Peti harta: +${fmt(R.zeny)} Ruple, ${R.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", ")}${got.length ? ", " + got.join(", ") : ""}`, "loot");
+  log(`Peti harta: +${fmt(R.zeny)} r, ${R.items.map(([id, n]) => `${ITEMS[id].name} x${n}`).join(", ")}${got.length ? ", " + got.join(", ") : ""}`, "loot");
   fx.sparkles(e.obj, "#ffd86b", 30, 1.4);
   removeEntity(e);
   const open = B.chest(true); open.position.copy(e.obj.position); world.add(open);
@@ -3195,7 +3197,7 @@ function rewardFrom(msg) {
   const d = MONSTERS[msg.kind];
   log(`${d.name} dikalahkan${msg.share ? " (party)" : ""}! +${msg.exp} Base EXP, +${msg.jexp} Job EXP`, "dmg");
   gainExp(msg.exp, msg.jexp);
-  if (msg.zeny) { P.zeny += msg.zeny; log(`+${msg.zeny} Ruple`, "loot"); }
+  if (msg.zeny) { P.zeny += msg.zeny; log(`+${msg.zeny} r`, "loot"); }
   if (msg.killer) P.kills++;
   if (P.run) P.run.kills++;
   trialProgress("kill", msg.kind);
@@ -3384,7 +3386,7 @@ function monsterCard(id) {
       ["STR AGI VIT", `${m.str} · ${m.agi} · ${m.vit}`], ["INT DEX LUK", `${m.int} · ${m.dex} · ${m.luk}`], ["HIT / FLEE", `${m.hit} / ${m.flee}`],
       [bi("Ras", "Race"), m.race], [bi("Elemen", "Element"), m.element], [bi("Ukuran", "Size"), m.size],
       [bi("Sifat", "Behaviour"), beh + (m.assist ? " · assist" : "")], [bi("Serangan", "Attack"), m.ranged ? bi("jarak jauh", "ranged") : bi("jarak dekat", "melee")],
-      ["Base EXP", fmt(m.exp)], ["Job EXP", fmt(m.jexp)], ["Ruple", `${m.zeny?.[0] ?? 0} - ${m.zeny?.[1] ?? 0}`],
+      ["Base EXP", fmt(m.exp)], ["Job EXP", fmt(m.jexp)], ["Ruple", `${fmt(m.zeny?.[0] ?? 0)} - ${fmt(m.zeny?.[1] ?? 0)} r`],
       [bi("Muncul lagi", "Respawn"), m.fieldBoss ? bi("1 jam", "1 hour") : `${m.respawn?.[0] ?? 12} s`],
     ].map(([k, v]) => fdRow(k, v)).join("") + `</div>` +
     `<div class="fd-h">📍 ${bi("Tempat", "Where")}</div><p class="small">${where.length ? where.join(" · ") : m.area || "-"}</p>` +
@@ -3402,8 +3404,8 @@ function itemCard(id) {
     it.reqLv && [bi("Butuh Base Lv", "Required Lv"), it.reqLv],
     it.hp && ["HP +", it.hp], it.sp && ["SP +", it.sp],
     it.w != null && [bi("Berat", "Weight"), it.w],
-    [bi("Harga beli", "Buy price"), it.price && shops.length ? `${fmt(it.price)} Ruple` : "-"],
-    [bi("Harga jual", "Sell price"), `${fmt(it.sell || 0)} Ruple`],
+    [bi("Harga beli", "Buy price"), it.price && shops.length ? `${fmt(it.price)} r` : "-"],
+    [bi("Harga jual", "Sell price"), `${fmt(it.sell || 0)} r`],
     it.jobs && [bi("Job", "Jobs"), it.jobs.map(j => JOBS[j]?.name || j).join(", ")],
   ].filter(Boolean);
   return `<div class="fd-title"><span class="ic">${icI(id)}</span> ${it.name} <small>${it.en || ""}</small></div>` +
@@ -3425,7 +3427,7 @@ function askQty(o) {
     box.innerHTML = `<div class="qty-title">${o.id ? `<span class="ic">${icI(o.id)}</span>` : ""}<b>${o.title}</b></div>
       <div class="qty-row"><button data-q="-10">-10</button><button data-q="-1">−</button><input id="qtyIn" type="number" inputmode="numeric" min="1" max="${max}" value="${n}">
       <button data-q="1">+</button><button data-q="10">+10</button><button data-q="max">Max</button></div>
-      <div class="qty-sub">${o.price != null ? `Total: <b>${fmt(o.price * n)}</b> Ruple · ` : ""}maks ${fmt(max)} (max)</div>
+      <div class="qty-sub">${o.price != null ? `Total: <b>${fmt(o.price * n)}</b> r · ` : ""}maks ${fmt(max)} (max)</div>
       <div class="qty-btns"><button id="qtyOk">OK</button><button id="qtyNo">Batal (Cancel)</button></div>`;
     box.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { const q = b.dataset.q; n = q === "max" ? max : Math.min(max, Math.max(1, n + +q)); draw(); });
     const inp = $("qtyIn");
@@ -3451,7 +3453,7 @@ function renderTrade() {
   const w = $("tradeWin");
   if (!TR) { w.classList.remove("open"); return; }
   const list = (o, mine) => (o.items.length ? o.items.map(([id, n]) => `<div class="tr-it" ${mine && !TR.lockMine ? `data-unoffer="${id}"` : ""}><span class="ic">${icI(id)}</span>${ITEMS[id]?.name || id} x${n}</div>`).join("")
-    : `<p class="muted small">(kosong · empty)</p>`) + `<div class="tr-z">💰 ${fmt(o.zeny)} Ruple</div>`;
+    : `<p class="muted small">(kosong · empty)</p>`) + `<div class="tr-z">${BAG_IC} ${fmt(o.zeny)} r</div>`;
   const tag = (lock, ok) => ok ? `<span class="tr-tag ok">✔ Siap (Ready)</span>` : lock ? `<span class="tr-tag lock">🔒 Kunci (Locked)</span>` : "";
   const inv = Object.keys(P.inv).filter(id => tradeAvail(id) > 0);
   w.innerHTML = `<button class="x" data-tclose>✕</button>
@@ -3616,13 +3618,13 @@ function renderCreator(box, look, onChange) {
 const SALON_PRICE = 500;
 let salonBackup = null;
 function talkSalon(name = "Mbak Ayu") {
-  dialog(name, `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Ruple.`, [
+  dialog(name, `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} r.`, [
     ["Ganti gaya (Change style)", () => { salonBackup = { ...P.look }; openWin("salonWin"); }], ["Tutup (Close)", null]]);
 }
 function renderSalon() {
   const w = $("salonWin");
   w.innerHTML = `<button class="x" data-close>✕</button><div id="salonCreator"></div><div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>${getLang() === "en" ? "Save" : "Simpan"} (${SALON_PRICE} Ruple)</button><button id="salonCancel">Batal</button></div>`;
+    <div class="dlg-btns" style="flex-direction:row"><button id="salonOk" ${P.zeny < SALON_PRICE ? "disabled" : ""}>${getLang() === "en" ? "Save" : "Simpan"} (${SALON_PRICE} r)</button><button id="salonCancel">Batal</button></div>`;
   const look = P.look;
   renderCreator($("salonCreator"), look, () => rebuildPlayerKeepPos());
   const restore = () => { if (salonBackup) { P.look = salonBackup; salonBackup = null; rebuildPlayerKeepPos(); } w.classList.remove("open"); };
@@ -3656,7 +3658,7 @@ function renderDye() {
     <div class="dye-grid">${DYES.map((d, i) => [d, i]).filter(([d]) => dyeGroup === "all" || (d.g || "classic") === dyeGroup).map(([, i]) => chip(i)).join("")}</div>
     ${line && !RO_JOBS.has(job) ? `<div class="muted" style="margin-top:6px">Baju 2nd job versi baru menyusul; warna tersimpan. (New 2nd-job clothes are coming; your colour is kept.)</div>` : ""}
     <div class="sep"></div>
-    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < price || cur === dyeBackup || !line ? "disabled" : ""}>${bi("Simpan", "Save", " · ")} ${fmt(price)} Ruple</button><button id="dyeCancel">${bi("Batal", "Cancel", " · ")}</button></div>`;
+    <div class="dlg-btns" style="flex-direction:row"><button id="dyeOk" ${P.zeny < price || cur === dyeBackup || !line ? "disabled" : ""}>${bi("Simpan", "Save", " · ")} ${fmt(price)} r</button><button id="dyeCancel">${bi("Batal", "Cancel", " · ")}</button></div>`;
   const set = i => { P[key] = ((i % n) + n) % n; rebuildPlayerKeepPos(); renderDye(); };
   w.querySelector("[data-dprev]").onclick = () => set(cur - 1);
   w.querySelector("[data-dnext]").onclick = () => set(cur + 1);
@@ -3798,7 +3800,7 @@ const fnv = (v, lv, m) => (typeof v === "function" ? v(lv, m) : v);
 function spendSp(sk, lv) {
   const c = sk.sp(lv), z = sk.zeny ? sk.zeny(lv) : 0;
   if (P.sp < c) { log("SP tidak cukup. (Not enough SP.)", "sys"); return false; }
-  if (P.zeny < z) { log(`Ruple tidak cukup: butuh ${fmt(z)}. (Not enough Ruple.)`, "sys"); return false; }
+  if (P.zeny < z) { log(`Ruple tidak cukup: butuh ${fmt(z)} r. (Not enough Ruple.)`, "sys"); return false; }
   if (!sk.hide) breakHide();
   P.sp -= c; P.zeny -= z; updateHud();
   floatText(headPos(player).add(new THREE.Vector3(0, 0.4, 0)), sk.name + "!", "lvl");
@@ -3895,7 +3897,7 @@ function mug(m, lv) {
   if (Math.random() * 100 > lv * 10) return floatText(headPos(m), "Gagal", "miss");
   m.mugged = true;
   const z = Math.round(lv * 10 * m.def.lv * rand(0.6, 1.2));
-  P.zeny += z; floatText(headPos(m), "+" + fmt(z) + " Ruple", "heal"); log(`Jambret Koin: +${fmt(z)} Ruple!`, "loot"); updateHud();
+  P.zeny += z; floatText(headPos(m), "+" + fmt(z) + " r", "heal"); log(`Jambret Koin: +${fmt(z)} r!`, "loot"); updateHud();
 }
 // area skills: at the target, or around you
 function genericArea(id, lv, m, free = false) {
@@ -4089,7 +4091,7 @@ function taskText(T) {
     case "dummies": return `Pukul boneka latihan dengan api, es dan petir, ${T.n} kali masing-masing (Hit the dummies with fire, ice and lightning, ${T.n} each)`;
     case "heal": return `Sembuhkan ${T.n} warga sakit di Kota Nusa (Heal ${T.n} sick villagers in town)`;
     case "spar": return "Menangkan tanding 1 lawan 1 dengan Pak Harimau (Win a sparring match against Pak Harimau)";
-    case "sell": return `Jual barang senilai ${fmt(T.value)} Ruple ke toko (Sell ${fmt(T.value)} Ruple of items to shops)`;
+    case "sell": return `Jual barang senilai ${fmt(T.value)} r ke toko (Sell ${fmt(T.value)} r of items to shops)`;
   }
   return "";
 }
@@ -4395,8 +4397,8 @@ function talkWeaponSeller() { dialog("Bang Ucok", "Senjata untuk semua job, dari
 function talkClothSeller() { dialog("Kak Lilis", "Baju ringan, zirah berat, jubah, tameng, selendang dan sepatu.\nLight and heavy armor, robes, shields, garments and shoes.", [["Beli / Jual (Buy / Sell)", () => openShop("baju")], ["Tutup (Close)", null]]); }
 function smeltMenu(name) {
   const opts = [];
-  if ((P.inv.bijih_besi || 0) >= 5) opts.push(["5 Bijih Besi → 1 Lempeng Baja (500 Ruple)", () => smelt("bijih_besi", "lempeng_baja", 500, name)]);
-  if ((P.inv.bijih_pamor || 0) >= 5) opts.push(["5 Bijih Pamor → 1 Besi Pamor (2.000 Ruple)", () => smelt("bijih_pamor", "besi_pamor", 2000, name)]);
+  if ((P.inv.bijih_besi || 0) >= 5) opts.push(["5 Bijih Besi → 1 Lempeng Baja (500 r)", () => smelt("bijih_besi", "lempeng_baja", 500, name)]);
+  if ((P.inv.bijih_pamor || 0) >= 5) opts.push(["5 Bijih Pamor → 1 Besi Pamor (2,000 r)", () => smelt("bijih_pamor", "besi_pamor", 2000, name)]);
   if (!opts.length) return say(name, "Bawa 5 Bijih Besi atau 5 Bijih Pamor dulu.\n(Bring 5 Iron Ore or 5 Pamor Ore.)\nBijih Pamor jatuh di Gunung & Kawah dan dungeon.");
   dialog(name, "Mau melebur apa? (Smelt what?)", opts.concat([["Tutup (Close)", null]]));
 }
@@ -4418,7 +4420,7 @@ function renderSmithy() {
       const it = ITEMS[k], R = refineInfo(k), worn = Object.values(P.equip).includes(k);
       const can = R.r < 10 && (P.inv[R.mat] || 0) > 0 && P.zeny >= R.fee;
       return `<div class="list-row"><span class="ic">${icI(k)}</span><span class="nm">${it.name}${worn ? " (E)" : ""}<small>` +
-        (R.r >= 10 ? "Sudah +10 (max)" : `+${R.r + 1}: ${Math.round(R.rate * 100)}% · ${ITEMS[R.mat].name} (${P.inv[R.mat] || 0}) · ${fmt(R.fee)} Ruple${R.safe ? " · aman (safe)" : " · BISA HANCUR (may break)"}`) +
+        (R.r >= 10 ? "Sudah +10 (max)" : `+${R.r + 1}: ${Math.round(R.rate * 100)}% · ${ITEMS[R.mat].name} (${P.inv[R.mat] || 0}) · ${fmt(R.fee)} r${R.safe ? " · aman (safe)" : " · BISA HANCUR (may break)"}`) +
         `</small></span><button data-ref="${k}" ${can ? "" : "disabled"}>Tempa</button></div>`;
     }).join("") : `<p class="muted">Tidak ada senjata atau pelindung. (No gear to refine.)</p>`;
   } else {

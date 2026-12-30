@@ -37,6 +37,18 @@ const eyes = (H, M, x, y, z, r, iris, slit, rotY = 0.35) => {
     e.add(part(ell(r * 0.18, r * 0.18, r * 0.1), paint("#ffffff"), -r * 0.3, r * 0.3, r * 0.6, 0));   // catchlight
   }
 };
+// the angry eye of an aggressive animal: a flat slanted wedge (no pupil), brow-low at the inner corner, white or glowing red
+export function angryEyes(H, x, y, z, w, color = "#ffffff", rotY = 0.45) {
+  const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Shape();                     // trapezoid: low inner corner, tall outer corner
+    sh.moveTo(-w, -w * 0.15); sh.lineTo(w, -w * 0.35); sh.lineTo(w * 0.85, w * 0.32); sh.lineTo(-w * 0.7, -w * 0.02); sh.closePath();
+    const g = new THREE.ShapeGeometry(sh); if (s > 0) g.scale(-1, 1, 1);
+    const e = new THREE.Mesh(g, mat); e.position.set(s * x, y, z); e.rotation.y = s * rotY; e.userData.noFlash = true; H.add ? H.add(e) : null;
+    const back = new THREE.Mesh(new THREE.ShapeGeometry(sh).scale(s > 0 ? -1.25 : 1.25, 1.35, 1), new THREE.MeshBasicMaterial({ color: "#120a06", side: THREE.DoubleSide }));
+    back.position.set(s * x, y, z - 0.002); back.rotation.y = s * rotY; H.add && H.add(back);   // dark rim around it
+  }
+}
 const hoof = (dark, r) => front => f => { f.add(part(cone(r, r * 1.3, 12).translate(0, -r * 0.2, 0), dark, 0, 0, 0.01)); f.add(part(ell(r * 0.9, r * 0.25, r * 0.95), dark, 0, -r * 0.85, 0.015)); };
 const pawF = (m, r, toes = 4) => front => f => { f.add(part(ell(r, r * 0.6, r * 1.25), m, 0, -r * 0.2, r * 0.35)); for (let k = 0; k < toes; k++) f.add(part(ell(r * 0.32, r * 0.3, r * 0.38), m, (k - (toes - 1) / 2) * r * 0.5, -r * 0.35, r * 1.2, 0)); };
 
@@ -166,9 +178,9 @@ export function waterBuffalo(o = {}) {
       }
       eyes(H, M, 0.12, 0.0, 0.11, 0.022, "#2a1a10", false, 0.8);
     },
-    front: [0.2, 0.92, 0.48], frontSegs: [[0.42, 0.04, 0.12, 0.08], [0.4, -0.04, 0.07, 0.06]],
-    hind: [0.2, 0.95, -0.55], hindSegs: [[0.38, -0.3, 0.16, 0.09], [0.34, 0.65, 0.07, 0.055], [0.26, -0.35, 0.055, 0.05]],
-    foot: hoof(M.foot, 0.06),
+    front: [0.21, 0.92, 0.48], frontSegs: [[0.42, 0.04, 0.19, 0.13], [0.4, -0.04, 0.12, 0.1]],
+    hind: [0.21, 0.95, -0.55], hindSegs: [[0.38, -0.3, 0.23, 0.15], [0.34, 0.65, 0.13, 0.105], [0.26, -0.35, 0.1, 0.09]],
+    foot: hoof(M.foot, 0.095),
     tailAt: [0, 1.12, -0.76],
     tail(t, M) { t.add(part(tube([[0, 0, 0], [0, -0.2, -0.06], [0, -0.45, -0.08], [0, -0.62, -0.06]], [0.035, 0.025, 0.02, 0.018]), M.fur)); t.add(part(ell(0.04, 0.09, 0.04), paint("#1e1e22", { kind: "hair" }), 0, -0.68, -0.06)); },
     extra(b, M) {
@@ -199,7 +211,7 @@ export function wildBoar(o = {}) {
         const ear = grp(s * 0.08, 0.13, -0.06); ear.rotation.set(-0.3, s * 0.4, -s * 0.5); hg.add(ear);
         ear.add(part(cone(0.04, 0.09, 4).scale(1, 1, 0.45), M.head, 0, 0.035, 0)); ear.add(part(cone(0.012, 0.04, 4), M.mane, 0, 0.09, 0, 0));
       }
-      eyes(H, M, 0.085, 0.05, 0.1, 0.014, "#2a1408", false, 0.7);
+      angryEyes(hg, 0.082, 0.045, 0.2, 0.034, "#ffffff", 0.55);
     },
     front: [0.12, 0.42, 0.3], frontSegs: [[0.19, 0.04, 0.08, 0.045], [0.17, -0.04, 0.04, 0.033]],
     hind: [0.12, 0.44, -0.36], hindSegs: [[0.18, -0.3, 0.1, 0.055], [0.15, 0.65, 0.045, 0.035], [0.1, -0.35, 0.033, 0.03]],

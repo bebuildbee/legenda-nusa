@@ -536,3 +536,4 @@ body.titling #statusBar, body.titling #statusTip { display: none !important; }
 .lbl.aggro::before { content: "!"; display: inline-block; margin-right: 3px; color: #ff4b3a; font-weight: 900; font-size: 13px; text-shadow: 0 0 4px #000, 0 0 2px #000; }
 #hotbar .slot.pick { border-color: #ffcc33 !important; background-color: #fff0c2; box-shadow: 0 0 12px 4px #ffc933dd, inset 0 0 10px #f2b42a99; animation: hotPick 1s ease-in-out infinite; cursor: pointer; }
 @keyframes hotPick { 50% { box-shadow: 0 0 18px 5px #ffd966ee, inset 0 0 12px #ffd96699; } }
+.bag-ic { vertical-align: -3px; }
