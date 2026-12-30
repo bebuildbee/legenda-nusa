@@ -1,8 +1,8 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import * as THREE from "./lib/three.min.js";
-import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS } from "./anime.js";
-export { EYE_NAMES, EYE_COLORS } from "./anime.js";
+import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
+export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
 import { paint, outlineMat, inflate, limb, smoothLathe, bakeAO } from "./paint.js";
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
@@ -38,7 +38,7 @@ export const HAIR_STYLES = ["Pendek", "Jabrik", "Poni", "Panjang", "Kuncir", "Sa
   "Cepak", "Mohawk", "Belah Samping", "Bob", "Kuncir Dua", "Sanggul Dua", "Gondrong", "Afro", "Kuncir Samping", "Pangeran"];
 export const HAIR_STYLES_EN = ["Short", "Spiky", "Bangs", "Long", "Ponytail", "Bun", "Twin braids", "Curly", "Middle part",
   "Buzz cut", "Mohawk", "Side part", "Bob", "Twin tails", "Space buns", "Shaggy", "Afro", "Side ponytail", "Prince"];
-export const HAIR_COLORS = ["#1d1714", "#3b2a1f", "#6b4226", "#a8743f", "#d8b46a", "#c9c9c9", "#9b2f2f", "#2f4f9b", "#2f7a52", "#7a3f9b", "#f28ab8"];
+export const HAIR_COLORS = COLORS18;            // shared with the eyes (anime.js)
 export const FACES = ["Ramah", "Tegas", "Lembut", "Ceria", "Dingin", "Semangat"];
 export const FACES_EN = ["Friendly", "Sharp", "Gentle", "Cheerful", "Cool", "Spirited"];
 export const SKINS = ["#f4d2ae", "#e3b38b", "#c98f62", "#a8714a", "#7a4e32"];
@@ -363,7 +363,7 @@ function face(head, style, r, female, o) {
     { ew: 1, eh: 0.75, tilt: 0.1, brow: -0.1, mouth: "flat", lid: true }, // Dingin
     { ew: 1.15, eh: 1.4, tilt: 0, brow: -0.15, mouth: "open" },  // Semangat
   ][o.angry ? 1 : style] || { ew: 1, eh: 1.25, tilt: 0, brow: 0, mouth: "smile" };
-  const lk = o.look || {};
+  const lk = migrateEye({ ...(o.look || {}) });
   const irisC = o.eyeColor || (lk.eyeColor != null ? EYE_COLORS[lk.eyeColor] : null) || ["#7a4a22", "#2f4f8a", "#8a5a2a", "#5a3a22", "#2f6a4a", "#9a3a22"][style] || "#7a4a22";
   head.add(faceMesh(r, { ...P, eyeStyle: lk.eye ?? 0 }, irisC, female, o.skinColor || SKINS[lk.skin ?? 2]));
   if (o.mask) {                                     // cloth over the nose and mouth, tied behind (assassin)

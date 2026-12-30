@@ -80,7 +80,7 @@ var uiScale = 1;
 const uz = px => Math.round(px / (uiScale || 1));   // a screen position for an element drawn at the Display size zoom
 const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
-import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS, EYE_NAMES, EYE_COLORS } from "./rig.js";
+import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS, EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./rig.js";
 import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
 import * as M from "./models.js";
@@ -3520,18 +3520,20 @@ let onlineNew = false;
 // =====================================================================
 // character customisation (title screen and Salon Mbak Ayu)
 // =====================================================================
+const cName = i => { const [a, b] = COLOR_NAMES[i] || ["", ""]; return getLang() === "en" ? b : getLang() === "id" ? a : `${a} (${b})`; };
 function renderCreator(box, look, onChange) {
   if (look.eye == null) look.eye = 0;
-  if (look.eyeColor == null) look.eyeColor = 0;
+  migrateEye(look);
+  if (look.eyeColor == null) { look.eyeColor = 2; look.eyePal = 2; }
   const row = (label, inner) => `<div class="cr-row"><span>${label}</span>${inner}</div>`;
   const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${getLang() === "en" ? en[look[key]] : getLang() === "id" ? list[look[key]] : `${list[look[key]]}<br><small class="muted">${en[look[key]]}</small>`}</b><button data-next="${key}">›</button></div>`;
   box.innerHTML =
     row("Jenis kelamin (Gender)", `<div class="cr-pick cr-seg"><button data-g="m" class="${look.gender === "m" ? "on" : ""}">Laki-laki (Male)</button><button data-g="f" class="${look.gender === "f" ? "on" : ""}">Perempuan (Female)</button></div>`) +
     row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN)) +
-    row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" style="background:${c}"></button>`).join("")}</div>`) +
+    row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches sw18">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" title="${cName(i)}" style="background:linear-gradient(160deg, ${c} 0 55%, #0004)"></button>`).join("")}</div>`) +
     row("Wajah<br><small class='muted'>Face</small>", pick("face", FACES, FACES_EN)) +
     row("Mata<br><small class='muted'>Eyes</small>", `<div class="cr-pick"><button data-prev="eye">‹</button><b>${String(look.eye + 1).padStart(2, "0")} · ${EYE_NAMES[look.gender === "f" ? "f" : "m"][look.eye]}</b><button data-next="eye">›</button></div>`) +
-    row("Warna mata<br><small class='muted'>Eye colour</small>", `<div class="swatches">${EYE_COLORS.map((c, i) => `<button class="sw ${look.eyeColor === i ? "on" : ""}" data-ec="${i}" style="background:radial-gradient(circle at 40% 35%, #fff8 0 12%, ${c} 30%, #0006 100%)"></button>`).join("")}</div>`) +
+    row("Warna mata<br><small class='muted'>Eye colour</small>", `<div class="swatches sw18">${EYE_COLORS.map((c, i) => `<button class="sw ${look.eyeColor === i ? "on" : ""}" data-ec="${i}" title="${cName(i)}" style="background:radial-gradient(circle at 40% 35%, #fff8 0 12%, ${c} 30%, #0006 100%)"></button>`).join("")}</div>`) +
     row("Kulit<br><small class='muted'>Skin</small>", `<div class="swatches">${SKINS.map((c, i) => `<button class="sw ${look.skin === i ? "on" : ""}" data-sk="${i}" style="background:${c}"></button>`).join("")}</div>`);
   const counts = { hair: HAIR_STYLES.length, face: FACES.length, eye: 10 };
   const changed = () => { renderCreator(box, look, onChange); onChange(look); };
@@ -3540,7 +3542,7 @@ function renderCreator(box, look, onChange) {
   box.querySelectorAll("[data-next]").forEach(b => b.onclick = () => { const k = b.dataset.next; look[k] = (look[k] + 1) % counts[k]; changed(); });
   box.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { look.hairColor = +b.dataset.hc; changed(); });
   box.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => { look.skin = +b.dataset.sk; changed(); });
-  box.querySelectorAll("[data-ec]").forEach(b => b.onclick = () => { look.eyeColor = +b.dataset.ec; changed(); });
+  box.querySelectorAll("[data-ec]").forEach(b => b.onclick = () => { look.eyeColor = +b.dataset.ec; look.eyePal = 2; changed(); });
 }
 
 const SALON_PRICE = 500;

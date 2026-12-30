@@ -66,7 +66,15 @@ export const EYE_NAMES = {
   m: ["Balanced Heroic", "Sharp & Fierce", "Friendly Round", "Serious Realistic", "Slim Mature", "Bold Adventurer", "Calm Scholar", "Determined", "Charming", "Calm Neutral"],
   f: ["Balanced Classic", "Sharp Elegant", "Round Cute", "Soft Gentle", "Mature Alluring", "Lively Adventurer", "Calm Scholar", "Determined", "Cheerful", "Graceful"],
 };
-export const EYE_COLORS = ["#6a4428", "#2f62b8", "#3c9a3c", "#7c7c84", "#b42e2e", "#7a46b4", "#c8881a", "#24a0a0", "#c4407e", "#a8b4c8"];
+export const COLORS18 = ["#1d1714", "#3b2a1f", "#6b4226", "#a8743f", "#d8b46a", "#c9c9c9", "#9b2f2f", "#2f4f9b", "#2f7a52", "#7a3f9b", "#f28ab8",
+  "#c8701e", "#1f8f8f", "#ece6da", "#6fb6e8", "#6a1f3a", "#8fcf6a", "#b49ae0"];
+export const COLOR_NAMES = [["Hitam", "Black"], ["Cokelat tua", "Dark brown"], ["Cokelat", "Brown"], ["Cokelat muda", "Light brown"], ["Pirang", "Blonde"], ["Perak", "Silver"],
+  ["Merah", "Red"], ["Biru", "Blue"], ["Hijau", "Green"], ["Ungu", "Purple"], ["Merah muda", "Pink"], ["Tembaga", "Copper"], ["Toska", "Teal"], ["Putih", "Platinum"],
+  ["Biru langit", "Sky blue"], ["Merah anggur", "Wine"], ["Hijau muda", "Lime"], ["Lavender", "Lavender"]];
+export const EYE_COLORS = COLORS18;
+// eye colours picked before the shared palette (10 colours) -> their place in the 18
+const OLD_EYE = [2, 7, 8, 5, 6, 9, 11, 12, 10, 5];
+export function migrateEye(look) { if (look && look.eyeColor != null && look.eyePal !== 2) { look.eyeColor = OLD_EYE[look.eyeColor] ?? 2; look.eyePal = 2; } return look; }
 
 function styledEye(x, S, female, iris, dark) {
   const ew = (female ? 76 : 72) * S.w, eh = 80 * S.h;

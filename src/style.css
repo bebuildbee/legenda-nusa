@@ -523,3 +523,7 @@ body.titling #statusBar, body.titling #statusTip { display: none !important; }
 .ui-sizes button small { font-size: 10px; opacity: .75; }
 .ui-sizes button.on { background: #172B3A; color: #e8c77a; }
 .win.panel { max-height: calc((100vh - 16px) / var(--ui)); overflow-y: auto; }
+
+/* 18 colour swatches: two neat rows of 9 */
+.swatches.sw18 { display: grid; grid-template-columns: repeat(9, 22px); gap: 5px; justify-content: end; }
+.swatches.sw18 .sw { width: 22px; height: 22px; margin: 0; }
