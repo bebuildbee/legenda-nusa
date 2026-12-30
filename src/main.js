@@ -4700,11 +4700,19 @@ if (location.search.includes("debug")) window.__ln = { get obstacles() { return 
       const r = await fetch(`https://bebuildbee.github.io/legenda-nusa/version.json?_=${Date.now()}`, { cache: "no-store" });
       const v = await r.json();
       if (!(v.build > mine) || Date.now() / 1000 < (v.t || v.build) + 120) return;
+      let done = 0; try { done = +localStorage.getItem("ln_update_done") || 0; } catch {}
+      if (done >= v.build) return;                       // already pressed Update for this version (an old cached page came back): don't ask again
       shown = true;
       const b = document.createElement("button");
       b.id = "updateBtn";
       b.innerHTML = `<span data-id="Update baru tersedia! Ketuk untuk memuat ulang" data-en="New update available! Tap to reload">Update baru tersedia! Ketuk untuk memuat ulang</span>`;
-      b.onclick = () => { try { save(); } catch {} location.reload(); };
+      b.onclick = () => {
+        try { save(); } catch {}
+        try { localStorage.setItem("ln_update_done", String(v.build)); } catch {}
+        b.remove();
+        const u = new URL(location.href); u.searchParams.set("v", v.build);   // a new address skips any cached copy of the old page
+        location.replace(u.toString());
+      };
       document.body.appendChild(b);
     } catch {}
   };
