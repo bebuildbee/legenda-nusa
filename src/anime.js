@@ -1,5 +1,6 @@
 // Anime heads for players and NPCs: a head with a narrow chin, a painted anime face (eyes, brows, mouth)
 // that sits exactly on the head, and hair built from tapered strands with a streaked, shiny texture.
+import { tune } from "./char_tune.js";
 import * as THREE from "./lib/three.min.js";
 import { taper } from "./creatures.js";
 import { paint, outlineMat, inflate } from "./paint.js";
@@ -145,19 +146,20 @@ const FACE_PHI = 1.0, FACE_T0 = 0.3 * Math.PI, FACE_T1 = 0.8 * Math.PI;
 const faceCache = new Map();
 // style: { ew, eh, tilt, brow, mouth, closed, lid } ; iris colour ; female
 function faceTex(P, iris, female, skin) {
-  const key = JSON.stringify([P, iris, female, skin]);
+  const G = female ? "f" : "m", FT = ["eyeSize", "eyeY", "eyeGap", "mouthY"].map(k => tune(G, k, k.endsWith("Y") ? 0 : 1));
+  const key = JSON.stringify([P, iris, female, skin, FT]);
   if (faceCache.has(key)) return faceCache.get(key);
   const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d");
   // the patch covers yaw -1..1 rad and the band of the head from 0.3 to 0.8 of the way down
   const U = yaw => S / 2 + (yaw / FACE_PHI) * (S / 2), Vv = t => (t - FACE_T0) / (FACE_T1 - FACE_T0) * S;
-  const eyeT = 0.552 * Math.PI, eyeY = Vv(eyeT), dark = "#2a160e";
+  const eyeT = 0.552 * Math.PI, eyeY = Vv(eyeT) - FT[1] * 400, dark = "#2a160e";   // Character Studio: eye height, size, gap, mouth height
   // Ragnarok eyes: big dark irises half covered by a heavy upper lid, little white showing,
   // a soft lid shadow, one shine, a faint lower lid; brows are thin and mostly hidden by the fringe
-  const ew = (female ? 74 : 70) * (P.ew || 1), eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1);
+  const ew = (female ? 74 : 70) * (P.ew || 1) * FT[0], eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1) * FT[0];
   const skinC = new THREE.Color(skin), shade = "#" + skinC.clone().multiplyScalar(0.72).getHexString();
   [-1, 1].forEach(s => {
-    const cx = U(s * 0.44), cy = eyeY;
+    const cx = U(s * 0.44 * FT[2]), cy = eyeY;
     x.save(); x.translate(cx, cy); x.scale(s, 1);        // draw the right eye, mirror for the left (outer corner = +x)
     x.rotate(-(P.tilt || 0) * 0.5);
     if (P.closed) {
@@ -214,7 +216,7 @@ function faceTex(P, iris, female, skin) {
     }
     x.restore();
     // brow: a thin soft stroke
-    x.save(); x.translate(U(s * 0.44), eyeY - eh * 1.25 - (female ? 16 : 10) - (P.brow > 0 ? 6 : 0)); x.scale(s, 1); x.rotate(-(P.brow || 0) * 0.7 + (female ? -0.06 : 0.04));
+    x.save(); x.translate(U(s * 0.44 * FT[2]), eyeY - eh * 1.25 - (female ? 16 : 10) - (P.brow > 0 ? 6 : 0)); x.scale(s, 1); x.rotate(-(P.brow || 0) * 0.7 + (female ? -0.06 : 0.04));
     x.strokeStyle = "rgba(55,32,22,.8)"; x.lineWidth = female ? 4 : 6; x.lineCap = "round";
     x.beginPath(); x.moveTo(-ew * 0.8, 4); x.quadraticCurveTo(0, -8, ew * 0.95, 2); x.stroke();
     x.restore();
@@ -222,7 +224,7 @@ function faceTex(P, iris, female, skin) {
   // nose: a little shadow tick; mouth
   const noseY = Vv(0.6 * Math.PI);
   { const ng = x.createRadialGradient(S / 2 + 6, noseY, 1, S / 2 + 6, noseY, 14); ng.addColorStop(0, "rgba(150,70,50,.45)"); ng.addColorStop(1, "rgba(150,70,50,0)"); x.fillStyle = ng; x.fillRect(S / 2 - 12, noseY - 16, 36, 32); }
-  const my = Vv(0.655 * Math.PI);
+  const my = Vv(0.655 * Math.PI) - FT[3] * 400;
   x.strokeStyle = "rgba(90,35,25,.85)"; x.lineWidth = 4; x.lineCap = "round";
   if (P.mouth === "smile") { x.beginPath(); x.arc(S / 2, my - 8, 11, Math.PI * 0.25, Math.PI * 0.75); x.stroke(); }
   else if (P.mouth === "open") { x.fillStyle = "#8a2e2e"; x.beginPath(); x.moveTo(S / 2 - 16, my - 4); x.quadraticCurveTo(S / 2, my + 18, S / 2 + 16, my - 4); x.closePath(); x.fill(); }

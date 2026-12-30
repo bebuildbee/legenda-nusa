@@ -3,18 +3,20 @@
 import * as THREE from "./lib/three.min.js";
 import { SOFT, paintShader } from "./paint.js";
 import { mainColour } from "./art_weapons.js";
+import { fitTune } from "./char_tune.js";
 // backCloth: the back of the shirt wears the sleeve cloth instead of a back painting
 export const OUTFIT_ART = { novice: { torso: true, backCloth: true, tiles: ["sleeve", "pants", "boots", "gloves", "female_skirt"] } };
 // the laptop server doesn't carry these files: load them from GitHub Pages there
 const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
 const loader = new THREE.TextureLoader(), texCache = new Map(), matCache = new Map();
 function tex(name, tile) {
-  if (!texCache.has(name)) {
+  const ck = name + (tile || "");
+  if (!texCache.has(ck)) {
     const t = loader.load(BASE + `art/outfits/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     if (tile) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...tile); }
-    texCache.set(name, t);
+    texCache.set(ck, t);
   }
-  return texCache.get(name);
+  return texCache.get(ck);
 }
 function tileMat(name, kind, side, rep = [2, 1]) {
   const key = name + side + rep;
@@ -28,7 +30,7 @@ function tileMat(name, kind, side, rep = [2, 1]) {
 // the shirt body: front painting seen from the front, back painting from behind, blended round the sides
 function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
   const backCloth = !!OUTFIT_ART[job].backCloth;
-  const key = backCloth + job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
+  const key = backCloth + fitTune(job, "collar", 1.45) + job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
   if (matCache.has(key)) return matCache.get(key);
   const main = new THREE.Color("#d8c8b0");
   const U = { tF: { value: tex(`${job}_${gender}_torso_front`) }, tB: { value: tex(`${job}_${gender}_torso_back`) }, uMin: { value: box.min.clone() }, uSize: { value: box.getSize(new THREE.Vector3()) }, uMain: { value: main }, tS: { value: tex(`${job}_sleeve`, [2, 1]) }, uXf: { value: xf.clone() } };
@@ -45,13 +47,13 @@ function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
         vec3 cloth = texture2D(tS, vec2(vLP.x * 4.0 + vLP.z * 2.0, vLP.y * 4.0)).rgb;   // past the painting's edge (shoulder tops): the shirt cloth
         // the body curves away near the neck and shoulders, so the top of the painting (collar, neckerchief) is
         // stretched further down the front, where it can be seen, instead of being squeezed onto the shoulder slope
-        q.y = 1.0 - pow(clamp(1.0 - q.y, 0.0, 1.0), 1.45);
+        q.y = 1.0 - pow(clamp(1.0 - q.y, 0.0, 1.0), ${fitTune(job, "collar", 1.45).toFixed(3)});
         vec4 cF = texture2D(tF, vec2(q.x, q.y)), cB = texture2D(tB, vec2(1.0 - q.x, q.y));
         float wF = smoothstep(-0.35, 0.35, normalize(vLN).z);
         vec3 f = mix(cloth, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = ${backCloth ? "cloth" : "mix(cloth, cB.rgb, smoothstep(0.2, 0.8, cB.a))"};
         diffuseColor.rgb *= mix(b, f, wF);`);
   };
-  m.customProgramCacheKey = () => "paint-torso" + backCloth;
+  m.customProgramCacheKey = () => "paint-torso" + backCloth + fitTune(job, "collar", 1.45);
   matCache.set(key, m); return m;
 }
 // swap the outfit's plain materials for painted ones. C: the plain colours used for each part
@@ -69,6 +71,9 @@ export function applyOutfitArt(root, torso, job, female, C) {
   root.traverse(o => {
     if (!o.isMesh || o === torso || o.userData.painted || !o.material?.color || o.material.type !== "MeshToonMaterial" || o.userData.mountPart) return;
     const h = o.material.color.getHex(), s = swap.find(([c]) => c === h);
-    if (s && A.tiles.includes(s[1])) o.material = tileMat(`${job}_${s[1]}`, s[2], o.material.side, s[1] === "female_skirt" ? [3, 1] : s[1] === "gloves" ? [5, 3] : [2, 1]);   // gloves are small: a finer leather grain
+    if (s && A.tiles.includes(s[1])) {
+      const base = s[1] === "female_skirt" ? [3, 1] : s[1] === "gloves" ? [5, 3] : [2, 1], f = fitTune(job, s[1] + "Tile");   // gloves are small: a finer grain
+      o.material = tileMat(`${job}_${s[1]}`, s[2], o.material.side, [base[0] * f, base[1] * f]);
+    }
   });
 }

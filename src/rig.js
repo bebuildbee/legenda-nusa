@@ -5,6 +5,7 @@ import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
+import { tune } from "./char_tune.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -69,6 +70,7 @@ export function character(o = {}) {
   const look = { ...defaultLook("m"), ...(o.look || {}) };
   const female = look.gender === "f";
   if (o.outfit && RO_BASE[o.outfit] && !o.tuyul) o = { ...o, ...RO_BASE[o.outfit](female, palette(o.outfit, o.dye || 0)) };    // Ragnarok-style 1st-job outfits set their own base colours
+  const TU = (k, d = 1) => (o.tuyul ? d : tune(female ? "f" : "m", k, d));   // Character Studio adjustments
   const skinC = o.skinColor || SKINS[look.skin];
   const skin = toon(skinC, { kind: "skin" }), shirt = toon(o.shirt || "#e9e4d8"), pants = toon(o.pants || "#4a5a78");
   const shoes = toon(o.shoes || "#3b2a20", { kind: "leather" });
@@ -79,11 +81,11 @@ export function character(o = {}) {
   // hips (pelvis) carries everything above the legs
   // RO-like proportions: head about a quarter of the height, longer legs and arms
   const TALL = !tuyul;
-  J.hips = grp(0, tuyul ? 0.5 : 1.05, 0);
+  J.hips = grp(0, tuyul ? 0.5 : 1.05 + 0.65 * (TU("legLen") - 1), 0);
   root.add(J.hips);
   const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : pants, 0, 0, 0);
   // the hips continue the waist (no wider than the chest, no bulge behind); under a robe they stay inside it
-  pelvis.scale.set(TALL ? (o.robe ? 0.98 : female ? 1.16 : 1.18) : (female ? 1.3 : 1.2), TALL ? 0.9 : 0.85, TALL ? (o.robe ? 0.8 : 0.84) : 0.95);
+  pelvis.scale.set((TALL ? (o.robe ? 0.98 : female ? 1.16 : 1.18) : (female ? 1.3 : 1.2)) * TU("hipW"), TALL ? 0.9 : 0.85, TALL ? (o.robe ? 0.8 : 0.84) : 0.95);
   J.hips.add(pelvis);
 
   // spine + torso (lathe gives a smooth tapered body)
@@ -92,7 +94,7 @@ export function character(o = {}) {
   const prof = female
     ? [[0.16, 0], [0.15, 0.1], [0.14, 0.2], [0.18, 0.32], [0.19, 0.4], [0.15, 0.5], [0.07, 0.56]]
     : [[0.17, 0], [0.175, 0.1], [0.18, 0.22], [0.22, 0.36], [0.235, 0.45], [0.16, 0.54], [0.07, 0.57]];
-  const torsoScale = tuyul ? 0.7 : 1, torsoY = TALL ? 0.98 : 1;
+  const torsoScale = tuyul ? 0.7 : 1, torsoY = (TALL ? 0.98 : 1) * TU("torsoLen");
   const outfit = !tuyul && o.outfit;
   const torsoGeo = new THREE.LatheGeometry(new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22), 36);
   if (female && !tuyul) {                         // fuller chest: push the front of the torso out in two soft lobes
@@ -107,7 +109,7 @@ export function character(o = {}) {
     torsoGeo.computeVertexNormals();
   }
   const torso = part(torsoGeo, tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
-  torso.scale.set(torsoScale, torsoScale * torsoY, torsoScale * 0.78);
+  torso.scale.set(torsoScale * TU("chestW"), torsoScale * torsoY, torsoScale * 0.78 * TU("chestD"));
   torso.userData.part = "torso";
   J.spine.add(torso);
   const top = 0.56 * torsoScale * torsoY;
@@ -126,19 +128,20 @@ export function character(o = {}) {
   // neck + head
   J.neck = grp(0, top, 0);
   J.spine.add(J.neck);
-  { const nk = part(limb(TALL ? 0.066 : 0.05, TALL ? 0.074 : 0.05, 0.11, 0, 0.5, 16), skin, 0, 0.09, 0, 0); J.neck.add(nk); }
+  { const nk = part(limb((TALL ? 0.066 : 0.05) * TU("neckThick"), (TALL ? 0.074 : 0.05) * TU("neckThick"), 0.11 * TU("neckLen"), 0, 0.5, 16), skin, 0, 0.09 * TU("neckLen"), 0, 0); J.neck.add(nk); }
   const headR = tuyul ? 0.34 : 0.27;
-  const HK = (TALL ? 0.9 : 1) * (o.kid ? 1.32 : 1);    // head scale (face, hair and hats scale with it); kids have big heads for their size
-  J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01); J.head.userData.isHead = true;
+  const HK = (TALL ? 0.9 : 1) * (o.kid ? 1.32 : 1) * TU("headSize");    // head scale (face, hair and hats scale with it); kids have big heads for their size
+  J.head = grp(0, (TALL ? 0.02 : 0.08) + 0.11 * (TU("neckLen") - 1) + headR * 0.9 * HK, 0.01); J.head.userData.isHead = true;
   if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
   if (tuyul) headM.scale.set(1, 1.04, 0.97);
   J.head.add(headM);
   // ears
-  [-1, 1].forEach(s => J.head.add(part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02, 0, tuyul ? 1.1 : 0)));
+  [-1, 1].forEach(s => { const e = part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02 + TU("earY", 0), 0, tuyul ? 1.1 : 0); e.scale.setScalar(TU("earSize")); J.head.add(e); });
   face(J.head, tuyul ? -1 : look.face, headR, female, o);
-  if (!tuyul && o.hat !== "kerudung") animeHair(J.head, look.hair, o.hairColor || HAIR_COLORS[look.hairColor] || HAIR_COLORS[0], headR);
+  if (!tuyul && o.hat !== "kerudung") { animeHair(J.head, look.hair, o.hairColor || HAIR_COLORS[look.hairColor] || HAIR_COLORS[0], headR);
+    const hg = J.head.children[J.head.children.length - 1]; hg.scale.multiplyScalar(TU("hairSize")); hg.position.y += TU("hairY", 0); hg.position.z += TU("hairZ", 0); }
   const head3D = J.head.children.slice().concat(J.neck.children.filter(c => c !== J.head));   // the modelled neck, head, face and hair (hats come after)
   hat(J.head, o, headR);
 
@@ -147,13 +150,13 @@ export function character(o = {}) {
   const GL = !tuyul && o.outfit && GLOVES[o.outfit] ? GLOVES[o.outfit](female, palette(o.outfit, o.dye || 0)) : null;
   const gloveM = GL ? toon(GL.c, { kind: GL.k }) : skin, fingerM = GL && !GL.fl ? gloveM : skin;
   const arm = side => {
-    const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale, top - 0.08, 0);
+    const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale * TU("shoulderW"), top - 0.08, 0);
     J.spine.add(sh);
     sh.rotation.z = side * 0.12;
-    const UA = TALL ? 0.21 : 0.17, FA = TALL ? 0.19 : 0.15, aw = TALL ? (female ? 0.058 : 0.066) : 0.052;
+    const UA = (TALL ? 0.21 : 0.17) * TU("armLen"), FA = (TALL ? 0.19 : 0.15) * TU("armLen"), aw = (TALL ? (female ? 0.058 : 0.066) : 0.052) * TU("armThick");
     const sleeveM = tuyul || o.bareArms ? skin : o.sleeve ? toon(o.sleeve) : shirt;
     if (!TALL && !o.bareArms) { const puff = part(sph(aw * 1.3, 18, 14), sleeveM, 0, -0.005, 0, 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff); }   // little ones keep a round shoulder
-    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 : 1.02), aw * (TALL && !o.bareArms ? 1.2 : 0.9), UA + (TALL ? 0.08 : 0.06), TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, TALL ? -0.05 : -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
+    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 * TU("sleevePuff") : 1.02), aw * (TALL && !o.bareArms ? 1.2 * TU("sleevePuff") : 0.9), (UA + (TALL ? 0.08 : 0.06)) * (o.bareArms ? 1 : TU("sleeveLen")), TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, TALL ? -0.05 : -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
     el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
@@ -176,7 +179,7 @@ export function character(o = {}) {
     }
     hand.add(fist);
     // hands at twice their old size (small hands read as stumps from the game camera); the hand group itself keeps its scale so held weapons don't grow
-    const HK2 = TALL ? 2 : 1.4; fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
+    const HK2 = (TALL ? 2 : 1.4) * TU("handSize"); fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
     if (GL) {                                         // the glove's cuff: a short flared band over the wrist
       const cm = toon(GL.cuff[0], { kind: GL.cuff[1], side: THREE.DoubleSide });
       hand.add(part(smoothLathe([[0.062, 0.03], [0.066, 0.0], [0.074, -0.03], [0.072, -0.045]], 20, 8), cm, 0, 0.0, 0, 1.03));
@@ -188,7 +191,7 @@ export function character(o = {}) {
   const L = arm(-1), R = arm(1);
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
     const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
-    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.6); J.spine.add(yk); yk.userData.part = "yoke";
+    yk.scale.set((female ? 0.85 : 1) * torsoScale * TU("shoulderW"), 1, 0.6 * TU("chestD")); J.spine.add(yk); yk.userData.part = "yoke";
   }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
@@ -210,17 +213,17 @@ export function character(o = {}) {
     }
     g.computeVertexNormals();
     const sk = part(g, toon(skirtJob, { side: THREE.DoubleSide }), 0, 0, 0, 0);
-    sk.scale.z = 0.88;
+    sk.scale.z = 0.88; sk.scale.y = TU("skirtLen");
     J.hips.add(sk);
     const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon({ thief: "#6e2626", assassin: "#7a1f2a", rogue: "#b8322a", bard: "#e0b04a", monk: "#b8322a" }[outfit] || "#f2efe6"), 0, -0.26, 0, 0);
-    hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1);
+    hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1); hem.position.y = -0.26 * TU("skirtLen");
     J.hips.add(hem);
   }
   const leg = side => {
     const hip = grp(side * (TALL ? 0.1 : 0.095), -0.04, 0);
     J.hips.add(hip);
-    const thighLen = tuyul ? 0.1 : 0.33, shinLen = tuyul ? 0.08 : 0.32;
-    const tw = TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072), sw = TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06);
+    const thighLen = tuyul ? 0.1 : 0.33 * TU("legLen"), shinLen = tuyul ? 0.08 : 0.32 * TU("legLen");
+    const tw = (TALL ? (female ? 0.078 : 0.088) : (female ? 0.066 : 0.072)) * TU("legThick"), sw = (TALL ? (female ? 0.062 : 0.07) : (female ? 0.055 : 0.06)) * TU("legThick");
     const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
@@ -236,9 +239,9 @@ export function character(o = {}) {
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
       const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
-      foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03));
-      const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08, 1.12, 1.02); foot.add(bf);      // round RO toe
-      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08, 1.12, 1.02); foot.add(sole);
+      foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03)); foot.children[foot.children.length - 1].scale.y = TU("bootHeight");
+      const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(bf);      // round RO toe
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(sole);
     }
     return { hip, kn };
   };
