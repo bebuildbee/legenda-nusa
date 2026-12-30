@@ -81,7 +81,7 @@ function tex(k) { return (TEX[k] ??= makeTex(k)); }
 //  - a thin rim light along the silhouette, stronger on the lit side
 // The scene's own light level is kept (night, dungeons) by blending with the standard toon result.
 const SPEC = { metal: [1.0, 46.0], leather: [0.28, 10.0], hair: [0.35, 18.0], hairU: [0.35, 18.0], skin: [0.08, 8.0], cloth: [0.04, 6.0] };
-function paintShader(sh) {
+export function paintShader(sh) {
   const kind = this.userData.kind || "cloth";
   sh.uniforms.uSpec = { value: new THREE.Vector2(...(SPEC[kind] || SPEC.cloth)) };
   sh.uniforms.uSkin = { value: kind === "skin" ? 1 : 0 };

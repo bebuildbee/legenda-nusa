@@ -4,6 +4,7 @@ import { artShield, SHIELD_ART } from "./art_shields.js";
 import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import { ANIM_TWEAKS } from "./anim_tweaks.js";
+import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -107,6 +108,7 @@ export function character(o = {}) {
   }
   const torso = part(torsoGeo, tuyul ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
   torso.scale.set(torsoScale, torsoScale * torsoY, torsoScale * 0.78);
+  torso.userData.part = "torso";
   J.spine.add(torso);
   const top = 0.56 * torsoScale * torsoY;
   if (o.sash && !outfit) {
@@ -186,7 +188,7 @@ export function character(o = {}) {
   const L = arm(-1), R = arm(1);
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
     const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
-    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.6); J.spine.add(yk);
+    yk.scale.set((female ? 0.85 : 1) * torsoScale, 1, 0.6); J.spine.add(yk); yk.userData.part = "yoke";
   }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
@@ -244,6 +246,8 @@ export function character(o = {}) {
   J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn;
 
   if (outfit) dressUp(outfit, J, { part, toon, sph, cap, grp }, { top, prof, female, tsc: [torsoScale, torsoScale * torsoY, torsoScale * 0.78], legMat, pants, o });
+  // painted outfits (art_outfits.js): the shirt body and the fabrics of sleeves, trousers, boots, gloves and skirt
+  if (outfit && OUTFIT_ART[outfit] && !o.robe) applyOutfitArt(root, torso, outfit, female, { shirt: o.shirt || "#e9e4d8", pants: o.pants || "#4a5a78", shoes: o.shoes || "#3b2a20", glove: GL?.c, gloveKind: GL?.k, skirt: skirtJob });
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {

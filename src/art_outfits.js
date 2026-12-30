@@ -1,0 +1,68 @@
+// Outfits painted from images (ChatGPT): the shirt body is projected from a front and a back painting,
+// and sleeves, trousers, boots, gloves and skirt wear repeating fabric tiles.
+import * as THREE from "./lib/three.min.js";
+import { SOFT, paintShader } from "./paint.js";
+import { mainColour } from "./art_weapons.js";
+export const OUTFIT_ART = { novice: { torso: true, tiles: ["sleeve", "pants", "boots", "gloves", "female_skirt"] } };
+// the laptop server doesn't carry these files: load them from GitHub Pages there
+const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
+const loader = new THREE.TextureLoader(), texCache = new Map(), matCache = new Map();
+function tex(name, tile) {
+  if (!texCache.has(name)) {
+    const t = loader.load(BASE + `art/outfits/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    if (tile) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...tile); }
+    texCache.set(name, t);
+  }
+  return texCache.get(name);
+}
+function tileMat(name, kind, side, rep = [2, 1]) {
+  const key = name + side + rep;
+  if (!matCache.has(key)) {
+    const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: SOFT, map: tex(name, rep), side });
+    m.userData.kind = kind; m.onBeforeCompile = paintShader; m.customProgramCacheKey = () => "paint";
+    matCache.set(key, m);
+  }
+  return matCache.get(key);
+}
+// the shirt body: front painting seen from the front, back painting from behind, blended round the sides
+function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
+  const key = job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
+  if (matCache.has(key)) return matCache.get(key);
+  const main = new THREE.Color("#d8c8b0");
+  const U = { tF: { value: tex(`${job}_${gender}_torso_front`) }, tB: { value: tex(`${job}_${gender}_torso_back`) }, uMin: { value: box.min.clone() }, uSize: { value: box.getSize(new THREE.Vector3()) }, uMain: { value: main }, uXf: { value: xf.clone() } };
+  const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => mainColour(img, main); img.src = BASE + `art/outfits/${job}_${gender}_torso_front.webp`;
+  const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: SOFT });
+  m.userData.kind = "cloth";
+  m.onBeforeCompile = sh => {
+    paintShader.call(m, sh);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = "varying vec3 vLP; varying vec3 vLN; uniform mat4 uXf;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLP = (uXf * vec4(position, 1.0)).xyz; vLN = mat3(uXf) * normal;");
+    sh.fragmentShader = "varying vec3 vLP; varying vec3 vLN; uniform sampler2D tF, tB; uniform vec3 uMin, uSize, uMain;\n" +
+      sh.fragmentShader.replace("#include <map_fragment>", `
+        vec2 q = (vLP.xy - uMin.xy) / uSize.xy;
+        vec4 cF = texture2D(tF, vec2(q.x, q.y)), cB = texture2D(tB, vec2(1.0 - q.x, q.y));
+        float wF = smoothstep(-0.35, 0.35, normalize(vLN).z);
+        vec3 f = mix(uMain, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = mix(uMain, cB.rgb, smoothstep(0.2, 0.8, cB.a));
+        diffuseColor.rgb *= mix(b, f, wF);`);
+  };
+  m.customProgramCacheKey = () => "paint-torso";
+  matCache.set(key, m); return m;
+}
+// swap the outfit's plain materials for painted ones. C: the plain colours used for each part
+export function applyOutfitArt(root, torso, job, female, C) {
+  const A = OUTFIT_ART[job]; if (!A) return;
+  if (A.torso && torso) {
+    torso.geometry.computeBoundingBox(); const g = female ? "female" : "male", bb = torso.geometry.boundingBox;
+    torso.material = torsoMat(job, g, bb);
+    // the shoulder slope sits over the top of the shirt: it takes the same painting, seen from the torso's own space
+    root.traverse(o => { if (o.userData.part === "yoke") { torso.updateMatrix(); o.updateMatrix(); o.material = torsoMat(job, g, bb, torso.matrix.clone().invert().multiply(o.matrix)); o.userData.painted = true; } });
+  }
+  const hex = c => c && new THREE.Color(c).getHex();
+  const swap = [[hex(C.shirt), "sleeve", "cloth"], [hex(C.pants), "pants", "cloth"], [hex(C.shoes), "boots", "leather"], [hex(C.glove), "gloves", C.gloveKind || "leather"]];
+  if (female && C.skirt) swap.push([hex(C.skirt), "female_skirt", "cloth"]);
+  root.traverse(o => {
+    if (!o.isMesh || o === torso || o.userData.painted || !o.material?.color || o.material.type !== "MeshToonMaterial" || o.userData.mountPart) return;
+    const h = o.material.color.getHex(), s = swap.find(([c]) => c === h);
+    if (s && A.tiles.includes(s[1])) o.material = tileMat(`${job}_${s[1]}`, s[2], o.material.side, s[1] === "female_skirt" ? [3, 1] : [2, 1]);
+  });
+}
