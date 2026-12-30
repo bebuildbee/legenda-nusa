@@ -152,6 +152,8 @@ export function character(o = {}) {
       hand.add(open);
     }
     hand.add(fist);
+    // hands at twice their old size (small hands read as stumps from the game camera); the hand group itself keeps its scale so held weapons don't grow
+    const HK2 = TALL ? 2 : 1.4; fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
     hand.userData.fist = fist; hand.userData.open = TALL ? open : null;
     return { sh, el, hand };
   };
