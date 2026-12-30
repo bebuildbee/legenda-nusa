@@ -2,7 +2,7 @@
 import * as THREE from "../lib/three.min.js";
 import { character, defaultLook } from "../rig.js";
 import { CHAR_TUNE } from "../char_tune.js";
-import { OUTFIT_ART } from "../art_outfits.js";
+import { OUTFIT_ART, SLOTS, setOverride } from "../art_outfits.js";
 import { JOBS } from "../data.js";
 const $ = id => document.getElementById(id);
 const view = $("view"), renderer = new THREE.WebGLRenderer({ antialias: true, canvas: view });
@@ -22,12 +22,29 @@ const GROUPS = [
     ["earSize", "Ear size", 0, 2], ["earY", "Ear height", -0.08, 0.08, 0, 0.002], ["hairSize", "Hair size", 0.85, 1.25], ["hairY", "Hair up / down", -0.08, 0.08, 0, 0.002], ["hairZ", "Hair forward / back", -0.06, 0.06, 0, 0.002]]],
   ["Outfit parts", [["sleeveLen", "Sleeve length", 0.4, 1.6], ["sleevePuff", "Sleeve puffiness", 0.7, 1.5], ["bootHeight", "Boot height", 0.4, 1.8], ["skirtLen", "Skirt length", 0.5, 2]]],
 ];
-const FIT = [["collar", "Collar / top stretch", 1, 2.2, 1.45], ["sleeveTile", "Sleeve pattern size", 0.3, 3], ["pantsTile", "Trouser pattern size", 0.3, 3], ["bootsTile", "Boot pattern size", 0.3, 3], ["glovesTile", "Glove pattern size", 0.3, 3], ["female_skirtTile", "Skirt pattern size", 0.3, 3]];
+const FIT = [["backCloth", "Back of shirt: 0 = back picture, 1 = sleeve cloth", 0, 1, 0, 1], ["collar", "Collar / top stretch", 1, 2.2, 1.45], ["sleeveTile", "Sleeve pattern size", 0.3, 3], ["pantsTile", "Trouser pattern size", 0.3, 3], ["bootsTile", "Boot pattern size", 0.3, 3], ["glovesTile", "Glove pattern size", 0.3, 3], ["female_skirtTile", "Skirt pattern size", 0.3, 3]];
 const BASE = JSON.stringify(CHAR_TUNE), KEY = "ln-charstudio", ORIG = JSON.parse(BASE);
 try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = S.data[k] || {}; } catch {}
-let gender = "m", both = false, kid = false, hair = 0, job = "novice", fitJob = "novice", char = null, showOrig = false;
+let openFit = false, gender = "m", both = false, kid = false, hair = 0, job = "novice", fitJob = "novice", char = null, showOrig = false;
 let yaw = 0.5, pitch = 0.12, dist = 4.2, aimY = 0.95, focus = "full", zoom = 1;
 const def = (row) => row[4] ?? 1;
+const SLOT_NAMES = { male_torso_front: "Shirt front (male)", male_torso_back: "Shirt back (male)", female_torso_front: "Shirt front (female)", female_torso_back: "Shirt back (female)",
+  sleeve: "Sleeves (repeating)", pants: "Trousers (repeating)", boots: "Boots (repeating)", gloves: "Gloves (repeating)", female_skirt: "Skirt, female (repeating)" };
+const loaded = {};   // job -> slot -> file name
+// a shirt picture is trimmed to its painted area, the way the game's own pictures are prepared
+function trim(file) {
+  return new Promise(res => {
+    const img = new Image(); img.onload = () => {
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+      for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 <= x0) return res(URL.createObjectURL(file));
+      const o = document.createElement("canvas"); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext("2d").drawImage(c, -x0, -y0);
+      o.toBlob(b => res(URL.createObjectURL(b)), "image/png");
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
 // ---------- ui ----------
 function sliderRow(id, label, lo, hi, val, st = 0.01) {
   return `<label><span>${label}</span><input type="range" min="${lo}" max="${hi}" step="${st}" value="${val}" data-id="${id}">
@@ -36,8 +53,11 @@ function sliderRow(id, label, lo, hi, val, st = 0.01) {
 function render() {
   const T = CHAR_TUNE[gender];
   $("groups").innerHTML = GROUPS.map(([g, rows]) => `<details ${g === "Body" ? "open" : ""}><summary>${g}</summary>${rows.map(r => sliderRow(gender + ":" + r[0], r[1], r[2], r[3], T[r[0]] ?? def(r), r[5])).join("")}</details>`).join("") +
-    `<details><summary>Painted outfit fit</summary><select id="fitJob">${Object.keys(OUTFIT_ART).map(j => `<option ${j === fitJob ? "selected" : ""} value="${j}">${JOBS[j]?.name || j}</option>`).join("")}</select>
-      ${FIT.map(r => sliderRow("fit:" + r[0], r[1], r[2], r[3], CHAR_TUNE.fit[fitJob]?.[r[0]] ?? def(r))).join("")}</details>`;
+    `<details ${openFit ? "open" : ""} id="fitBox"><summary>Painted outfit: pictures and fit</summary>
+      <select id="fitJob">${Object.keys(JOBS).map(j => `<option ${j === fitJob ? "selected" : ""} value="${j}">${JOBS[j]?.name || j}${OUTFIT_ART[j] && !OUTFIT_ART[j].trial ? " (painted)" : ""}</option>`).join("")}</select>
+      <p class="help">Try your own pictures on this job: pick a file for any part. Shirt pictures are trimmed to their painted area automatically. Parts without a picture keep the game's own.</p>
+      ${SLOTS.map(sl => `<div class="slot"><span>${SLOT_NAMES[sl]}</span><label class="file">${loaded[fitJob]?.[sl] ? "✓ " + loaded[fitJob][sl] : "Choose picture"}<input type="file" accept="image/*" data-slot="${sl}"></label>${loaded[fitJob]?.[sl] ? `<button data-clear="${sl}">✕</button>` : ""}</div>`).join("")}
+      ${FIT.map(r => sliderRow("fit:" + r[0], r[1], r[2], r[3], CHAR_TUNE.fit[fitJob]?.[r[0]] ?? def(r), r[5])).join("")}</details>`;
   const set = (id, v) => {
     const [g, k] = id.split(":");
     if (g === "fit") { (CHAR_TUNE.fit[fitJob] ||= {})[k] = +v; }
@@ -52,7 +72,16 @@ function render() {
     else for (const gg of both ? ["m", "f"] : [g]) { const o = ORIG[gg]?.[k]; if (o == null) delete CHAR_TUNE[gg][k]; else CHAR_TUNE[gg][k] = o; }
     save(); render(); rebuild();
   });
-  const fj = $("fitJob"); if (fj) fj.onchange = () => { fitJob = fj.value; job = fitJob; $("job").value = job; render(); rebuild(); };
+  const fj = $("fitJob"); if (fj) fj.onchange = () => { fitJob = fj.value; job = fitJob; $("job").value = job; openFit = true; render(); rebuild(); };
+  $("groups").querySelectorAll("[data-slot]").forEach(inp => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; const sl = inp.dataset.slot;
+    const url = sl.includes("torso") ? await trim(f) : URL.createObjectURL(f);
+    setOverride(fitJob, sl, url); (loaded[fitJob] ||= {})[sl] = f.name;
+    if (sl.startsWith("female") && gender !== "f") $("gender").click(); else if (sl.startsWith("male") && gender !== "m") $("gender").click();
+    job = fitJob; $("job").value = job; openFit = true; render(); rebuild();
+  });
+  $("groups").querySelectorAll("[data-clear]").forEach(b => b.onclick = () => { setOverride(fitJob, b.dataset.clear, null); delete loaded[fitJob][b.dataset.clear]; openFit = true; render(); rebuild(); });
+  const fb = $("fitBox"); if (fb) fb.ontoggle = () => { openFit = fb.open; };
   document.querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open && d.querySelector("summary").textContent === "Face and hair") { focus = "face"; zoom = 1; } });
 }
 function save() {
@@ -82,7 +111,10 @@ $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].
 $("job").onchange = () => { job = $("job").value; rebuild(); };
 $("orig").onclick = () => { showOrig = !showOrig; $("orig").textContent = showOrig ? "Showing original" : "Showing your version"; $("orig").classList.toggle("on", showOrig); rebuild(); };
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { const [y, p, f] = b.dataset.view.split(","); yaw = +y; pitch = +p; focus = f || "full"; zoom = 1; });
-const text = () => "Legenda Nusa character studio changes:\n" + JSON.stringify(CHAR_TUNE);
+const text = () => {
+  const pics = Object.entries(loaded).flatMap(([j, o]) => Object.entries(o).map(([sl, n]) => `${j}_${sl} = ${n}`));
+  return "Legenda Nusa character studio changes:\n" + JSON.stringify(CHAR_TUNE) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
+};
 $("copy").onclick = async () => {
   const t = text();
   try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied!"; } catch { $("out").style.display = "block"; $("out").value = t; $("out").select(); $("copy").textContent = "Select and copy below"; }
