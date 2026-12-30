@@ -48,7 +48,9 @@ function material(id) {
 }
 function geometry(id) {
   if (geoCache.has(id)) return geoCache.get(id);
-  const A = ART[id], w = A.w, h = A.h, G = [A.grip[0] * w, A.grip[1] * h], ax = A.axis, bx = [-ax[1], ax[0]];
+  const A = ART[id], w = A.w, h = A.h, G = [A.grip[0] * w, A.grip[1] * h];
+  // bows: some paintings were measured tip-to-tip the other way round, which turned the bow back to front; make them all run the same way
+  const ax = A.kind === "bow" && A.axis[1] > 0 ? [-A.axis[0], -A.axis[1]] : A.axis, bx = [-ax[1], ax[0]];
   const s = A.len / (A.span[1] - A.span[0]);                               // pixels -> metres
   const toLocal = ([u, v]) => { const dx = u * w - G[0], dy = v * h - G[1]; return [(dx * ax[0] + dy * ax[1]) * s, -(dx * bx[0] + dy * bx[1]) * s]; };
   const shape = new THREE.Shape(A.pts.map(p => new THREE.Vector2(...toLocal(p))));
