@@ -268,7 +268,7 @@ export function character(o = {}) {
     }
   }
 
-  const sizeK = (o.scale || 1) * (female && !tuyul ? 0.9 : 1);   // women are 10% shorter
+  const sizeK = (o.scale || 1) * (female && !tuyul ? 0.95 : 1);   // women are 95% of the men's height
   root.scale.setScalar(sizeK);
   root.userData.rig = J;
   root.userData.kind = "rig";

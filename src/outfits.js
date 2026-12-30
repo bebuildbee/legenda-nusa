@@ -136,8 +136,8 @@ const SHIRT = {
     g.fillStyle = "#f2efe6"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.04);
     trim(g, 0, 14, w, "#2f8f5a", "#e8d48a", "vine");
     atFront(g, w, x => {
-      g.fillStyle = "#2f8f5a"; g.fillRect(x - 3, 24, 6, 26); g.fillRect(x - 11, 32, 22, 6);   // embroidered cross
-      g.strokeStyle = "#e8d48a"; g.lineWidth = 1; g.strokeRect(x - 3, 24, 6, 26); g.strokeRect(x - 11, 32, 22, 6);
+      g.fillStyle = "#2f8f5a"; g.beginPath(); g.moveTo(x, 24); g.lineTo(x + 9, 36); g.lineTo(x, 48); g.lineTo(x - 9, 36); g.closePath(); g.fill();   // embroidered diamond
+      g.strokeStyle = "#e8d48a"; g.lineWidth = 1; g.stroke();
     });
   },
   merchant: (g, w, h) => {
@@ -247,11 +247,11 @@ Object.assign(LOWER, {
 
 // small strip textures (stoles, bracers, wraps, vests)
 const STRIP = {
-  stole: (g, w, h) => {   // vertical: green with gold vine, cross at the bottom
+  stole: (g, w, h) => {   // vertical: green with gold vine, a diamond at the bottom
     g.fillStyle = "#2f8f5a"; g.fillRect(0, 0, w, h);
     g.strokeStyle = "#e8d48a"; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6);
     g.beginPath(); for (let y = 10; y < h - 40; y += 2) g.lineTo(w / 2 + Math.sin(y * 0.18) * 6, y); g.stroke();
-    g.fillStyle = "#e8d48a"; g.fillRect(w / 2 - 3, h - 34, 6, 24); g.fillRect(w / 2 - 10, h - 27, 20, 6);
+    g.fillStyle = "#e8d48a"; g.beginPath(); g.moveTo(w / 2, h - 34); g.lineTo(w / 2 + 8, h - 22); g.lineTo(w / 2, h - 10); g.lineTo(w / 2 - 8, h - 22); g.closePath(); g.fill();
   },
   bracer: (g, w, h) => {
     g.fillStyle = "#7a4a26"; g.fillRect(0, 0, w, h); noiseShade(g, w, h, 0.1);

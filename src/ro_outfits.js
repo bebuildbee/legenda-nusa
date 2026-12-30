@@ -349,6 +349,12 @@ export function dressRO(job, J, h, c) {
     const h2 = onTorso(part(limb(0.015 * s, 0.015 * s, 0.1 * s, 0, 0.5, 12), mat, -0.05 * s, y + 0.025 * s, z, 0)); h2.rotation.z = Math.PI / 2;
     return [v, h2];
   };
+  const medallion = (y, z, mat, k = 1) => {
+    const g = new THREE.Group(); g.position.set(0, y, z); onTorso(g);
+    g.add(part(new THREE.CylinderGeometry(0.04 * k, 0.04 * k, 0.014, 22).rotateX(Math.PI / 2), mat, 0, 0, 0, 1.03));
+    const d = part(new THREE.OctahedronGeometry(0.022 * k, 0), mat, 0, 0, 0.01, 0); d.scale.set(0.8, 1.2, 0.5); g.add(d);
+    return g;
+  };
   const chestZ = y => torsoR(y) + (F ? 0.085 * bustK(0, y) * 1.1 : 0);
 
   switch (job) {
@@ -396,7 +402,7 @@ export function dressRO(job, J, h, c) {
       break;
     }
     case "acolyte": {
-      // crimson cassock to the ankles with a white front panel, white capelet with gold trim, gold cross, rope belt
+      // crimson cassock to the ankles with a white front panel, white capelet with gold trim, gold medallion, rope belt
       const red = cloth(Q.main), white = cloth(Q.light);
       skirt(0.04, -0.78, 0.21, 0.33, red);
       HIPS.add(part(band((u, v) => { const phi = (u - 0.5) * 0.42, r = lerp(0.214, 0.335, ease(v)), y = lerp(0.03, -0.78, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * 0.84]; }, 8, 14), white, 0, 0, 0, 0));
@@ -404,10 +410,8 @@ export function dressRO(job, J, h, c) {
       hipTrim(-0.78, 0.334, GOLD);
       capelet(white, GOLD, 0.21, 0.345);
       J.neck.add(part(smoothLathe([[0.1, 0.0], [0.088, 0.035], [0.082, 0.06]], 24, 8), white, 0, -0.02, 0, 1.03));   // white collar
-      // gold cross on the chest
-      const cz = torsoR(0.3) + 0.03 + (F ? 0.08 : 0);
-      onTorso(part(limb(0.016, 0.016, 0.13, 0, 0.5, 12), GOLD, 0, 0.36, cz, 0));
-      { const arm = onTorso(part(limb(0.014, 0.014, 0.09, 0, 0.5, 12), GOLD, -0.045, 0.31, cz, 0)); arm.rotation.z = Math.PI / 2; }
+      // gold medallion on the chest
+      medallion(0.32, torsoR(0.3) + 0.03 + (F ? 0.08 : 0), GOLD);
       belt(0.05, cloth(Q.accent, false), cloth(Q.accent, false), 0.022);
       [0.06, 0.1].forEach((x, i) => { const t = part(limb(0.014, 0.01, 0.22 - i * 0.04, 0, 0.5, 10), cloth(Q.accent), x, 0.02, 0.17, 0); t.rotation.z = 0.08; HIPS.add(t); });
       cuffs(white, 0.09, 0.075, -0.12, -0.2, GOLD);
@@ -541,10 +545,10 @@ export function dressRO(job, J, h, c) {
           [-0.27, -0.31].forEach(y => { const t = part(new THREE.TorusGeometry(0.066, 0.009, 8, 24), SILVER1, 0, y, 0, 0); t.rotation.x = Math.PI / 2; k.add(t); }); });
         cape(RED, 1.02, PALE, 1.05);
         furRing(J.neck, -0.03, 0.15, PALE, 48, 0.04);                                  // thick pale collar
-        // white emblem on the back of the cape: a long diamond with a bar
+        // white emblem on the back of the cape: a long diamond
         { const v = 0.42, rr = lerp(0.2, 0.34, Math.sqrt(v)), y = c.top - 0.03 - 1.02 * v, z = -(rr * 0.82 + 0.02 + 0.05 * v) - 0.012;
           const em = part(new THREE.OctahedronGeometry(0.06, 0), PALE, 0, y, z, 0); em.scale.set(0.45, 1.6, 0.12); J.spine.add(em);
-          const bar = part(new THREE.BoxGeometry(0.1, 0.012, 0.01), PALE, 0, y - 0.03, z - 0.004, 0); J.spine.add(bar); }
+          }
       }
       break;
     }
@@ -553,7 +557,7 @@ export function dressRO(job, J, h, c) {
       shell(0.14, 0.52, 0.024, STEEL);
       torsoTrim(0.52, 0.03, GOLD);
       panel(0.06, 0.46, 0.034, cloth(Q.main), 0, 0.55); panel(0.06, 0.46, 0.034, cloth(Q.main), Math.PI, 0.6);
-      crossMark(0.24, chestZ(0.27) + 0.04, GOLD);
+      medallion(0.26, chestZ(0.27) + 0.04, GOLD, 1.2);
       pauldron(STEEL1, GOLD, 0.13, 2);
       cape(cloth(Q.dark), 0.8, GOLD, 0.95);
       hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), 0, 0.42, 0.35); hipPanel(0.04, -0.52, 0.215, 0.27, cloth(Q.main), Math.PI, 0.45, 0.35);
@@ -661,7 +665,7 @@ export function dressRO(job, J, h, c) {
       break;
     }
     case "priest": {
-      // ivory robe to the ankles with a wine scapular front and back, gold-trimmed capelet with a tall collar, big cross
+      // ivory robe to the ankles with a wine scapular front and back, gold-trimmed capelet with a tall collar and a big medallion
       const robe = cloth(Q.light), stole = cloth(Q.main);
       skirt(0.04, -0.8, 0.21, 0.35, robe);
       hipPanel(0.04, -0.8, 0.216, 0.356, stole, 0, 0.26, 0); hipPanel(0.04, -0.8, 0.216, 0.356, stole, Math.PI, 0.26, 0);
@@ -670,7 +674,7 @@ export function dressRO(job, J, h, c) {
       panel(0.04, 0.46, 0.022, stole, 0, 0.26); panel(0.04, 0.46, 0.022, stole, Math.PI, 0.3);
       capelet(robe, GOLD, 0.24, 0.35);
       collar(robe, 0.12, 0.1, 0.15, null, 1.2);
-      crossMark(0.22, chestZ(0.25) + 0.035, GOLD, 1.2);
+      medallion(0.25, chestZ(0.25) + 0.035, GOLD, 1.3);
       belt(0.05, cloth(Q.accent, false), GOLD, 0.02);
       cuffs(robe, 0.1, 0.08, -0.12, -0.21, GOLD);
       break;
