@@ -254,12 +254,19 @@ export function bigCat(o = {}) {
   const fur = o.pattern === "stripes" ? furOf(base, belly, dark, 13) : o.pattern === "spots" ? spotFur(base, belly, dark) : furOf(base, belly);
   const legFur = o.pattern === "stripes" ? furOf(base, base, dark, 6) : o.pattern === "spots" ? spotFur(base, base, dark, 50, false) : furOf(base, base);
   const M = { fur, leg: legFur, foot: paint(belly, { kind: "hair" }), head: paint(base, { kind: "hair" }), white: paint(belly, { kind: "hair" }), dark: paint(dark), nose: paint(o.nose || "#b06a5a"), pink: paint("#d8a0a0") };
+  if (o.pattern === "stripes") {                         // tigers: paws, head, cheeks and mouth wear the same striped coat as the body
+    const headFur = furOf(base, base, dark, 9);
+    M.foot = legFur; M.head = headFur; M.white = headFur;
+  }
+  const B = o.bulk || 1, LB = 1 + (B - 1) * 1.6;           // bulk: heavier legs, paws and head (tigers)
+  const BB = o.body || B, bw = a => a.map(([t, v]) => [t, v * BB]);   // body thickness (can go further than the bulk)
   return beast({ mats: M, L: 1.25, height: 1.05,
-    w: [[0, 0.14], [0.18, 0.2], [0.45, 0.17], [0.75, 0.21], [1, 0.18]], top: [[0, 0.12], [0.3, 0.15], [0.6, 0.13], [1, 0.15]],
-    bot: [[0, 0.13], [0.25, 0.18], [0.48, 0.12], [0.78, 0.22], [1, 0.18]], yc: [[0, 0.66], [0.5, 0.66], [1, 0.7]],
-    neck: { r: [0.14, 0.16, 0.2], p: [0, 0.76, 0.6], rx: -0.45 }, headAt: [0, 0.8, 0.74],
+    w: bw([[0, 0.14], [0.18, 0.2], [0.45, 0.17], [0.75, 0.21], [1, 0.18]]), top: bw([[0, 0.12], [0.3, 0.15], [0.6, 0.13], [1, 0.15]]),
+    bot: bw([[0, 0.13], [0.25, 0.18], [0.48, 0.12], [0.78, 0.22], [1, 0.18]]), yc: [[0, 0.66], [0.5, 0.66], [1, 0.7]],
+    neck: { r: [0.14 * (B + BB) / 2, 0.16 * (B + BB) / 2, 0.2], p: [0, 0.76, 0.6], rx: -0.45 }, headAt: [0, 0.8, 0.74 + (BB - 1) * 0.08],
     head(hg, M) {
       const H = (g, m, x, y, z, ol) => { const p = part(g, m, x, y, z, ol); hg.add(p); return p; };
+      hg.scale.setScalar(1 + (B - 1) * 0.45);           // a heavier cat gets a broader head too
       H(ell(0.15, 0.125, 0.15), M.head, 0, 0.02, 0);
       for (const s of [-1, 1]) {
         H(ell(0.1, 0.085, 0.1), M.white, s * 0.08, -0.04, 0.05);                       // cheeks
@@ -275,9 +282,9 @@ export function bigCat(o = {}) {
       if (o.angry) angryEyes(hg, 0.065, 0.035, 0.145, 0.03, o.eyeColor || "#ffffff", 0.5);
       else eyes(H, M, 0.062, 0.035, 0.13, 0.024, o.iris || "#d8b23a", true, 0.45);
     },
-    front: [0.12, 0.7, 0.42], frontSegs: [[0.34, 0.08, 0.1, 0.07], [0.3, -0.08, 0.07, 0.058]],
-    hind: [0.13, 0.68, -0.42], hindSegs: [[0.29, -0.45, 0.13, 0.08], [0.25, 0.95, 0.075, 0.058], [0.18, -0.5, 0.058, 0.054]],
-    foot: front => f => { f.add(part(ell(0.08, 0.05, 0.1), M.foot, 0, 0.0, 0.035)); for (let k = -1; k <= 1; k++) f.add(part(ell(0.025, 0.022, 0.03), M.foot, k * 0.04, -0.01, 0.115, 0)); },
+    front: [0.12 * (B + BB) / 2, 0.7, 0.42], frontSegs: [[0.34, 0.08, 0.1 * LB, 0.07 * LB], [0.3, -0.08, 0.07 * LB, 0.058 * LB]],
+    hind: [0.13 * (B + BB) / 2, 0.68, -0.42], hindSegs: [[0.29, -0.45, 0.13 * LB, 0.08 * LB], [0.25, 0.95, 0.075 * LB, 0.058 * LB], [0.18, -0.5, 0.058 * LB, 0.054 * LB]],
+    foot: front => f => { f.scale.setScalar(1 + (LB - 1) * 0.6); f.add(part(ell(0.08, 0.05, 0.1), M.foot, 0, 0.0, 0.035)); for (let k = -1; k <= 1; k++) f.add(part(ell(0.025, 0.022, 0.03), M.foot, k * 0.04, -0.01, 0.115, 0)); },
     tailAt: [0, 0.72, -0.6],
     tail(t, M) { t.add(part(tube([[0, 0, 0], [0, -0.1, -0.16], [0, -0.28, -0.26], [0, -0.44, -0.3], [0, -0.5, -0.22]], [0.05, 0.045, 0.04, 0.038, 0.034]), o.pattern === "stripes" ? furOf(base, base, dark, 6) : M.fur));
       if (o.pattern === "stripes") t.add(part(ell(0.04, 0.05, 0.04), M.dark, 0, -0.5, -0.21)); },
