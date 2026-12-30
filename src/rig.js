@@ -349,6 +349,8 @@ function stowQuat(spec) {
   const x = x0.sub(z.clone().multiplyScalar(z.dot(x0))).normalize(), y = new THREE.Vector3().crossVectors(z, x);
   return _sq.setFromRotationMatrix(_sm.makeBasis(x, y, z)).clone();
 }
+let DRAW_TWIST = -1.57;
+export const setDrawTwist = v => (DRAW_TWIST = v);
 const NO_GRIP = new Set(["cast", "pray", "bless", "throw", "cardthrow", "draw", "draw2", "punch", "punch3", "hook", "kick", "thrust", "shieldbash", "strum", "hit"]);
 const _box = new THREE.Box3(), _box2 = new THREE.Box3(), _T = new THREE.Vector3(), _D = new THREE.Vector3(), _H = new THREE.Vector3(), _E = new THREE.Vector3(), _P = new THREE.Vector3(),
       _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), POLE = new THREE.Vector3(-0.55, -1, -0.25).normalize();
@@ -755,12 +757,15 @@ export const ACTIONS = {
              lHip: [-0.1, 0, -0.2], rHip: [0.1, 0, 0.2], lKn: [0.15, 0, 0], rKn: [0.15, 0, 0], y: 0.01 + tr * 0.5 };
   },
   // Pemburu
-  draw: k => {             // archer: both hands go straight up to the bow (no reaching for an arrow), the string is drawn back
-                            // along the arrow's line to the cheek, a short hold, then the release springs the hand back past the ear
-    const raise = ease(Math.min(1, k / 0.15)), pull = ease(Math.min(1, Math.max(0, (k - 0.12) / 0.5))), rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
-    return { lSh: [lerp(-1.2, -1.57, raise), 0, lerp(-0.5, -0.78, raise)], lEl: [lerp(-0.2, 0, raise), 0, 0],       // bow arm swung half way back to the side
-             rSh: [lerp(-1.2, -1.6, raise), 0, lerp(-0.6, -0.72, raise) * (1 - pull) + 0.12 * pull + rel * 0.3],
-             rEl: [lerp(-0.4, -0.2, raise) * (1 - pull) - 2.35 * pull + rel * 0.55, 0, 0],
+  draw: k => {             // archer, in three beats: 1) both hands on the bow; 2) the drawing elbow travels back, the forearm
+                            // stays level along the arrow (elbow at 90 degrees); 3) full draw, elbow folded to 45 degrees, hand at the cheek.
+                            // The elbow bends sideways (the forearm turned about the upper arm), so the forearm never stands up.
+    const raise = ease(Math.min(1, k / 0.12)), a = ease(Math.min(1, Math.max(0, (k - 0.12) / 0.26))), b = ease(Math.min(1, Math.max(0, (k - 0.38) / 0.22)));
+    const rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
+    const swing = lerp(lerp(-0.97, 1.0, a), 1.75, b) + rel * 0.35;             // upper arm: across to the bow, then out to the side and back
+    const bend = lerp(lerp(-0.05, -1.57, a), -2.36, b) + rel * 0.6;             // elbow: straight, 90 degrees, 45 degrees left between the bones
+    return { lSh: [lerp(-1.2, -1.57, raise), 0, lerp(-0.5, -0.78, raise)], lEl: [lerp(-0.2, 0, raise), 0, 0],
+             rSh: [lerp(-1.2, -1.57, raise), 0, swing], rEl: [bend, DRAW_TWIST * Math.min(1, a * 2), 0],
              spine: [0.03, -0.55, 0], head: [0, 0.62, 0], hips: [0, -0.4, 0],
              lHip: [-0.35, 0, -0.22], lKn: [0.35, 0, 0], rHip: [0.3, 0, 0.22], rKn: [0.3, 0, 0], y: -0.05 };
   },
