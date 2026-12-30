@@ -286,15 +286,50 @@ function tigerFur(base, dark, belly, n = 34, seed = 3, rot = 0) {
   tigerCache.set(key, m); return m;
 }
 
+// leopard rosettes (an original pattern drawn here): rings of broken dark blobs around a slightly deeper centre,
+// packed all over; "solid" gives plain spots (legs, head). The belly gets the same light overlay as the tiger.
+const leoCache = new Map();
+function leopardFur(base, dark, belly, n = 260, seed = 5, solid = false, inner = null, asp = 5) {
+  const key = [base, dark, belly, n, seed, solid, inner, asp].join();
+  if (leoCache.has(key)) return leoCache.get(key);
+  const W = 512, H = 1024, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  let sd = seed * 7919 + 29; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  // the texture is stretched about asp times along the body, so the spots are drawn in a squashed space to come out round
+  g.setTransform(1, 0, 0, asp, 0, 0);
+  const blob = (x, y, rx, ry, a) => { for (const dx of [-W, 0, W]) for (const dy of [-H / asp, 0, H / asp]) { g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, a, 0, Math.PI * 2); g.fill(); } };
+  for (let i = 0; i < n; i++) {
+    const x = r() * W, y = r() * H / asp, R = (solid ? 5 : 11) + r() * (solid ? 5 : 8);
+    if (solid) { g.fillStyle = dark; blob(x, y, R * (0.7 + r() * 0.5), R * (0.6 + r() * 0.4), r() * 3); continue; }
+    if (inner) { g.fillStyle = inner; blob(x, y, R * 0.75, R * 0.65, r() * 3); }
+    g.fillStyle = dark;
+    const k = 4 + Math.floor(r() * 3), a0 = r() * 6;
+    for (let j = 0; j < k; j++) { if (r() < 0.12) continue; const a = a0 + j / k * Math.PI * 2 + (r() - 0.5) * 0.4; blob(x + Math.cos(a) * R, y + Math.sin(a) * R * 0.9, R * 0.42, R * 0.28, a + Math.PI / 2); }
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (belly) {
+    const gr = g.createLinearGradient(0, 0, W, 0);
+    gr.addColorStop(0.3, belly + "00"); gr.addColorStop(0.4, belly + "e6"); gr.addColorStop(0.5, belly); gr.addColorStop(0.6, belly + "e6"); gr.addColorStop(0.7, belly + "00");
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(0.5, 1); tx.anisotropy = 4;
+  const m = new THREE.MeshToonMaterial({ color: "#ffffff", map: tx, gradientMap: SOFT }); m.userData.kind = "fur";
+  leoCache.set(key, m); return m;
+}
+
 // ---------------------------------------------------------------- big cats: leopard, tiger, black panther, were-tiger
 export function bigCat(o = {}) {
   const base = o.fur || "#d89a3a", belly = o.belly || "#f2e2c0", dark = o.mark || "#2a1a10";
-  const fur = o.pattern === "stripes" ? tigerFur(base, dark, belly, 40, 3) : o.pattern === "spots" ? spotFur(base, belly, dark) : furOf(base, belly);
-  const legFur = o.pattern === "stripes" ? tigerFur(base, dark, null, 16, 5) : o.pattern === "spots" ? spotFur(base, base, dark, 50, false) : furOf(base, base);
+  const fur = o.pattern === "stripes" ? tigerFur(base, dark, belly, 40, 3) : o.pattern === "spots" ? leopardFur(base, dark, belly, 75, 5, false, o.inner, 5) : furOf(base, belly);
+  const legFur = o.pattern === "stripes" ? tigerFur(base, dark, null, 16, 5) : o.pattern === "spots" ? leopardFur(base, dark, null, 70, 6, true, null, 5) : furOf(base, base);
   const M = { fur, leg: legFur, foot: paint(belly, { kind: "hair" }), head: paint(base, { kind: "hair" }), white: paint(belly, { kind: "hair" }), dark: paint(dark), nose: paint(o.nose || "#b06a5a"), pink: paint("#d8a0a0") };
   if (o.pattern === "stripes") {                         // tigers: paws, head, cheeks and mouth wear the same striped coat as the body
     const headFur = tigerFur(base, dark, null, 22, 7, Math.PI / 2);        // on the head the stripes run the other way
     M.foot = legFur; M.head = headFur; M.white = headFur; M.mouth = paint(belly, { kind: "hair" });   // a white muzzle under the nose
+  }
+  if (o.pattern === "spots") {                           // leopard and panther: the spotted coat over head and paws too, a lighter muzzle
+    const headFur = leopardFur(base, dark, null, 45, 8, true, null, 8);
+    M.foot = legFur; M.head = headFur; M.white = headFur; M.mouth = paint(o.muzzle || belly, { kind: "hair" });
   }
   const B = o.bulk || 1, LB = 1 + (B - 1) * 1.6;           // bulk: heavier legs, paws and head (tigers)
   const BB = o.body || B, bw = a => a.map(([t, v]) => [t, v * BB]);   // body thickness (can go further than the bulk)
