@@ -127,6 +127,7 @@ export const DYES = [
   { g: "fantasy", name: "Unicorn", en: "Unicorn", main: "#f8f0ff", accent: "#ff9ad8", light: "#ffffff", trim: "#8ae8ff" },
 ];
 const mix = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+const lighten = (a, l, sat = 0) => "#" + new THREE.Color(a).offsetHSL(0, sat, l).getHexString();
 const shade = (a, k) => "#" + new THREE.Color(a).multiplyScalar(k).getHexString();
 // the Hero has its own look in the default colourway: indigo cloth, bronze armour, a crimson sash
 const JOB_THEME = { hero: { main: "#283560", accent: "#a02a2a", light: "#e8dcc0", trim: "#b8823a", leather: "#5a3a22" } };
@@ -464,9 +465,10 @@ export function dressRO(job, J, h, c) {
       // layered bronze shoulder plates, a crimson sash with hanging ends, a batik kain wrapped over the trousers and a long batik cape.
       const BRONZE = metal(Q.trim), BRONZE1 = metal(Q.trim, false), BRONZE_D = metal(shade(Q.trim, 0.72), false);
       const LACE = leather(shade(Q.leather, 0.7), false), SASH = cloth(Q.accent), SASH_D = cloth(shade(Q.accent, 0.78));
-      const batik = (kind, rx, ry, bg = Q.main) => {
+      // motif = a lighter tone of the same colour (mixing in cream turned it grey), outlined in muted bronze
+      const batik = (kind, rx, ry, bg = Q.main, lift = 0.16) => {
         const m = cloth("#ffffff").clone(); m.color.set("#ffffff");
-        const t = batikTex(kind, bg, mix(Q.light, bg, 0.5), mix(Q.trim, bg, 0.15)).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); m.map = t;
+        const t = batikTex(kind, bg, lighten(bg, lift, 0.05), mix(Q.trim, bg, 0.35)).clone(); t.needsUpdate = true; t.repeat.set(rx, ry); m.map = t;
         m.onBeforeCompile = cloth("#ffffff").onBeforeCompile; m.customProgramCacheKey = () => "paint"; return m;
       };
       // lamellar: overlapping rows of small bronze plates, each row laced along its top edge
@@ -504,20 +506,28 @@ export function dressRO(job, J, h, c) {
         const t2 = part(new THREE.TorusGeometry(0.078, 0.008, 8, 24), BRONZE_D, 0, -0.195, 0, 0); t2.rotation.x = Math.PI / 2; sh.add(t2); });
       cuffs(BRONZE, 0.088, 0.07, -0.05, -0.2, LACE);
       // long batik cape (parang) with a bronze hem, fastened at the shoulders
-      cape(batik("parang", 1.2, 1.3, shade(Q.main, 0.85)), 1.0, BRONZE1, 1.05);
+      cape(batik("parang", 1.2, 1.3, shade(Q.main, 0.85), 0.2), 1.0, BRONZE1, 1.05);
       [-1, 1].forEach(sd => { const st = part(new THREE.SphereGeometry(0.035, 16, 12), BRONZE1, sd * 0.2, c.top - 0.06, -0.12, 1.03); st.scale.set(1, 1, 0.5); J.spine.add(st); });
       // batik kain (kawung) wrapped over the trousers, with a pleated front fold and a bronze hem
-      const kLen = F ? -0.26 : -0.2;   // RO style: short, the long legs show below
-      skirt(0.04, kLen, 0.212, F ? 0.3 : 0.25, batik("kawung", 3, F ? 1.5 : 1), 0, 0);
-      hipTrim(kLen + 0.008, F ? 0.302 : 0.252, BRONZE1, 0, 0.84, 0.011);
-      if (false) for (let i = -2; i <= 2; i++) hipPanel(0.03, kLen - 0.01, 0.216, (F ? 0.3 : 0.25) + 0.002, i % 2 ? cloth(shade(Q.main, 0.8)) : cloth(mix(Q.light, Q.main, 0.45)), i * 0.06, 0.03);   // wiron pleats
+      const kLen = F ? -0.3 : -0.24;   // RO style: short, the long legs show below
+      // the kain: a cloth wrapped close round the hips (not a stiff tube). Soft vertical folds, a hem that dips a little
+      // at the front and back, and the outer end overlapping across the front on a diagonal, tucked under the sash.
+      const KAIN = batik("kawung", 3, F ? 1.3 : 1.05, shade(Q.main, 0.7), 0.12), kR0 = 0.2, kR1 = F ? 0.235 : 0.222, kZ = 0.8;
+      const kr = (phi, v) => lerp(kR0, kR1, v * v) + 0.006 * v * Math.sin(phi * 9) * Math.sin(phi * 4 + 1);
+      const hemY = phi => kLen + 0.025 * Math.cos(phi * 2);
+      HIPS.add(part(band((u, v) => { const phi = u * TAU, y = lerp(0.05, hemY(phi), v); return [Math.sin(phi) * kr(phi, v), y, Math.cos(phi) * kr(phi, v) * kZ]; }, 72, 10), KAIN, 0, 0, 0, 1.03));
+      // the overlapping outer end: from the right hip across the front, its free edge slanting from the waist to the hem
+      const edge = v => lerp(0.32, -0.28, v);
+      HIPS.add(part(band((u, v) => { const phi = lerp(edge(v), 1.5, u), r = kr(phi, v) + 0.008, y = lerp(0.05, hemY(phi) - 0.006, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * kZ]; }, 24, 10), KAIN, 0, 0, 0, 1.03));
+      HIPS.add(part(band((u, v) => { const phi = edge(v) + u * 0.035, r = kr(phi, v) + 0.011, y = lerp(0.04, hemY(phi) - 0.006, v); return [Math.sin(phi) * r, y, Math.cos(phi) * r * kZ]; }, 2, 10), BRONZE1, 0, 0, 0, 0));
+      hipTrim(kLen - 0.01, kR1 + 0.004, BRONZE1, 0, kZ, 0.008);
       // crimson sash wound round the waist, knotted on the left hip with two long ends
       torsoTrim(0.075, 0.03, SASH, 0, 0.045);
       torsoTrim(0.075, 0.036, SASH_D, 0, 0.008);
       { const knot = part(new THREE.SphereGeometry(0.045, 16, 12), SASH, -0.19, 0.06, 0.12, 1.03); knot.scale.set(1, 0.8, 0.6); J.spine.add(knot); }
       // the two ends hang against the kain, following its curve, and widen a little towards the fringe
-      [[-0.62, 0.36, 0.05], [-0.86, 0.3, 0.045]].forEach(([phiC, len, w]) => {
-        HIPS.add(part(band((u, v) => { const r0 = lerp(0.212, F ? 0.3 : 0.25, Math.min(1, v * len / Math.abs(kLen))), r = r0 + 0.018, phi = phiC + (u - 0.5) * (w * (1 + 0.4 * v)) / r; return [Math.sin(phi) * r, 0.03 - len * v, Math.cos(phi) * r * 0.84]; }, 6, 10), SASH, 0, 0, 0, 1.03));
+      [[-0.62, 0.34, 0.04], [-0.82, 0.28, 0.036]].forEach(([phiC, len, w]) => {
+        HIPS.add(part(band((u, v) => { const t = Math.min(1, v * len / Math.abs(kLen)), r = lerp(kR0, kR1, t * t) + 0.016 + 0.012 * Math.max(0, v * len - Math.abs(kLen)), phi = phiC + (u - 0.5) * (w * (1 + 0.3 * v)) / r; return [Math.sin(phi) * r, 0.03 - len * v, Math.cos(phi) * r * kZ]; }, 6, 12), SASH, 0, 0, 0, 1.03));
       });
       // leg wraps with bronze knee discs
       [J.lKn, J.rKn].forEach(k => {
