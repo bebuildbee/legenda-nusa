@@ -6,7 +6,7 @@ import { paint, outlineMat, inflate, limb, smoothLathe, bakeAO } from "./paint.j
 import { headgear } from "./hats.js";
 import { weaponMesh } from "./models.js";
 import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
-import { RO_BASE, palette } from "./ro_outfits.js";
+import { RO_BASE, palette, GLOVES } from "./ro_outfits.js";
 import { animateMount } from "./mounts.js";
 
 // ---------------------------------------------------------------------
@@ -123,6 +123,9 @@ export function character(o = {}) {
   hat(J.head, o, headR);
 
   // arms: shoulder -> elbow -> hand
+  // gloves: every job has its own (colour, material, wrist cuff, fingerless or not)
+  const GL = !tuyul && o.outfit && GLOVES[o.outfit] ? GLOVES[o.outfit](female, palette(o.outfit, o.dye || 0)) : null;
+  const gloveM = GL ? toon(GL.c, { kind: GL.k }) : skin, fingerM = GL && !GL.fl ? gloveM : skin;
   const arm = side => {
     const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale, top - 0.08, 0);
     J.spine.add(sh);
@@ -138,22 +141,27 @@ export function character(o = {}) {
     el.add(hand);
     // two hand shapes: a closed fist (holding a weapon, punching) and an open, relaxed hand (everything else)
     const fist = new THREE.Group(), open = new THREE.Group();
-    const palm = part(sph(0.058, 16, 12), skin, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
-    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), skin, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
+    const palm = part(sph(0.058, 16, 12), gloveM, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
+    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), fingerM, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
     if (TALL) {
       const k = female ? 0.9 : 1, inn = -side;                       // inn: towards the body
-      const op = part(sph(0.05 * k, 16, 12), skin, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
+      const op = part(sph(0.05 * k, 16, 12), gloveM, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
       // fingers held together, pointing down and curling gently towards the thigh (a relaxed hand, like RO)
       [[-0.02, 0.04], [-0.007, 0.046], [0.007, 0.045], [0.02, 0.038]].forEach(([z, len]) => {
-        const f = part(limb(0.0128 * k, 0.0108 * k, len * k, 0.05, 0.4, 10), skin, inn * 0.002, -0.046 * k, z * k, 1.02);
+        const f = part(limb(0.0128 * k, 0.0108 * k, len * k, 0.05, 0.4, 10), fingerM, inn * 0.002, -0.046 * k, z * k, 1.02);
         f.rotation.set(0, 0, inn * 0.3); open.add(f);
       });
-      const th = part(limb(0.015 * k, 0.012 * k, 0.036 * k, 0, 0.5, 10), skin, inn * 0.012, -0.018, 0.03 * k, 1.02); th.rotation.set(-0.25, 0, inn * 0.35); open.add(th);
+      const th = part(limb(0.015 * k, 0.012 * k, 0.036 * k, 0, 0.5, 10), fingerM, inn * 0.012, -0.018, 0.03 * k, 1.02); th.rotation.set(-0.25, 0, inn * 0.35); open.add(th);
       hand.add(open);
     }
     hand.add(fist);
     // hands at twice their old size (small hands read as stumps from the game camera); the hand group itself keeps its scale so held weapons don't grow
     const HK2 = TALL ? 2 : 1.4; fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
+    if (GL) {                                         // the glove's cuff: a short flared band over the wrist
+      const cm = toon(GL.cuff[0], { kind: GL.cuff[1], side: THREE.DoubleSide });
+      hand.add(part(smoothLathe([[0.062, 0.03], [0.066, 0.0], [0.074, -0.03], [0.072, -0.045]], 20, 8), cm, 0, 0.0, 0, 1.03));
+      if (GL.fl) [0, 1].forEach(i => { const st = part(new THREE.TorusGeometry(0.06, 0.006, 6, 18), cm, 0, -0.06 - i * 0.03, 0.005, 0); st.rotation.x = Math.PI / 2; st.scale.set(0.9, 0.7, 1); hand.add(st); });   // straps across the back of a fingerless glove
+    }
     hand.userData.fist = fist; hand.userData.open = TALL ? open : null;
     return { sh, el, hand };
   };

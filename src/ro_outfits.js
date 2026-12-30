@@ -159,6 +159,29 @@ export const RO_BASE = {
   alchemist:  (f, Q) => ({ shirt: Q.main, sleeve: Q.light, pants: Q.pants, shoes: "#2e2218", robe: null, sash: null }),
 };
 
+// gloves for every job: colour, material, a wrist cuff and whether the fingers show (fingerless)
+// k: kind of material ("leather" | "cloth" | "metal"); cuff: [colour, kind]; fl: fingerless
+export const GLOVES = {
+  novice:     (f, Q) => ({ c: "#b89a6a", k: "cloth", cuff: ["#7a5a3a", "leather"] }),
+  swordsman:  (f, Q) => ({ c: Q.leather, k: "leather", cuff: ["#b8c0c8", "metal"] }),
+  knight:     (f, Q) => ({ c: "#c4ccd4", k: "metal", cuff: [Q.trim, "metal"] }),
+  hero:       (f, Q) => ({ c: f ? shade(Q.accent, 0.95) : mix(Q.main, "#6a6a70", 0.35), k: "metal", cuff: [Q.trim, "metal"] }),
+  mage:       (f, Q) => ({ c: Q.main, k: "cloth", cuff: [Q.trim, "metal"] }),
+  wizard:     (f, Q) => ({ c: Q.dark, k: "cloth", cuff: [Q.accent, "cloth"] }),
+  seer:       (f, Q) => ({ c: Q.light, k: "cloth", cuff: [Q.dark, "cloth"] }),
+  acolyte:    (f, Q) => ({ c: "#ece6dc", k: "cloth", cuff: [Q.main, "cloth"] }),
+  priest:     (f, Q) => ({ c: "#f2eee6", k: "cloth", cuff: [Q.trim, "metal"] }),
+  monk:       (f, Q) => ({ c: Q.light, k: "cloth", cuff: [Q.main, "cloth"], fl: true }),
+  thief:      (f, Q) => ({ c: Q.leatherDark, k: "leather", cuff: [Q.accent, "cloth"], fl: true }),
+  assassin:   (f, Q) => ({ c: shade(Q.main, 0.6), k: "leather", cuff: ["#8e9298", "metal"], fl: true }),
+  rogue:      (f, Q) => ({ c: Q.leather, k: "leather", cuff: [Q.accent, "leather"], fl: true }),
+  archer:     (f, Q) => ({ c: Q.leather, k: "leather", cuff: [Q.main, "leather"] }),
+  hunter:     (f, Q) => ({ c: Q.leatherDark, k: "leather", cuff: [Q.trim, "metal"] }),
+  bard:       (f, Q) => ({ c: Q.accent, k: "cloth", cuff: [Q.trim, "metal"], fl: true }),
+  merchant:   (f, Q) => ({ c: "#c8a06a", k: "leather", cuff: [Q.accent, "leather"] }),
+  blacksmith: (f, Q) => ({ c: "#4a3424", k: "leather", cuff: ["#9aa0a8", "metal"] }),
+  alchemist:  (f, Q) => ({ c: shade(Q.light, 0.92), k: "leather", cuff: [Q.main, "cloth"] }),
+};
 const TAU = Math.PI * 2;
 // batik cloth painted on a canvas: kawung (four-petal ovals in a grid) or parang (diagonal waves), in the outfit's colours
 const BATIK = new Map();
