@@ -3,6 +3,7 @@
 import { artShield, SHIELD_ART } from "./art_shields.js";
 import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
+import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -580,7 +581,7 @@ function hat(head, o, r) {
 // =====================================================================
 // animation
 // =====================================================================
-const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHand", "lHip", "lKn", "rHip", "rKn"];
+export const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHand", "lHip", "lKn", "rHip", "rKn"];
 const ease = k => 0.5 - Math.cos(Math.PI * k) / 2;
 const bell = k => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -894,6 +895,30 @@ function handShapes(J, s) {
 }
 const RIDE = { lHip: [-0.75, 0, 0.62], rHip: [-0.75, 0, -0.62], lKn: [1.05, 0, 0], rKn: [1.05, 0, 0], spine: [0.08, 0, 0] };
 
+// Animation Studio adjustments: offsets eased between keyframes, starting and ending at nothing unless a key sits at 0 or 1
+const ease01 = k => 0.5 - Math.cos(Math.PI * k) / 2;
+export function tweakAt(key, k) {
+  const L = ANIM_TWEAKS[key]; if (!L || !L.length) return null;
+  if (key.startsWith("stance:")) return L[0].j;
+  const K = [...L].sort((a, b) => a.k - b.k);
+  if (K[0].k > 0) K.unshift({ k: 0, j: {} });
+  if (K[K.length - 1].k < 1) K.push({ k: 1, j: {} });
+  let i = 0; while (i < K.length - 2 && k > K[i + 1].k) i++;
+  const a = K[i], b = K[i + 1], t = b.k > a.k ? ease01(Math.min(1, Math.max(0, (k - a.k) / (b.k - a.k)))) : 0, out = {};
+  for (const n of new Set([...Object.keys(a.j), ...Object.keys(b.j)])) {
+    const va = a.j[n], vb = b.j[n];
+    if (n === "y" || n === "z") out[n] = (va || 0) + ((vb || 0) - (va || 0)) * t;
+    else out[n] = [0, 1, 2].map(c => (va?.[c] || 0) + ((vb?.[c] || 0) - (va?.[c] || 0)) * t);
+  }
+  return out;
+}
+function addTweak(target, tw) {
+  if (!tw) return;
+  for (const n of Object.keys(tw)) {
+    if (n === "y" || n === "z") target[n] = (target[n] || 0) + tw[n];
+    else target[n] = (target[n] || [0, 0, 0]).map((v, c) => v + tw[n][c]);
+  }
+}
 export function animateRig(obj, dt, s) {
   if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
@@ -918,14 +943,14 @@ export function animateRig(obj, dt, s) {
     }
   }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
-  else if (s.combat) target = combatIdle(s.style, A.t);
+  else if (s.combat) { target = { ...combatIdle(s.style, A.t) }; addTweak(target, tweakAt("stance:" + s.style, 0)); }
   else { const k = s.idleStyle || s.sitStyle; target = jobIdle(A.t, SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null)); if (s.pose) target = { ...target, ...s.pose }; }
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
   const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);
   if (J.weapon && inHand && s.moving && !s.sit && !s.action && !s.dead) Object.assign(target, CARRY[s.style] || CARRY.great);
   // actions override the joints they use
-  if (s.action && !s.dead && ACTIONS[s.action.name]) Object.assign(target, ACTIONS[s.action.name](s.action.k));
+  if (s.action && !s.dead && ACTIONS[s.action.name]) { Object.assign(target, ACTIONS[s.action.name](s.action.k)); addTweak(target, tweakAt("action:" + s.action.name, s.action.k)); }
   if (s.flinch > 0) {
     const h = ACTIONS.hit(1 - s.flinch);
     for (const k of Object.keys(h)) {
