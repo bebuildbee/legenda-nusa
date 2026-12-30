@@ -168,7 +168,7 @@ export function character(o = {}) {
     if (TALL) {                                     // detailed hands: palm, knuckles, five jointed fingers, nails on bare fingers
       const nail = fingerM === skin ? toon(new THREE.Color(skinC).lerp(new THREE.Color("#ffe6dc"), 0.45).getStyle()) : null;
       fist = makeHand(side, "fist", gloveM, fingerM, nail, female); open = makeHand(side, "open", gloveM, fingerM, nail, female);
-      hand.add(open); hand.add(fist);
+      hand.add(open); hand.add(fist); fist.visible = false;          // open until the animation closes it (holding, punching)
     } else {
       const palm = part(sph(0.058, 16, 12), gloveM, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
       const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), fingerM, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
