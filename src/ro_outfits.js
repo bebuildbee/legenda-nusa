@@ -185,7 +185,7 @@ export const GLOVES = {
 const TAU = Math.PI * 2;
 // batik cloth painted on a canvas: kawung (four-petal ovals in a grid) or parang (diagonal waves), in the outfit's colours
 const BATIK = new Map();
-function batikTex(kind, bg, fg, ac) {
+export function batikTex(kind, bg, fg, ac) {
   const key = kind + bg + fg + ac;
   if (BATIK.has(key)) return BATIK.get(key);
   const S = 256, cv = document.createElement("canvas"); cv.width = cv.height = S;

@@ -10,6 +10,7 @@ import { dressUp, outfitTorsoMat, outfitRobeMat } from "./outfits.js";
 import { RO_BASE, palette, GLOVES } from "./ro_outfits.js";
 import { animateMount } from "./mounts.js";
 import { attachSpriteHead } from "./headsprite.js";
+import { garmentCape } from "./garments.js";
 
 // ---------------------------------------------------------------------
 // materials: cel shading + dark outline (inverted hull)
@@ -240,7 +241,8 @@ export function character(o = {}) {
     sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
     J.lEl.add(sh);
   }
-  if (o.cape) {
+  if (o.garment && garmentCape(o.garment, J, { part, toon }, top)) { /* each garment has its own cape (garments.js) */ }
+  else if (o.cape) {
     const cp = part(new THREE.CylinderGeometry(0.2, 0.32, 0.75, 16, 1, true, Math.PI * 0.62, Math.PI * 0.76), toon(o.cape, { side: THREE.DoubleSide }), 0, top - 0.4, -0.02, 0);
     J.spine.add(cp);
   }
