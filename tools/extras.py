@@ -23,6 +23,10 @@ item("lempeng_baja", name="Lempeng Baja", en="Steel Plate", type="etc", sell=300
 item("bijih_pamor", name="Bijih Pamor", en="Pamor Ore", type="etc", sell=120, desc="Raw ore. Mbah Pande smelts 5 into 1 Besi Pamor.")
 item("kartu_polos", name="Kartu Polos", en="Blank Card", type="etc", price=8, sell=2, shop=True, desc="Blank cards. Peramal throw them; Nyai Kartika asks for 20.")
 
+# ---------- prize from the town kids' games (once a day): 5 of them sell for 5,000 r ----------
+item("kelereng_kaca", name="Kelereng Kaca", en="Glass Marbles", type="etc", price=0, sell=1000,
+     desc="Shiny glass marbles won from the town kids' games. Shops pay 1,000 r each.")
+
 # ---------- pets: taming items and food ----------
 PET_ITEMS = [
     ("jagung_pipil", "Jagung Pipil", "Corn Kernels", 300), ("jangkrik_kering", "Jangkrik Kering", "Dried Crickets", 300),

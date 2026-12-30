@@ -112,7 +112,7 @@ export function character(o = {}) {
   J.spine.add(J.neck);
   { const nk = part(limb(TALL ? 0.066 : 0.05, TALL ? 0.074 : 0.05, 0.11, 0, 0.5, 16), skin, 0, 0.09, 0, 0); J.neck.add(nk); }
   const headR = tuyul ? 0.34 : 0.27;
-  const HK = TALL ? 0.9 : 1;                          // head scale (face, hair and hats scale with it)
+  const HK = (TALL ? 0.9 : 1) * (o.kid ? 1.32 : 1);    // head scale (face, hair and hats scale with it); kids have big heads for their size
   J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
   if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
@@ -284,11 +284,11 @@ export function character(o = {}) {
     }
   }
 
-  const sizeK = (o.scale || 1) * (female && !tuyul ? 0.95 : 1);   // women are 95% of the men's height
+  const sizeK = (o.scale || (o.kid ? 0.58 : 1)) * (female && !tuyul ? 0.95 : 1);   // women are 95% of the men's height; kids a bit over half
   root.scale.setScalar(sizeK);
   root.userData.rig = J;
   root.userData.kind = "rig";
-  root.userData.height = (tuyul ? 1.45 : 1.95) * sizeK;
+  root.userData.height = (tuyul ? 1.45 : o.kid ? 2.15 : 1.95) * sizeK;
   root.userData.anim = { t: Math.random() * 10, rest: {} };
   // remember the rest rotation of each joint so poses add on top of it
   for (const k of Object.keys(J)) if (J[k]?.rotation) root.userData.anim.rest[k] = J[k].rotation.clone();

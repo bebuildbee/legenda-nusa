@@ -46,6 +46,7 @@ import { monsterBody, rosterBody, animateExtras } from "./monsters.js";
 import { macanSiliwangi, kudaSembrani } from "./mounts.js";
 import { LOOKS } from "./monster_looks.js";
 import { createMaps, DUNGEONS } from "./maps.js";
+import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
@@ -595,7 +596,9 @@ function loadMap(id, pos) {
   mapId = id;
   const m = MAPS[id];
   rng = seeded(id);
+  GAME = null; NAV = null;
   m.build();
+  if (LIFE_TOWNS.includes(id)) townLife(id);          // storytellers on their routes, the kids' game
   rng = Math.random;
   scene.background.set(m.sky);
   scene.fog.color.set(m.sky);
@@ -2536,13 +2539,15 @@ function frame(now) {
   for (const e of entities) if (e.type === "npc") {
     let walking = false;
     const w = e.wander;
+    if (e.route && !dialogOpen) walking = routeTick(e, dt);
     if (w && !dialogOpen) {
       if (w.dest) { walking = !moveToward(e.obj, w.dest.x, w.dest.z, 2.2, dt, 0.3); if (!walking) { w.dest = null; w.wait = rand(1.5, 4); } }
       else if ((w.wait -= dt) <= 0) w.dest = { x: w.home.x + rand(-w.r, w.r), z: w.home.z + rand(-w.r, w.r) };
     }
-    animateRig(e.obj, dt, { moving: walking, speed: 0.8, idleStyle: e.idle });
+    animateRig(e.obj, dt, { moving: walking, speed: e.route ? e.route.speed / 2.2 : 0.8, idleStyle: e.idle });
     if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
   }
+  gameTick(dt);
   // Blessing timer
   tickBuffs(dt); statusTick(dt);
   const bl = player.buffs.berkah;
@@ -2718,7 +2723,7 @@ function updateLabels() {
     const far = e.type && player.obj ? Math.hypot(e.obj.position.x - player.obj.position.x, e.obj.position.z - player.obj.position.z) : 0;
     if (e.type === "monster" || e.type === "pc" || e.type === "pet") e.obj.visible = far < G.far || e === player.target || e === player.selected;
     const near = far < (e.type === "npc" || e.type === "portal" ? 30 : 20) || e === player.target || e === player.selected;
-    const vis = near && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && !(e.type === "monster" && e.hp <= 0);
+    const vis = near && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && !(e.type === "monster" && e.hp <= 0) && !(e.type === "npc" && !e.obj.visible);
     e.label.style.display = vis ? "block" : "none";
     if (!vis) continue;
     e.label.style.left = ((v3.x + 1) / 2) * innerWidth + "px";
@@ -2736,6 +2741,256 @@ function updateLabels() {
 // =====================================================================
 // town people
 // =====================================================================
+// town life: storytellers who walk their own routes (in and out of buildings) and the kids' daily games
+// =====================================================================
+const LIFE_TOWNS = ["kota", ...CITY_ORDER.filter(c => c !== "kota")];
+const TOWN_PEOPLE = {   // [adult man, adult woman, kid] who tell stories; [game leader, two friends] and the game they play
+  kota: { tell: [["Pak Darmaji", "m"], ["Bu Lastri", "f"], ["Tono", "m", 1]], game: "hide", kids: [["Dimas", "m"], ["Sinta", "f"], ["Rio", "m"]] },
+  bandar: { tell: [["Daeng Sore", "m"], ["Bu Hasnah", "f"], ["Ical", "m", 1]], game: "tag", kids: [["Andi", "m"], ["Nur", "f"], ["Baso", "m"]] },
+  kotaraja: { tell: [["Ki Sastro", "m"], ["Nyai Sekar", "f"], ["Wulan", "f", 1]], game: "hide", kids: [["Bagas", "m"], ["Ayu", "f"], ["Joko", "m"]] },
+  barisan: { tell: [["Pak Datuk", "m"], ["Amai Rosna", "f"], ["Buyung", "m", 1]], game: "tag", kids: [["Rani", "f"], ["Upik", "f"], ["Malin", "m"]] },
+  betang: { tell: [["Pak Lawai", "m"], ["Indu Imang", "f"], ["Utuh", "m", 1]], game: "hide", kids: [["Juan", "m"], ["Lina", "f"], ["Ayus", "m"]] },
+  puri: { tell: [["Pan Wayan", "m"], ["Men Kadek", "f"], ["Putu", "f", 1]], game: "tag", kids: [["Komang", "m"], ["Ketut", "f"], ["Nyoman", "m"]] },
+  sumba: { tell: [["Ama Lede", "m"], ["Ina Rambu", "f"], ["Umbu Kecil", "m", 1]], game: "hide", kids: [["Rambu", "f"], ["Umbu", "m"], ["Lede", "m"]] },
+};
+const FOLK_SHIRTS = ["#b8322a", "#2f62b8", "#3c8a4a", "#e0b04a", "#7a46b4", "#e8e0d0", "#c4407e", "#24a0a0", "#8a5a2a", "#4a6a8a"];
+const FOLK_SKIN = ["#8f5d3a", "#a8724a", "#b07a52", "#c98f62", "#d8a47a"];
+function folkLook(g, kid, k) {          // everyday clothes: a shirt, trousers or a sarong skirt, sometimes a hat
+  const r = () => rng(), sh = FOLK_SHIRTS[(k * 3 + Math.floor(r() * 4)) % FOLK_SHIRTS.length];
+  return { shirt: sh, pants: g === "f" ? "#e8dcc4" : ["#2a3a6a", "#3a2a1f", "#4a4a4a"][k % 3], robe: g === "f" && !kid ? ["#6a4a8a", "#8a3a2a", "#2a5a4a"][k % 3] : g === "f" ? sh : null,
+    skin: FOLK_SKIN[(k * 2 + Math.floor(r() * 3)) % FOLK_SKIN.length], hat: !kid && g === "m" && k % 2 ? ["peci", "caping", "blangkon"][k % 3] : null, hatColor: "#2a2a2a", kid: !!kid,
+    look: { gender: g, hair: g === "f" ? [5, 3, 6, 12][k % 4] : [1, 2, 0, 4][k % 4], hairColor: kid ? [0, 1, 0, 2][k % 4] : [0, 0, 5, 1][k % 4], face: (k + 1) % 5 } };
+}
+
+// ---------- a walking grid for the town, and paths around houses, trees and walls ----------
+let NAV = null;
+function navGrid() {
+  const S = 0.5, bx = Math.min(bounds.x - 1.5, 34), bz = Math.min(bounds.z - 1.5, 34);
+  const W = Math.floor(2 * bx / S) + 1, H = Math.floor(2 * bz / S) + 1, g = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) g[j * W + i] = moveBlocked(-bx + i * S, -bz + j * S, 0.42) ? 1 : 0;
+  const N = { S, bx, bz, W, H, g, ci: x => Math.round((x + bx) / S), cj: z => Math.round((z + bz) / S), x: i => -bx + i * S, z: j => -bz + j * S };
+  N.ok = (i, j) => i >= 0 && j >= 0 && i < W && j < H && !g[j * W + i];
+  N.free = (x, z) => N.ok(N.ci(x), N.cj(z));
+  N.snap = (x, z) => {                         // the nearest walkable cell
+    const i0 = N.ci(x), j0 = N.cj(z);
+    for (let r = 0; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if (Math.max(Math.abs(di), Math.abs(dj)) === r && N.ok(i0 + di, j0 + dj)) return [i0 + di, j0 + dj];
+    return null;
+  };
+  N.los = (ax, az, bx2, bz2) => { const d = Math.hypot(bx2 - ax, bz2 - az), n = Math.ceil(d / (S * 0.5)); for (let k = 1; k < n; k++) { const t = k / n; if (!N.free(ax + (bx2 - ax) * t, az + (bz2 - az) * t)) return false; } return true; };
+  return N;
+}
+function navPath(N, ax, az, tx, tz) {
+  const s = N.snap(ax, az), t = N.snap(tx, tz);
+  if (!s || !t) return null;
+  const W = N.W, start = s[1] * W + s[0], goal = t[1] * W + t[0];
+  const gs = new Float32Array(W * N.H).fill(Infinity), came = new Int32Array(W * N.H).fill(-1), closed = new Uint8Array(W * N.H);
+  const heap = [[0, start]]; gs[start] = 0;
+  const push = it => { heap.push(it); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const h = c => Math.hypot((c % W) - t[0], Math.floor(c / W) - t[1]);
+  let it = 0;
+  while (heap.length && it++ < 40000) {
+    const [, c] = pop();
+    if (c === goal) break;
+    if (closed[c]) continue; closed[c] = 1;
+    const ci = c % W, cj = Math.floor(c / W);
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const ni = ci + di, nj = cj + dj;
+      if (!N.ok(ni, nj) || (di && dj && (!N.ok(ci + di, cj) || !N.ok(ci, cj + dj)))) continue;   // no cutting corners
+      const n = nj * W + ni, ng = gs[c] + (di && dj ? 1.414 : 1);
+      if (ng < gs[n]) { gs[n] = ng; came[n] = c; push([ng + h(n), n]); }
+    }
+  }
+  if (came[goal] < 0 && goal !== start) return null;
+  const cells = []; for (let c = goal; c >= 0 && c !== start; c = came[c]) cells.push(c); cells.push(start); cells.reverse();
+  const pts = cells.map(c => ({ x: N.x(c % W), z: N.z(Math.floor(c / W)) }));
+  const out = [pts[0]];                                // keep only the corners: straight lines wherever nothing is in the way
+  for (let i = 0; i < pts.length - 1;) { let j = pts.length - 1; while (j > i + 1 && !N.los(pts[i].x, pts[i].z, pts[j].x, pts[j].z)) j--; out.push(pts[j]); i = j; }
+  return out;
+}
+function navSpot(N, cx, cz, r0, r1, tries = 60) {     // a random walkable spot r0..r1 from (cx, cz)
+  for (let k = 0; k < tries; k++) { const a = rng() * Math.PI * 2, r = r0 + rng() * (r1 - r0), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (N.free(x, z) && N.free(x + 0.6, z) && N.free(x - 0.6, z) && N.free(x, z + 0.6) && N.free(x, z - 0.6)) return [x, z]; }
+  return null;
+}
+// a closed loop through some spots of the town, going in and out of a shop door now and then
+function navLoop(N, sx, sz, doors) {
+  const stops = [];
+  const n = 4 + Math.floor(rng() * 2);
+  for (let k = 0; k < n; k++) { const p = navSpot(N, 0, 0, 4, 24); if (p) stops.push({ x: p[0], z: p[1], wait: 2 + rng() * 5 }); }
+  if (doors.length) { const d = doors[Math.floor(rng() * doors.length)]; stops.splice(1 + Math.floor(rng() * (stops.length - 1)), 0, { x: d[0], z: d[1], door: true }); }
+  const pts = []; let px = sx, pz = sz;
+  for (const s of [...stops, { x: sx, z: sz, wait: 4 }]) {
+    const p = navPath(N, px, pz, s.x, s.z);
+    if (!p) continue;
+    p.slice(1).forEach((q, i, a) => pts.push(i === a.length - 1 ? { ...q, wait: s.wait, door: s.door } : q));
+    px = s.x; pz = s.z;
+  }
+  return pts.length > 2 ? pts : null;
+}
+function stepTo(obj, x, z, speed, dt) {              // walk a path point (the path is already clear)
+  const dx = x - obj.position.x, dz = z - obj.position.z, d = Math.hypot(dx, dz);
+  if (d < 0.06) return true;
+  const s = Math.min(d, speed * dt);
+  obj.position.x += dx / d * s; obj.position.z += dz / d * s;
+  const want = Math.atan2(dx, dz); let dr = want - obj.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); obj.rotation.y += dr * Math.min(1, dt * 10);
+  return d - s < 0.06;
+}
+const facePlayer = e => { if (player.obj) e.obj.rotation.y = Math.atan2(player.obj.position.x - e.obj.position.x, player.obj.position.z - e.obj.position.z); };
+
+let STORIES = null;
+function townLife(town) {
+  const T = TOWN_PEOPLE[town];
+  if (!T) return;
+  NAV = navGrid();
+  STORIES ||= buildStories(MONSTERS, ITEMS, MAPS, DUNGEONS);
+  const doors = entities.filter(e => e.type === "portal" && /^(in_|toko$)/.test(e.to)).map(e => [e.obj.position.x, e.obj.position.z]);
+  const ti = LIFE_TOWNS.indexOf(town);
+  T.tell.forEach(([name, g, kid], k) => {
+    const S = STORIES[Math.min(STORIES.length - 1, Math.floor((ti * 3 + k) * STORIES.length / (LIFE_TOWNS.length * 3)))];
+    const at = navSpot(NAV, 0, 0, 5, 16) || [k * 2 - 2, 3];
+    const e = addNPC(`story_${town}_${k}`, name, kid ? "Anak Kampung · Town Kid" : "Warga · Townsperson", at[0], at[1], folkLook(g, kid, ti + k * 3), null, rng() * 6);
+    obstacles.pop();                                   // walkers don't keep a spot of their own
+    e.onTalk = () => { if (e.route) e.route.hold = 14; facePlayer(e); tellStory(name, S, STORIES, { dialog, MONSTERS, ITEMS, log, kid: !!kid }); };
+    const pts = navLoop(NAV, at[0], at[1], doors);
+    if (pts) e.route = { pts, i: 0, speed: kid ? 2.3 : 1.5, hold: rng() * 3, inside: 0 };
+  });
+  kidsGame(town, T);
+}
+function routeTick(e, dt) {                           // returns true while walking
+  const R = e.route;
+  if (R.hold > 0) { R.hold -= dt; return false; }
+  if (R.inside > 0) {                                  // inside the building
+    if ((R.inside -= dt) <= 0) e.obj.visible = true;
+    return false;
+  }
+  if (R.done) return false;
+  const p = R.pts[R.i];
+  if (!stepTo(e.obj, p.x, p.z, R.speed, dt)) return true;
+  if (R.once && R.i >= R.pts.length - 1) { R.done = true; return false; }   // a one-way run (the games): stop at the end
+  R.i = (R.i + 1) % R.pts.length;
+  if (p.door) { e.obj.visible = false; R.inside = 6 + rng() * 10; if (player.target === e) player.target = null; }
+  else if (p.wait) R.hold = p.wait;
+  return false;
+}
+
+// ---------- the kids' games: hide and seek (Petak Umpet) or tag (Kejar-kejaran) ----------
+// played privately: the kids who run and hide exist only for this player. Winning gives 5 Glass Marbles (5,000 r),
+// once a day; the day turns at 07:00 Jakarta time (00:00 UTC).
+const dayKey = () => Math.floor(Date.now() / 86400000);
+let GAME = null;
+function kidsGame(town, T) {
+  const base = navSpot(NAV, 0, 0, 6, 14) || [3, 6];
+  const [lname, lg] = T.kids[0];
+  const leader = addNPC(`game_${town}`, lname, T.game === "hide" ? "Petak Umpet · Hide and Seek" : "Kejar-kejaran · Tag", base[0], base[1], folkLook(lg, 1, 7), null, rng() * 6);
+  leader.onTalk = () => talkGameKid(town, T, leader);
+}
+function talkGameKid(town, T, leader) {
+  facePlayer(leader);
+  const name = leader.name, hide = T.game === "hide";
+  if (GAME) return say(name, "Ayo, lagi main nih! (We're playing right now!)");
+  if ((P.games || {})[town] === dayKey()) return say(name, "Hari ini sudah main, Kak! Besok lagi ya, jam 7 pagi.\nWe already played today! Come back tomorrow after 7 AM.");
+  const rules = hide
+    ? "Main petak umpet yuk! Kakak tutup mata, kami sembunyi. Temukan kami bertiga dalam 2 menit!\nLet's play hide and seek! Close your eyes, we hide. Find all three of us within 2 minutes!"
+    : "Main kejar-kejaran yuk! Tangkap aku 3 kali dalam 1 menit, aku larinya cepat lho!\nLet's play tag! Catch me 3 times within 1 minute. I run fast!";
+  dialog(name, rules + "\nHadiah: 5 Kelereng Kaca (Prize: 5 Glass Marbles).", [[hide ? "Ayo main! (Let's play!)" : "Siap! (Ready!)", () => (hide ? startHide(town, T, leader) : startTag(town, T, leader))], ["Nanti saja (Later)", null]]);
+}
+function gameHud(text) {
+  let el = $("gameHud");
+  if (!el) { el = document.createElement("div"); el.id = "gameHud"; document.body.appendChild(el); }
+  el.style.display = text ? "block" : "none"; el.textContent = text || "";
+}
+function gameKid(id, name, g, x, z, k) {             // a kid who exists only for this player while the game runs
+  const e = addNPC(id, name, "Teman main · Playmate", x, z, folkLook(g, 1, 7 + k), null, 0);
+  obstacles.pop(); e.temp = true;
+  return e;
+}
+function endGame(win) {
+  const G = GAME; if (!G) return;
+  GAME = null; gameHud(null);
+  G.kids.forEach(k => removeEntity(k)); G.leader.obj.visible = true;
+  $("blindOverlay")?.remove();
+  if (win) {
+    (P.games ||= {})[G.town] = dayKey();
+    addItem("kelereng_kaca", 5); renderOpenWindows(); save();
+    say(G.leader.name, `Kakak hebat! Ini hadiahnya: 5 Kelereng Kaca.\nYou win! Here's your prize: 5 Glass Marbles.`);
+    log("Hadiah: 5 Kelereng Kaca. (Prize: 5 Glass Marbles, 1,000 r each at shops.)", "loot"); sfx("coin");
+  } else say(G.leader.name, "Yah, waktu habis! Main lagi yuk, kapan saja. (Time's up! Play again whenever you like.)");
+}
+// hide and seek: the kids run (on the path grid) to hiding places close to walls, trees and houses, away from you
+function startHide(town, T, leader) {
+  const N = NAV, bx = leader.obj.position.x, bz = leader.obj.position.z;
+  const spots = [];
+  for (let k = 0; k < 400 && spots.length < 3; k++) {
+    const p = navSpot(N, bx, bz, 9, 26, 1); if (!p) continue;
+    const hidden = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !N.free(p[0] + dx * 0.9, p[1] + dz * 0.9));   // tucked against something
+    if (!hidden || spots.some(s => Math.hypot(s[0] - p[0], s[1] - p[1]) < 7)) continue;
+    const path = navPath(N, bx, bz, p[0], p[1]); if (!path) continue;
+    spots.push([p[0], p[1], path]);
+  }
+  if (spots.length < 3) return say(leader.name, "Wah, tempatnya kurang seru. Nanti saja ya. (Not a good place to hide today.)");
+  leader.obj.visible = false;
+  const kids = spots.map(([x, z, path], k) => {
+    const [n, g] = T.kids[k];
+    const e = gameKid(`hide_${k}`, n, g, bx + (k - 1) * 0.6, bz, k);
+    e.route = { pts: path, i: 1, speed: 3.6, hold: 0, inside: 0, once: true };
+    e.onTalk = () => found(e);
+    return e;
+  });
+  GAME = { town, leader, kids, kind: "hide", t: 120, found: 0, giggle: 6, blind: 6 };
+  const ov = document.createElement("div"); ov.id = "blindOverlay"; ov.textContent = "Tutup mata... 10 (Eyes closed...)"; document.body.appendChild(ov);
+  function found(e) {
+    if (!GAME || e.found || GAME.blind > 0) return;
+    e.found = true; GAME.found++; facePlayer(e);
+    floatText(headPos(e), "Ketemu!", "lvl"); sfx("talk", { gap: 0.2 });
+    const back = navPath(NAV, e.obj.position.x, e.obj.position.z, bx + (GAME.found - 2) * 0.8, bz + 0.8);
+    e.route = back ? { pts: back, i: 1, speed: 2.2, hold: 1, inside: 0, once: true } : null;
+    if (GAME.found >= 3) setTimeout(() => endGame(true), 900);
+  }
+}
+// tag: the kid runs from you along the path grid to spots away from you; touch it 3 times
+function startTag(town, T, leader) {
+  leader.obj.visible = false;
+  const [n, g] = T.kids[0];
+  const e = gameKid("tag_0", n, g, leader.obj.position.x, leader.obj.position.z, 0);
+  e.onTalk = () => {};
+  GAME = { town, leader, kids: [e], kind: "tag", t: 60, caught: 0, cool: 1 };
+  fleeFrom(e);
+}
+function fleeFrom(e) {
+  const N = NAV, px = player.obj.position.x, pz = player.obj.position.z, ex = e.obj.position.x, ez = e.obj.position.z;
+  let best = null, bd = -1;
+  for (let k = 0; k < 14; k++) { const p = navSpot(N, ex, ez, 5, 12, 6); if (!p) continue; const d = Math.hypot(p[0] - px, p[1] - pz) - 0.5 * Math.hypot(p[0] - ex, p[1] - ez); if (d > bd) { bd = d; best = p; } }
+  const path = best && navPath(N, ex, ez, best[0], best[1]);
+  e.route = path ? { pts: path, i: 1, speed: 0, hold: 0, inside: 0, once: true } : null;
+  if (e.route) e.route.speed = derived().speed * 0.82;            // a little slower than you
+}
+function gameTick(dt) {
+  const G = GAME; if (!G) return;
+  if (mapId !== G.town) { GAME = null; gameHud(null); return; }
+  if (G.blind > 0) {
+    G.blind -= dt;
+    const ov = $("blindOverlay"); if (ov) ov.textContent = `Tutup mata... ${Math.max(1, Math.ceil(G.blind / 0.6))} (Eyes closed...)`;
+    if (G.blind <= 0) { ov?.remove(); sfx("talk", { gap: 0.2 }); log("Siap atau tidak, aku datang! (Ready or not, here I come!)", "npc"); }
+    return;
+  }
+  G.t -= dt;
+  if (G.kind === "hide") {
+    gameHud(`Petak Umpet: ${G.found}/3 ketemu (found) · ${Math.ceil(G.t)}s`);
+    if ((G.giggle -= dt) <= 0) { G.giggle = 9 + rng() * 6; const k = G.kids.filter(k => !k.found)[Math.floor(rng() * 3)]; if (k) floatText(headPos(k), "hihi...", "miss"); }
+  } else {
+    const e = G.kids[0];
+    gameHud(`Kejar-kejaran: ${G.caught}/3 tertangkap (caught) · ${Math.ceil(G.t)}s`);
+    G.cool -= dt;
+    if (G.cool <= 0 && distTo(e.obj, player.obj) < 1.3) {
+      G.caught++; G.cool = 1.2; floatText(headPos(e), G.caught >= 3 ? "Aduh, kena!" : "Kena!", "lvl"); sfx("talk", { gap: 0.2 });
+      if (G.caught >= 3) { e.route = null; return endGame(true); }
+      fleeFrom(e);
+    } else if (!e.route || e.route.done || (distTo(e.obj, player.obj) < 4 && e.route.i >= e.route.pts.length - 1)) fleeFrom(e);
+  }
+  if (G.t <= 0) endGame(false);
+}
+
+// =====================================================================
 function townNPCs() {
   addNPC("kades", "Pak Kades", "Village Head", 4, -6, { shirt: "#3a5a3a", pants: "#2a2a2a", hat: "peci", skin: "#b07a52", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 0 } }, talkKades);
   addNPC("gudang_kota", CITY_FOLK.kota.gudang, "Penjaga Gudang · Warehouse Keeper", -6.5, -11, { outfit: "merchant", shirt: "#6a5236", pants: "#2a2a2a", skin: "#a8724a", hat: "peci", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, () => talkGudang(CITY_FOLK.kota.gudang), 0.4);
@@ -2746,8 +3001,8 @@ function townNPCs() {
   addNPC("polisi", "Pak Polisi", "Town Guard", 4, -33, { shirt: "#5a4a2a", pants: "#4a3a22", hat: "peci", skin: "#9a6440", sash: "#1c1c1e", weapon: "stick", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, talkGuard, 0);
   addNPC("pakTua", "Mbah Karto", "Old Storyteller", 27.5, -6, { shirt: "#e8e0d0", pants: "#6a5a4a", hat: "blangkon", hatColor: "#5a3a22", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 5, face: 2 } }, talkElder, -1.6);
   addNPC("pemain", "Mas Gendhing", "Gamelan Player", -22, 17.5, { shirt: "#2a2a2a", pants: "#2a2a2a", hat: "blangkon", hatColor: "#6b4a2a", skin: "#b07a52", sash: "#b8322a", look: { gender: "m", hair: 0, hairColor: 0, face: 3 } }, talkGamelan, 0);
-  addNPC("budi", "Budi", "Village Kid", -6, 18, { shirt: "#e8443a", pants: "#2a3a6a", skin: "#c98f62", scale: 0.72, look: { gender: "m", hair: 1, hairColor: 0, face: 3 } }, talkKid, 0, 5);
-  addNPC("ani", "Ani", "Village Kid", 18, -4.5, { shirt: "#f2c230", pants: "#e8e0d0", robe: "#f2c230", skin: "#d8a47a", scale: 0.7, look: { gender: "f", hair: 6, hairColor: 1, face: 3 } }, talkKid, 0, 4);
+  addNPC("budi", "Budi", "Village Kid", -6, 18, { shirt: "#e8443a", pants: "#2a3a6a", skin: "#c98f62", kid: true, look: { gender: "m", hair: 1, hairColor: 0, face: 3 } }, talkKid, 0, 5);
+  addNPC("ani", "Ani", "Village Kid", 18, -4.5, { shirt: "#f2c230", pants: "#e8e0d0", robe: "#f2c230", skin: "#d8a47a", kid: true, look: { gender: "f", hair: 6, hairColor: 1, face: 3 } }, talkKid, 0, 4);
   addNPC("ibu", "Bu Siti", "Shopper", -26, 3.5, { shirt: "#3f6390", pants: "#2b3550", robe: "#6a4a8a", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkShopper, 0, 6);
 }
 

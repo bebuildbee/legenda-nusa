@@ -537,3 +537,7 @@ body.titling #statusBar, body.titling #statusTip { display: none !important; }
 #hotbar .slot.pick { border-color: #ffcc33 !important; background-color: #fff0c2; box-shadow: 0 0 12px 4px #ffc933dd, inset 0 0 10px #f2b42a99; animation: hotPick 1s ease-in-out infinite; cursor: pointer; }
 @keyframes hotPick { 50% { box-shadow: 0 0 18px 5px #ffd966ee, inset 0 0 12px #ffd96699; } }
 .bag-ic { vertical-align: -3px; }
+#gameHud { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 50; padding: 6px 14px; border-radius: 16px; background: rgba(20, 30, 46, .85);
+  border: 1px solid #d9a441; color: #ffe8b0; font-weight: 700; font-size: 14px; display: none; pointer-events: none; }
+#blindOverlay { position: fixed; inset: 0; z-index: 60; background: rgba(6, 6, 10, .93); color: #ffe8b0; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 700; pointer-events: none; text-shadow: 0 2px 6px #000; }
