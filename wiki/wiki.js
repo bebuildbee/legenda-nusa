@@ -208,8 +208,8 @@ P.items = (cat = "weapons") => {
     <div class="filters"><input id="iq" placeholder="Filter ${esc(C[1].toLowerCase())}" type="search"> <small>${list.length} items · click a column to sort</small></div>
     ${table(cols, list.map(([id, it]) => { const r = rarity(it); return [
       { h: `<span class="name-cell">${icon(id, "sm")}<span><a href="#/item/${id}">${esc(it.name)}</a><small>${esc(it.type === "card" ? (it.desc || "") : (it.en || ""))}</small></span></span>`, s: it.name.toLowerCase() },
-      esc(it.wtype || TYPE_NAME[it.type] || it.type),
-      ...(isW ? [{ h: it.atk ?? "", s: it.atk || 0 }, { h: it.reqLv ?? "", s: it.reqLv || 0 }] : isA ? [{ h: it.def ?? "", s: it.def || 0 }, { h: it.reqLv ?? "", s: it.reqLv || 0 }] : []),
+      esc(it.wtypeEn || it.wtype || TYPE_NAME[it.type] || it.type),
+      ...(isW ? [{ h: it.atk ?? "", s: it.atk || 0 }, { h: it.reqLv || 1, s: it.reqLv || 1 }] : isA ? [{ h: it.def ?? "", s: it.def || 0 }, { h: it.reqLv || 1, s: it.reqLv || 1 }] : []),
       { h: `<span class="rar ${r}">${RAR[r]}</span>`, s: ["common", "uncommon", "rare", "epic", "legendary"].indexOf(r) },
       { h: it.shop && it.price ? fmt(it.price) : "-", s: it.shop ? it.price : 0 }, { h: fmt(it.sell), s: it.sell || 0 }]; }), "it")}`, C[1]);
   const t = $("#it"); $("#iq").oninput = () => { const q = $("#iq").value.toLowerCase(); [...t.tBodies[0].rows].forEach(r => r.style.display = !q || r.cells[0].textContent.toLowerCase().includes(q) ? "" : "none"); };
@@ -223,7 +223,7 @@ P.item = id => {
     <div class="detail">${icon(id, "big")}<div><h1>${esc(it.name)}</h1><p class="sub">${esc(it.type === "card" ? "Jimat card" : it.en || "")}</p>
       <span class="rar ${r}">${RAR[r]}</span>
       <p>${esc(it.desc || "")}</p>
-      <dl class="kv"><dt>Type</dt><dd>${esc(TYPE_NAME[it.type] || it.type)}${it.wtype ? " · " + esc(it.wtype) : ""}${it.hand === "two" ? " · two-handed" : ""}</dd>
+      <dl class="kv"><dt>Type</dt><dd>${esc(TYPE_NAME[it.type] || it.type)}${it.wtype ? " · " + esc(it.wtypeEn || it.wtype) : ""}${it.hand === "two" ? " · two-handed" : ""}</dd>
         ${it.atk != null ? `<dt>ATK</dt><dd>${it.atk}</dd>` : ""}${it.matk != null ? `<dt>MATK</dt><dd>${it.matk}</dd>` : ""}${it.def != null ? `<dt>DEF</dt><dd>${it.def}</dd>` : ""}
         ${it.reqLv ? `<dt>Required level</dt><dd>${it.reqLv}</dd>` : ""}${it.wlv ? `<dt>Weapon level</dt><dd>${it.wlv}</dd>` : ""}${it.slots != null ? `<dt>Card slots</dt><dd>${it.slots}</dd>` : ""}
         ${it.jobs ? `<dt>Jobs</dt><dd>${it.jobs.map(j => `<a href="#/job/${j}">${jobName(j)}</a>`).join(" · ")}</dd>` : ""}

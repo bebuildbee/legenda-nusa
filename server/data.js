@@ -198,7 +198,8 @@ export function migrateSave(s) {
   return JSON.parse(j);
 }
 
-// proper English names for items whose English field held their description
+// proper English names for items whose English field held their type or description (the shared list in item_en.js),
+// a weapon type for the first weapons, and the English name of each weapon type
 const EN_NAMES = {
   bulu_ayam: "Chicken Feather", jamu_merah: "Red Jamu", jamu_oranye: "Orange Jamu", jamu_kuning: "Yellow Jamu", jamu_putih: "White Jamu",
   jamu_putih_pekat: "Concentrated White Jamu", rendang_sakti: "Magic Rendang", jamu_ajaib: "Blue Jamu", jamu_ajaib_pekat: "Concentrated Blue Jamu",
@@ -212,3 +213,12 @@ const EN_NAMES = {
   ekor_tuyul: "Tuyul Tail", zirah_baja_prajurit: "Soldier's Steel Armor", zirah_ksatria_majapahit: "Majapahit Knight Armor", zirah_sisik_buaya: "Crocodile Scale Armor",
 };
 for (const [id, en] of Object.entries(EN_NAMES)) if (ITEMS[id]) ITEMS[id].en = en;
+
+import { ITEM_EN } from "./item_en.js";
+const BASE_WTYPE = { keris: "Belati", pisau_kembar: "Belati", pedang: "Pedang", golok: "Pedang", golok_lava: "Pedang", busur: "Busur", tongkat_kayu: "Tongkat", tongkat_sihir: "Tongkat", kapak: "Kapak" };
+const TYPE_WORDS = new Set(["armor", "shield", "garment", "shoes", "acc", "head", "weapon", "Belati", "Cakar", "Pedang", "Golok Besar", "Tombak", "Busur", "Kecapi", "Kapak", "Gada", "Palu", "Tongkat", "Kantong Kartu", "Knuckle"]);
+for (const [id, it] of Object.entries(ITEMS)) {
+  if (it.type === "weapon" && !it.wtype && BASE_WTYPE[id]) it.wtype = BASE_WTYPE[id];
+  if (!it.en || TYPE_WORDS.has(it.en) || it.en === it.wtype) it.en = ITEM_EN[it.name] || it.name;   // names like Badik or Mandau stay as they are
+  if (it.wtype) it.wtypeEn = ITEM_EN[it.wtype] || it.wtype;
+}

@@ -2,44 +2,7 @@
 // The game keeps writing its bilingual text; this module rewrites what ends up on screen.
 
 // English names for the database items (the sheet only has Indonesian names)
-const ITEM_EN = {
-  "Jamu Merah": "Red Jamu", "Jamu Oranye": "Orange Jamu", "Jamu Kuning": "Yellow Jamu", "Jamu Putih": "White Jamu", "Jamu Putih Pekat": "Strong White Jamu",
-  "Rendang Sakti": "Magic Rendang", "Jamu Ajaib": "Blue Jamu", "Jamu Ajaib Pekat": "Strong Blue Jamu", "Bandrek": "Ginger Bandrek", "Jamu Pegal Linu": "Aching Jamu",
-  "Jamu Hijau": "Green Jamu", "Balsem Macan": "Tiger Balm", "Jamu Tenaga Kuda": "Horsepower Jamu", "Kerupuk": "Crackers", "Wedang Jahe": "Ginger Tea",
-  "Daun Sirih Ajaib": "Magic Betel Leaf", "Bunga Melati": "Jasmine Flower", "Kertas Pindah": "Fly Paper", "Tiket Pulang": "Ticket Home", "Kaca Pembesar": "Magnifier",
-  "Lilin Pemanggil": "Summoning Candle", "Kunci Gerobak": "Cart Key", "Tali Rafia": "Raffia Rope", "Ayam Panggang": "Roast Chicken", "Sandal Jepit Putus": "Broken Flip-flop",
-  "Botol Plastik": "Plastic Bottle", "Kaleng Bekas": "Old Can", "Bulu Ayam": "Chicken Feather", "Kulit Kerang": "Seashell", "Gigi Taring": "Fang", "Daun Kering": "Dry Leaf",
-  "Kain Kafan Sobek": "Torn Shroud", "Batu Bata": "Brick", "Ban Bekas": "Old Tire", "Galon Kosong": "Empty Water Jug", "Panci Penyok": "Dented Pot", "Arang": "Charcoal",
-  "Tulang Belulang": "Old Bones", "Kayu Bakar": "Firewood", "Bijih Besi": "Iron Ore", "Batu Belerang": "Sulfur Stone", "Sisik Ikan": "Fish Scale", "Bulu Elang": "Eagle Feather",
-  "Ekor Tuyul": "Tuyul Tail",
-  "Pisau Dapur": "Kitchen Knife", "Pisau Lipat": "Folding Knife", "Keris Mpu Gandring": "Keris of Mpu Gandring", "Cakar Besi": "Iron Claw", "Cakar Baja": "Steel Claw",
-  "Kuku Macan": "Leopard Nails", "Cakar Kerambit": "Kerambit Claw", "Kuku Harimau Putih": "White Tiger Nails", "Cakar Garuda": "Garuda Claw", "Pedang Kayu": "Wooden Sword",
-  "Pedang Jenawi": "Jenawi Sword", "Pedang Naga": "Dragon Sword", "Pedang Pusaka Majapahit": "Majapahit Heirloom Sword", "Golok Tebas": "Slashing Golok", "Golok Ciomas": "Ciomas Golok",
-  "Kelewang Besar": "Great Klewang", "Golok Halilintar": "Thunder Golok", "Mandau Panglima": "Warlord's Mandau", "Tombak Bambu": "Bamboo Spear", "Tombak Besi": "Iron Spear",
-  "Trisula": "Trident", "Tombak Cakra": "Chakra Spear", "Tombak Ombak": "Wave Spear", "Tombak Bayu Geni": "Wind-Fire Spear", "Busur Bambu": "Bamboo Bow", "Busur Rotan": "Rattan Bow",
-  "Busur Tanduk": "Horn Bow", "Busur Elang": "Eagle Bow", "Busur Petir": "Lightning Bow", "Busur Cakrawala": "Horizon Bow", "Kecapi Bambu": "Bamboo Lute", "Kecapi Emas": "Golden Lute",
-  "Kecapi Rembulan": "Moon Lute", "Sasando Pelangi": "Rainbow Sasando", "Kapak Kayu": "Wood Axe", "Kapak Batu": "Stone Axe", "Kapak Besi": "Iron Axe", "Kapak Perang": "War Axe",
-  "Kapak Raksasa": "Giant Axe", "Kapak Raja Hutan": "Forest King Axe", "Pentungan": "Cudgel", "Gada Kayu": "Wooden Mace", "Gada Besi": "Iron Mace", "Gada Berduri": "Spiked Mace",
-  "Gada Rujak Polo": "Rujak Polo Mace", "Gada Bima": "Bima's Mace", "Palu Tukang": "Builder's Hammer", "Palu Pandai": "Smith's Hammer", "Palu Godam": "Sledgehammer",
-  "Palu Baja Hitam": "Black Steel Hammer", "Palu Gempa": "Quake Hammer", "Palu Gunung Merapi": "Merapi Hammer", "Tongkat Ranting": "Twig Staff", "Tongkat Rotan": "Rattan Staff",
-  "Tongkat Gaharu": "Agarwood Staff", "Tongkat Kristal": "Crystal Staff", "Tongkat Bintang": "Star Staff", "Tongkat Pawang Agung": "Grand Shaman Staff", "Kantong Kain": "Cloth Pouch",
-  "Kantong Kulit": "Leather Pouch", "Kantong Sutra": "Silk Pouch", "Kantong Beludru": "Velvet Pouch", "Kantong Emas": "Golden Pouch", "Kantong Seribu Takdir": "Pouch of a Thousand Fates",
-  "Lilitan Kain": "Cloth Wraps", "Sarung Tinju Rotan": "Rattan Gloves", "Tinju Besi": "Iron Fist", "Tinju Baja": "Steel Fist", "Cakar Harimau": "Tiger Claw", "Tinju Tenaga Dalam": "Inner Power Fist",
-  "Kaos Oblong": "T-shirt", "Rompi Kulit": "Leather Vest", "Baju Lurik": "Lurik Shirt", "Baju Zirah Rantai": "Chain Mail", "Baju Zirah Naga": "Dragon Armor",
-  "Sarung Kotak-kotak": "Checkered Sarong", "Jubah Katun": "Cotton Robe", "Jubah Batik": "Batik Robe", "Jubah Sutra": "Silk Robe", "Jubah Pawang Agung": "Grand Shaman Robe",
-  "Tutup Panci": "Pot Lid", "Tameng Rotan": "Rattan Shield", "Tameng Kayu Jati": "Teak Shield", "Tameng Besi": "Iron Shield", "Tameng Garuda": "Garuda Shield", "Sarung Lusuh": "Worn Sarong",
-  "Selendang Katun": "Cotton Shawl", "Selendang Batik": "Batik Shawl", "Jubah Pendekar": "Warrior's Cloak", "Selendang Bidadari": "Angel's Shawl", "Sandal Jepit": "Flip-flops",
-  "Sandal Bakiak": "Wooden Clogs", "Sepatu Kulit": "Leather Shoes", "Sepatu Bot Besi": "Iron Boots", "Terompah Sakti": "Magic Sandals", "Topi Caping": "Rice Hat", "Ikat Kepala": "Headband",
-  "Udeng Bali": "Balinese Udeng", "Helm Proyek": "Hard Hat", "Topi Koboi Pasar": "Market Cowboy Hat", "Mahkota Raja Jawa": "Javanese King's Crown", "Topi Pawang Hujan": "Rain Shaman Hat",
-  "Kacamata Hitam": "Sunglasses", "Topeng Barong": "Barong Mask", "Topeng Panji": "Panji Mask", "Tusuk Sate": "Satay Skewer", "Masker Kain": "Cloth Mask", "Tusuk Gigi": "Toothpick",
-  "Kumis Palsu": "Fake Mustache", "Cincin Batu Akik": "Agate Ring", "Cincin Kecubung": "Amethyst Ring", "Cincin Bacan": "Bacan Stone Ring", "Gelang Akar Bahar": "Sea Root Bracelet",
-  "Kalung Taring": "Fang Necklace", "Gelang Manik": "Bead Bracelet", "Liontin Mustika": "Mustika Pendant", "Jimat Rajah": "Rajah Talisman", "Batu Merah Delima": "Pomegranate Ruby",
-  "Gelang Karet": "Rubber Band",
-  // weapon and gear types (shown under item names)
-  "Belati": "Dagger", "Pedang": "Sword", "Golok Besar": "Great Golok", "Tombak": "Spear", "Busur": "Bow", "Kecapi": "Lute", "Kapak": "Axe", "Gada": "Mace", "Palu": "Hammer",
-  "Tongkat": "Staff", "Kantong Kartu": "Card Pouch", "Cakar": "Claw", "Baju": "Armor", "Jubah": "Robe", "Tameng": "Shield", "Selendang": "Garment", "Alas Kaki": "Shoes",
-  "Kepala Atas": "Upper Headgear", "Kepala Tengah": "Middle Headgear", "Kepala Bawah": "Lower Headgear", "Aksesoris": "Accessory",
-};
+import { ITEM_EN } from "./item_en.js";
 // NPC names and fixed UI labels (Indonesian -> English)
 const FIXED_EN = {
   "Pak Kades": "Chief Kades", "Mbok Jamu": "Granny Jamu", "Pak Pandai Besi": "Smith Besi", "Mbak Sari": "Ms. Sari", "Guru Silat": "Silat Master", "Mbak Ayu": "Ms. Ayu",
