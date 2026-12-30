@@ -159,9 +159,42 @@ function newMelody(M) {   // a 16-beat balungan line that wanders by small steps
   for (let i = 0; i < 16; i++) { s += [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]; s = Math.max(-2, Math.min(7, s)); m.push(i % 4 === 3 && Math.random() < 0.3 ? null : s); }
   m[15] = 0; return m;
 }
+// recorded tracks: towns and the open fields play these; dungeons, halls and bosses keep the generated gamelan
+const MUSIC_BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";   // the laptop server doesn't carry the music: load it from GitHub Pages
+const TRACKS = { town: MUSIC_BASE + "art/music/town.mp3", field: MUSIC_BASE + "art/music/field.mp3" };
+const TRACK_OF = { town: "town", field: "field", market: "field", forest: "field", beach: "field", swamp: "field", savanna: "field", mountain: "field" };
+const trackBuf = {}, trackLoad = {};
+let track = null;                                   // { name, src, gain }
+function loadTrack(name) {
+  return trackLoad[name] ||= fetch(TRACKS[name]).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).then(buf => (trackBuf[name] = buf)).catch(() => null);
+}
+function stopTrack(fade = 1.2) {
+  if (!track) return;
+  const t = track; track = null;
+  t.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, fade / 3);
+  try { t.src.stop(ctx.currentTime + fade + 0.2); } catch {}
+}
+function playTrack(name) {
+  if (track?.name === name) return;
+  stopTrack();
+  track = { name, src: null, gain: ctx.createGain() };
+  const me = track;
+  me.gain.gain.value = 0.0001; me.gain.connect(musicBus);
+  loadTrack(name).then(buf => {
+    if (track !== me || !buf) return;                // the player moved on while it loaded
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(me.gain); src.start();
+    me.src = src; me.gain.gain.setTargetAtTime(1.2, ctx.currentTime, 0.8);
+  });
+}
 export function startMusic(name) {
   wantMood = name;
   if (!ctx) return;
+  if (TRACK_OF[name]) {                               // a recorded track: silence the generated music
+    if (mood) { mood = null; droneNodes.forEach(n => { try { n.stop(ctx.currentTime + 1.5); } catch {} }); droneNodes = []; }
+    playTrack(TRACK_OF[name]);
+    return;
+  }
+  stopTrack();
   if (mood === MOODS[name]) return;
   mood = MOODS[name] || MOODS.field;
   melody = newMelody(mood); beat = 0; nextT = ctx.currentTime + 0.4;
@@ -176,7 +209,7 @@ export function startMusic(name) {
   }
   if (!timer) timer = setInterval(schedule, 100);
 }
-export function stopMusic() { wantMood = null; mood = null; droneNodes.forEach(n => { try { n.stop(); } catch {} }); droneNodes = []; }
+export function stopMusic() { wantMood = null; mood = null; if (ctx) stopTrack(0.5); droneNodes.forEach(n => { try { n.stop(); } catch {} }); droneNodes = []; }
 function schedule() {
   if (!ctx || !mood || ctx.state !== "running") return;
   const M = mood, B = musicBus, spb = 60 / M.bpm;
