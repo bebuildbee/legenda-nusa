@@ -974,6 +974,25 @@ function joyTick() {
   player.dest = new THREE.Vector3(p.x + wx * 2.5, 0, p.z + wz * 2.5);
   player.target = null;
 }
+// Several fingers at once: phones (iPhones especially) drop the click on a button when another finger is already
+// down, holding the stick or turning the camera. So a quick tap on any button, slot or window counts as a click by
+// itself, and the browser's own late click that may follow is skipped so nothing fires twice.
+const uiTaps = new Map(); let synthAt = -1e9;
+const typingEl = el => el.closest?.("input, textarea, select, [contenteditable]");
+addEventListener("pointerdown", ev => {
+  if (ev.pointerType === "mouse" || ev.target === canvas || typingEl(ev.target)) return;
+  uiTaps.set(ev.pointerId, { el: ev.target, x: ev.clientX, y: ev.clientY, t: performance.now() });
+}, true);
+addEventListener("pointerup", ev => {
+  const u = uiTaps.get(ev.pointerId); uiTaps.delete(ev.pointerId);
+  if (!u || performance.now() - u.t > 600 || Math.hypot(ev.clientX - u.x, ev.clientY - u.y) > 14 || !u.el.isConnected) return;
+  synthAt = performance.now();
+  u.el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: ev.clientX, clientY: ev.clientY, detail: 1 }));
+}, true);
+addEventListener("pointercancel", ev => uiTaps.delete(ev.pointerId), true);
+addEventListener("click", ev => { if (ev.isTrusted && performance.now() - synthAt < 800 && !typingEl(ev.target)) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+// iPhones ignore "no zoom" in the page settings: two fingers would zoom the page and cancel the stick
+for (const g of ["gesturestart", "gesturechange"]) document.addEventListener(g, ev => ev.preventDefault(), { passive: false });
 addEventListener("pointerup", ev => { if (ev.pointerType !== "mouse") touchUp(ev); });
 addEventListener("pointercancel", ev => { if (ev.pointerType !== "mouse") touchUp(ev); mouseDown = false; });
 addEventListener("pointermove", ev => {
