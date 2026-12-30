@@ -11,7 +11,7 @@ const H = (w, y, z = 0, t = 0, sy = 1) => ({ w, y, z, t, sy }), FC = (w, y, z, s
 export const HAT3D = {
   blangkon: H(2.25, -0.05, -0.05), hat_alchemist: H(2.3, 0.0), hat_bard: H(2.6, 0.05, -0.05, 0.1), hat_hero: H(2.3, -0.12, 0.02),
   hat_hunter: H(2.45, -0.3, -0.02), hat_monk: H(2.3, -0.75), hat_rogue: H(2.55, -0.95, -0.05), hat_wizard: H(3.1, 0.12, -0.05, 0.1),
-  hat_knight: H(2.6, -1.15, 0.03), helm_prajurit: H(2.5, -0.75), helm_proyek: H(2.5, 0.12, 0.05), ikat_kepala_ninja: H(2.3, -0.7),
+  hat_knight: H(2.6, -1.15, 0.03), helm_prajurit: H(2.5, -0.75), helm_proyek: H(2.5, 0.28, 0.02), ikat_kepala_ninja: H(2.3, -0.7),
   ikat_kepala: H(2.3, -0.25), kacamata_bundar: FC(2.0, -0.16, 1.08), kacamata_hati: FC(2.1, -0.16, 1.08), mahkota_bunga: H(2.4, 0.35, 0, 0.1, 0.45),
   masker_kain: FC(1.5, -0.55, 1.1), masker_rubah: FC(2.6, 0.2, 1.12), peci: H(2.15, 0.42, -0.02, 0.05, 0.7), hat_blacksmith: H(2.2, 0.4, -0.02, 0.05, 0.75),
   permen_lolipop: FC(0.6, -0.85, 1.15), topi_bajak_laut: H(2.6, -0.75, 0, 0.05), topi_fedora: H(2.7, 0.15, 0, 0.05), topi_koboi_pasar: H(2.8, 0.22, 0, 0.05),
