@@ -11,6 +11,26 @@ grad.magFilter = grad.minFilter = THREE.NearestFilter; grad.needsUpdate = true;
 
 // ---------------------------------------------------------------- head shape
 // anime proportions: round skull, flatter face, the lower half narrowing to a soft pointed chin
+// Character Studio head sculpting: soft areas on the head (paired ones on both sides) that can be pushed out or in,
+// moved up, forward or sideways. [name, yaw (deg, 0 = front), pitch (deg), spread (deg), paired]
+export const SCULPT = [["forehead", 0, 30, 26, 0], ["brow", 22, 10, 16, 1], ["eye", 26, -2, 13, 1], ["cheekbone", 48, -6, 16, 1], ["cheek", 34, -22, 17, 1],
+  ["nose", 0, -14, 9, 0], ["mouth", 0, -32, 12, 0], ["chin", 0, -55, 15, 0], ["jaw", 58, -42, 20, 1], ["temple", 72, 14, 18, 1], ["crown", 0, 80, 30, 0], ["back", 180, 5, 40, 0]];
+export const SCULPT_DO = [["out", "Push out / in"], ["up", "Move up / down"], ["fwd", "Move forward / back"], ["wide", "Move outwards / inwards"]];
+let SG = "m";
+export const setSculptGender = female => { SG = female ? "f" : "m"; };
+const SC_DIRS = SCULPT.map(([n, yw, pt, sp, pr]) => ({ n, sp: sp * Math.PI / 180, pr, d: [[Math.sin(yw * Math.PI / 180) * Math.cos(pt * Math.PI / 180), Math.sin(pt * Math.PI / 180), Math.cos(yw * Math.PI / 180) * Math.cos(pt * Math.PI / 180)]] }));
+SC_DIRS.forEach(r => { if (r.pr) r.d.push([-r.d[0][0], r.d[0][1], r.d[0][2]]); });
+function sculpt(p, dx, dy, dz, R) {
+  for (const r of SC_DIRS) {
+    const o = tune(SG, r.n + ".out", 0), u = tune(SG, r.n + ".up", 0), f = tune(SG, r.n + ".fwd", 0), w = tune(SG, r.n + ".wide", 0);
+    if (!o && !u && !f && !w) continue;
+    for (const d of r.d) {
+      const c = Math.min(1, Math.max(-1, dx * d[0] + dy * d[1] + dz * d[2])), a = Math.acos(c), k = Math.exp(-((a / r.sp) ** 2));
+      if (k < 0.002) continue;
+      p.x += (dx * o + Math.sign(d[0] || dx) * w) * R * k; p.y += (dy * o + u) * R * k; p.z += (dz * o + f) * R * k;
+    }
+  }
+}
 export function headShape(p, R) {
   const l = p.length() || 1, dx = p.x / l, dy = p.y / l, dz = p.z / l;
   let x = p.x, y = p.y, z = p.z;
@@ -25,10 +45,11 @@ export function headShape(p, R) {
   if (dz > 0.55 && dy > -0.3) z -= R * 0.05 * (dz - 0.55);   // flatter face
   if (Math.abs(dx) > 0.75 && dy > -0.2) x *= 0.97;
   p.set(x * 1.05, y * 0.98, z * 0.97);
+  sculpt(p, dx, dy, dz, R);
   return p;
 }
 function shapeGeo(g, R) { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); headShape(v, R); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }
-export function headGeo(R) { return shapeGeo(new THREE.SphereGeometry(R, 32, 24), R); }
+export function headGeo(R) { return shapeGeo(new THREE.SphereGeometry(R, 64, 44), R); }   // fine enough for a sculpted nose or chin
 
 // ---------------------------------------------------------------- eye shapes and colours (character creation)
 // Shapes after the player's eye sheets. Each is drawn in the eye's own space, outer corner towards +x.
@@ -146,7 +167,9 @@ const FACE_PHI = 1.0, FACE_T0 = 0.3 * Math.PI, FACE_T1 = 0.8 * Math.PI;
 const faceCache = new Map();
 // style: { ew, eh, tilt, brow, mouth, closed, lid } ; iris colour ; female
 function faceTex(P, iris, female, skin) {
-  const G = female ? "f" : "m", FT = ["eyeSize", "eyeY", "eyeGap", "mouthY"].map(k => tune(G, k, k.endsWith("Y") ? 0 : 1));
+  const G = female ? "f" : "m", FKEYS = ["eyeSize", "eyeY", "eyeGap", "mouthY", "eyeW", "eyeH", "eyeTilt", "browY", "browSize", "browTilt", "browThick", "noseY", "noseSize", "mouthW", "mouthSize", "blush"];
+  const FT = FKEYS.map(k => tune(G, k, /Y$|Tilt$/.test(k) ? 0 : 1));
+  const [fEye, fEyeY, fGap, fMouthY, fEyeW, fEyeH, fTilt, fBrowY, fBrowS, fBrowT, fBrowK, fNoseY, fNoseS, fMouthW, fMouthS, fBlush] = FT;
   const key = JSON.stringify([P, iris, female, skin, FT]);
   if (faceCache.has(key)) return faceCache.get(key);
   const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
@@ -156,18 +179,18 @@ function faceTex(P, iris, female, skin) {
   const eyeT = 0.552 * Math.PI, eyeY = Vv(eyeT) - FT[1] * 400, dark = "#2a160e";   // Character Studio: eye height, size, gap, mouth height
   // Ragnarok eyes: big dark irises half covered by a heavy upper lid, little white showing,
   // a soft lid shadow, one shine, a faint lower lid; brows are thin and mostly hidden by the fringe
-  const ew = (female ? 74 : 70) * (P.ew || 1) * FT[0], eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1) * FT[0];
+  const ew = (female ? 74 : 70) * (P.ew || 1) * fEye * fEyeW, eh = (female ? 98 : 90) * Math.min(1.15, P.eh || 1) * fEye * fEyeH;
   const skinC = new THREE.Color(skin), shade = "#" + skinC.clone().multiplyScalar(0.72).getHexString();
   [-1, 1].forEach(s => {
     const cx = U(s * 0.44 * FT[2]), cy = eyeY;
     x.save(); x.translate(cx, cy); x.scale(s, 1);        // draw the right eye, mirror for the left (outer corner = +x)
-    x.rotate(-(P.tilt || 0) * 0.5);
+    x.rotate(-(P.tilt || 0) * 0.5 - fTilt);
     if (P.closed) {
       x.strokeStyle = dark; x.lineWidth = 9; x.lineCap = "round";
       x.beginPath(); x.moveTo(-ew * 0.9, -4); x.quadraticCurveTo(0, 14, ew * 0.95, -6); x.stroke();
       x.restore(); return;
     }
-    if (P.eyeStyle != null) styledEye(x, (female ? EYE_SHAPES.f : EYE_SHAPES.m)[P.eyeStyle] || EYE_SHAPES.m[0], female, iris, dark);
+    if (P.eyeStyle != null) { x.scale(fEye * fEyeW, fEye * fEyeH); styledEye(x, (female ? EYE_SHAPES.f : EYE_SHAPES.m)[P.eyeStyle] || EYE_SHAPES.m[0], female, iris, dark); }
     else {
     // soft shadow of the eye socket under the brow
     const sg = x.createRadialGradient(0, -eh * 0.5, 4, 0, -eh * 0.4, ew * 1.5);
@@ -216,26 +239,28 @@ function faceTex(P, iris, female, skin) {
     }
     x.restore();
     // brow: a thin soft stroke
-    x.save(); x.translate(U(s * 0.44 * FT[2]), eyeY - eh * 1.25 - (female ? 16 : 10) - (P.brow > 0 ? 6 : 0)); x.scale(s, 1); x.rotate(-(P.brow || 0) * 0.7 + (female ? -0.06 : 0.04));
-    x.strokeStyle = "rgba(55,32,22,.8)"; x.lineWidth = female ? 4 : 6; x.lineCap = "round";
+    x.save(); x.translate(U(s * 0.44 * FT[2]), eyeY - eh * 1.25 - (female ? 16 : 10) - (P.brow > 0 ? 6 : 0) - fBrowY * 400); x.scale(s * fBrowS, fBrowS); x.rotate(-(P.brow || 0) * 0.7 + (female ? -0.06 : 0.04) - fBrowT);
+    x.strokeStyle = "rgba(55,32,22,.8)"; x.lineWidth = (female ? 4 : 6) * fBrowK / fBrowS; x.lineCap = "round";
     x.beginPath(); x.moveTo(-ew * 0.8, 4); x.quadraticCurveTo(0, -8, ew * 0.95, 2); x.stroke();
     x.restore();
   });
   // nose: a little shadow tick; mouth
-  const noseY = Vv(0.6 * Math.PI);
-  { const ng = x.createRadialGradient(S / 2 + 6, noseY, 1, S / 2 + 6, noseY, 14); ng.addColorStop(0, "rgba(150,70,50,.45)"); ng.addColorStop(1, "rgba(150,70,50,0)"); x.fillStyle = ng; x.fillRect(S / 2 - 12, noseY - 16, 36, 32); }
+  const noseY = Vv(0.6 * Math.PI) - fNoseY * 400;
+  { const ng = x.createRadialGradient(S / 2 + 6, noseY, 1, S / 2 + 6, noseY, 14 * fNoseS); ng.addColorStop(0, "rgba(150,70,50,.45)"); ng.addColorStop(1, "rgba(150,70,50,0)"); x.fillStyle = ng; x.fillRect(S / 2 - 12 * fNoseS, noseY - 16 * fNoseS, 36 * fNoseS, 32 * fNoseS); }
   const my = Vv(0.655 * Math.PI) - FT[3] * 400;
   x.strokeStyle = "rgba(90,35,25,.85)"; x.lineWidth = 4; x.lineCap = "round";
+  x.save(); x.translate(S / 2, my); x.scale(fMouthW * fMouthS, fMouthS); x.translate(-S / 2, -my);   // Character Studio: mouth width and size
   if (P.mouth === "smile") { x.beginPath(); x.arc(S / 2, my - 8, 11, Math.PI * 0.25, Math.PI * 0.75); x.stroke(); }
   else if (P.mouth === "open") { x.fillStyle = "#8a2e2e"; x.beginPath(); x.moveTo(S / 2 - 16, my - 4); x.quadraticCurveTo(S / 2, my + 18, S / 2 + 16, my - 4); x.closePath(); x.fill(); }
   else { x.beginPath(); x.moveTo(S / 2 - 8, my); x.quadraticCurveTo(S / 2, my + 2, S / 2 + 8, my - 1); x.stroke(); }
-  { [-1, 1].forEach(s => { const g2 = x.createRadialGradient(U(s * 0.5), Vv(0.6 * Math.PI), 2, U(s * 0.5), Vv(0.6 * Math.PI), 34); g2.addColorStop(0, female ? "rgba(240,120,120,.4)" : "rgba(220,120,100,.18)"); g2.addColorStop(1, "rgba(240,120,120,0)"); x.fillStyle = g2; x.fillRect(U(s * 0.5) - 40, Vv(0.6 * Math.PI) - 40, 80, 80); }); }
+  x.restore();
+  { [-1, 1].forEach(s => { const g2 = x.createRadialGradient(U(s * 0.5), Vv(0.6 * Math.PI), 2, U(s * 0.5), Vv(0.6 * Math.PI), 34); g2.addColorStop(0, female ? `rgba(240,120,120,${0.4 * fBlush})` : `rgba(220,120,100,${0.18 * fBlush})`); g2.addColorStop(1, "rgba(240,120,120,0)"); x.fillStyle = g2; x.fillRect(U(s * 0.5) - 40, Vv(0.6 * Math.PI) - 40, 80, 80); }); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   faceCache.set(key, t);
   return t;
 }
 export function faceMesh(R, P, iris, female, skin) {
-  const g = new THREE.SphereGeometry(R * 1.004, 40, 26, Math.PI / 2 - FACE_PHI, FACE_PHI * 2, FACE_T0, FACE_T1 - FACE_T0);
+  const g = new THREE.SphereGeometry(R * 1.006, 40, 32, Math.PI / 2 - FACE_PHI, FACE_PHI * 2, FACE_T0, FACE_T1 - FACE_T0);
   shapeGeo(g, R);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: faceTex(P, iris, female, skin), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   m.renderOrder = 2;

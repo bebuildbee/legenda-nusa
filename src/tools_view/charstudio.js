@@ -6,6 +6,7 @@ import { OUTFIT_ART, SLOTS, setOverride } from "../art_outfits.js";
 import { JOBS } from "../data.js";
 import { GEAR } from "../gear_data.js";
 import { TYPES, KINDS, GEAR_JOINTS } from "../gear.js";
+import { SCULPT, SCULPT_DO } from "../anime.js";
 const $ = id => document.getElementById(id);
 const view = $("view"), renderer = new THREE.WebGLRenderer({ antialias: true, canvas: view });
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -22,6 +23,13 @@ const GROUPS = [
     ["legThick", "Leg thickness", 0.6, 1.6], ["footSize", "Foot size", 0.6, 1.5]]],
   ["Face and hair", [["eyeSize", "Eye size", 0.6, 1.5], ["eyeY", "Eye height", -0.08, 0.08, 0, 0.002], ["eyeGap", "Eye spacing", 0.7, 1.3], ["mouthY", "Mouth height", -0.08, 0.08, 0, 0.002],
     ["earSize", "Ear size", 0, 2], ["earY", "Ear height", -0.08, 0.08, 0, 0.002], ["hairSize", "Hair size", 0.85, 1.25], ["hairY", "Hair up / down", -0.08, 0.08, 0, 0.002], ["hairZ", "Hair forward / back", -0.06, 0.06, 0, 0.002]]],
+  ["Face painting", [["eyeW", "Eye width", 0.5, 1.6], ["eyeH", "Eye height (shape)", 0.5, 1.6], ["eyeTilt", "Eye tilt", -0.5, 0.5, 0, 0.005], ["browY", "Brow height", -0.06, 0.06, 0, 0.001],
+    ["browSize", "Brow size", 0.5, 1.8], ["browTilt", "Brow tilt", -0.6, 0.6, 0, 0.005], ["browThick", "Brow thickness", 0.3, 3], ["noseY", "Nose shadow height", -0.06, 0.06, 0, 0.001],
+    ["noseSize", "Nose shadow size", 0, 2.5], ["mouthW", "Mouth width", 0.3, 2.5], ["mouthSize", "Mouth size", 0.3, 2.5], ["blush", "Blush", 0, 2.5]]],
+  ["Ears", [["earOut", "Out from the head", -0.15, 0.15, 0, 0.002], ["earFwd", "Forward / back", -0.06, 0.06, 0, 0.001], ["earLong", "Length", 0.3, 3], ["earThin", "Thickness", 0.3, 2],
+    ["earTurn", "Turn", -1.5, 1.5, 0, 0.01], ["earTilt", "Tilt (pointy elf ears with length)", -1.2, 1.2, 0, 0.01]]],
+  ...SCULPT.map(([n]) => ["Head shape: " + ({ forehead: "Forehead", brow: "Brow ridge", eye: "Eye sockets", cheekbone: "Cheekbones", cheek: "Cheeks", nose: "Nose", mouth: "Mouth area", chin: "Chin", jaw: "Jaw", temple: "Temples", crown: "Top of the head", back: "Back of the head" })[n],
+    SCULPT_DO.map(([k, l]) => [n + "." + k, l, -0.35, 0.35, 0, 0.002])]),
   ["Outfit parts", [["sleeveLen", "Sleeve length", 0.4, 1.6], ["sleevePuff", "Sleeve puffiness", 0.7, 1.5], ["bootHeight", "Boot height", 0.4, 1.8], ["skirtLen", "Skirt length", 0.5, 2]]],
 ];
 const FIT = [["backCloth", "Back of shirt: 0 = back picture, 1 = sleeve cloth", 0, 1, 0, 1], ["collar", "Collar / top stretch", 1, 2.2, 1.45], ["sleeveTile", "Sleeve pattern size", 0.3, 3], ["pantsTile", "Trouser pattern size", 0.3, 3], ["bootsTile", "Boot pattern size", 0.3, 3], ["glovesTile", "Glove pattern size", 0.3, 3], ["female_skirtTile", "Skirt pattern size", 0.3, 3]];
@@ -87,7 +95,7 @@ function render() {
   const fb = $("fitBox"); if (fb) fb.ontoggle = () => { openFit = fb.open; };
   const pb = $("piecesBox"); if (pb) pb.ontoggle = () => { openPieces = pb.open; if (pb.open) renderPieces(); };
   renderPieces();
-  document.querySelectorAll("details").forEach(d => d.ontoggle = () => { if (d.open && d.querySelector("summary").textContent === "Face and hair") { focus = "face"; zoom = 1; } });
+  document.querySelectorAll("details").forEach(d => d.ontoggle = () => { const t = d.querySelector("summary").textContent; if (d.open && /Face|Ears|Head shape/.test(t)) { focus = "face"; zoom = 1; } });
 }
 // ---------- outfit pieces ----------
 let sel = null;                     // { kind: "add" | "own", i | id }

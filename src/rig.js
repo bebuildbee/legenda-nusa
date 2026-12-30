@@ -8,6 +8,7 @@ import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune } from "./char_tune.js";
 import { makeHand } from "./hands.js";
 import { applyGear, GEAR_JOINTS } from "./gear.js";
+import { setSculptGender } from "./anime.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -136,11 +137,12 @@ export function character(o = {}) {
   J.head = grp(0, (TALL ? 0.02 : 0.08) + 0.11 * (TU("neckLen") - 1) + headR * 0.9 * HK, 0.01); J.head.userData.isHead = true;
   if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
+  setSculptGender(female);                          // Character Studio head sculpting for this gender
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
   if (tuyul) headM.scale.set(1, 1.04, 0.97);
   J.head.add(headM);
   // ears
-  [-1, 1].forEach(s => { const e = part(sph(0.05, 10, 8), skin, s * headR * 0.98, -0.02 + TU("earY", 0), 0, tuyul ? 1.1 : 0); e.scale.setScalar(TU("earSize")); J.head.add(e); });
+  [-1, 1].forEach(s => { const e = part(sph(0.05, 10, 8), skin, s * headR * (0.98 + TU("earOut", 0)), -0.02 + TU("earY", 0), TU("earFwd", 0), tuyul ? 1.1 : 0); e.scale.set(TU("earSize") * TU("earThin"), TU("earSize") * TU("earLong"), TU("earSize")); e.rotation.set(0, s * TU("earTurn", 0), s * TU("earTilt", 0)); J.head.add(e); });
   face(J.head, tuyul ? -1 : look.face, headR, female, o);
   if (!tuyul && o.hat !== "kerudung") { animeHair(J.head, look.hair, o.hairColor || HAIR_COLORS[look.hairColor] || HAIR_COLORS[0], headR);
     const hg = J.head.children[J.head.children.length - 1]; hg.scale.multiplyScalar(TU("hairSize")); hg.position.y += TU("hairY", 0); hg.position.z += TU("hairZ", 0); }
