@@ -248,14 +248,51 @@ function spotFur(base, belly, spot, n = 70, rosette = true) {     // leopard ros
   spotCache.set(key, m); return m;
 }
 
+// dense flowing tiger stripes (an original pattern drawn here): long wavy bands that taper, fork and vary in width,
+// running from the spine down the sides; the belly (u = 0.5) gets a soft light overlay on top of the pattern
+const tigerCache = new Map();
+function tigerFur(base, dark, belly, n = 34, seed = 3) {
+  const key = [base, dark, belly, n, seed].join();
+  if (tigerCache.has(key)) return tigerCache.get(key);
+  const W = 512, H = 1024, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d");
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  let sd = seed * 7919 + 13; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const stripe = (y0, x0, x1, th, wob, ph) => {           // one tapering wavy band from x0 to x1 (x = around the body)
+    const steps = 28, top = [], bot = [];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps, x = x0 + (x1 - x0) * t, taper = Math.sin(Math.PI * Math.min(1, t * 1.15)) ** 0.7;
+      const y = y0 + Math.sin(t * 6.3 * wob + ph) * 13 + Math.sin(t * 15 + ph * 2) * 4, w = th * (0.35 + 0.65 * taper);
+      top.push([x, y - w]); bot.push([x, y + w]);
+    }
+    g.beginPath(); g.moveTo(...top[0]); top.forEach(p => g.lineTo(...p)); bot.reverse().forEach(p => g.lineTo(...p)); g.closePath(); g.fill();
+  };
+  g.fillStyle = dark;
+  for (let i = 0; i < n; i++) {
+    const y = (i + 0.5 + (r() - 0.5) * 0.5) / n * H, th = (5 + r() * 8) * 34 / n * (n < 30 ? 0.8 : 1), wob = 0.7 + r() * 1.1, ph = r() * 6;
+    const len = 0.32 + r() * 0.16;                                     // from the spine (x = 0 and x = W) down each side
+    stripe(y, -10, W * len, th, wob, ph);
+    stripe(y + (r() - 0.5) * 14, W + 10, W * (1 - len - r() * 0.05), th * (0.8 + r() * 0.4), wob, ph + 1);
+    if (r() < 0.55) stripe(y + (r() < 0.5 ? -1 : 1) * (8 + r() * 10), W * (0.1 + r() * 0.12), W * (0.28 + r() * 0.12), th * 0.6, wob, ph + 2);   // forks
+    if (r() < 0.55) stripe(y + (r() < 0.5 ? -1 : 1) * (8 + r() * 10), W * (0.9 - r() * 0.12), W * (0.72 - r() * 0.12), th * 0.6, wob, ph + 3);
+  }
+  if (belly) {                                              // the light belly lies over the stripes, fading out up the sides
+    const gr = g.createLinearGradient(0, 0, W, 0);
+    gr.addColorStop(0.3, belly + "00"); gr.addColorStop(0.4, belly + "e6"); gr.addColorStop(0.5, belly); gr.addColorStop(0.6, belly + "e6"); gr.addColorStop(0.7, belly + "00");
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(0.5, 1); tx.anisotropy = 4;
+  const m = new THREE.MeshToonMaterial({ color: "#ffffff", map: tx, gradientMap: SOFT }); m.userData.kind = "fur";
+  tigerCache.set(key, m); return m;
+}
+
 // ---------------------------------------------------------------- big cats: leopard, tiger, black panther, were-tiger
 export function bigCat(o = {}) {
   const base = o.fur || "#d89a3a", belly = o.belly || "#f2e2c0", dark = o.mark || "#2a1a10";
-  const fur = o.pattern === "stripes" ? furOf(base, belly, dark, 13) : o.pattern === "spots" ? spotFur(base, belly, dark) : furOf(base, belly);
-  const legFur = o.pattern === "stripes" ? furOf(base, base, dark, 6) : o.pattern === "spots" ? spotFur(base, base, dark, 50, false) : furOf(base, base);
+  const fur = o.pattern === "stripes" ? tigerFur(base, dark, belly, 40, 3) : o.pattern === "spots" ? spotFur(base, belly, dark) : furOf(base, belly);
+  const legFur = o.pattern === "stripes" ? tigerFur(base, dark, null, 16, 5) : o.pattern === "spots" ? spotFur(base, base, dark, 50, false) : furOf(base, base);
   const M = { fur, leg: legFur, foot: paint(belly, { kind: "hair" }), head: paint(base, { kind: "hair" }), white: paint(belly, { kind: "hair" }), dark: paint(dark), nose: paint(o.nose || "#b06a5a"), pink: paint("#d8a0a0") };
   if (o.pattern === "stripes") {                         // tigers: paws, head, cheeks and mouth wear the same striped coat as the body
-    const headFur = furOf(base, base, dark, 9);
+    const headFur = tigerFur(base, dark, null, 22, 7);
     M.foot = legFur; M.head = headFur; M.white = headFur;
   }
   const B = o.bulk || 1, LB = 1 + (B - 1) * 1.6;           // bulk: heavier legs, paws and head (tigers)
@@ -286,7 +323,7 @@ export function bigCat(o = {}) {
     hind: [0.13 * (B + BB) / 2, 0.68, -0.42], hindSegs: [[0.29, -0.45, 0.13 * LB, 0.08 * LB], [0.25, 0.95, 0.075 * LB, 0.058 * LB], [0.18, -0.5, 0.058 * LB, 0.054 * LB]],
     foot: front => f => { f.scale.setScalar(1 + (LB - 1) * 0.6); f.add(part(ell(0.08, 0.05, 0.1), M.foot, 0, 0.0, 0.035)); for (let k = -1; k <= 1; k++) f.add(part(ell(0.025, 0.022, 0.03), M.foot, k * 0.04, -0.01, 0.115, 0)); },
     tailAt: [0, 0.72, -0.6],
-    tail(t, M) { t.add(part(tube([[0, 0, 0], [0, -0.1, -0.16], [0, -0.28, -0.26], [0, -0.44, -0.3], [0, -0.5, -0.22]], [0.05, 0.045, 0.04, 0.038, 0.034]), o.pattern === "stripes" ? furOf(base, base, dark, 6) : M.fur));
+    tail(t, M) { t.add(part(tube([[0, 0, 0], [0, -0.1, -0.16], [0, -0.28, -0.26], [0, -0.44, -0.3], [0, -0.5, -0.22]], [0.05, 0.045, 0.04, 0.038, 0.034]), o.pattern === "stripes" ? tigerFur(base, dark, null, 12, 9) : M.fur));
       if (o.pattern === "stripes") t.add(part(ell(0.04, 0.05, 0.04), M.dark, 0, -0.5, -0.21)); },
   });
 }
