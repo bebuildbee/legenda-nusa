@@ -3,7 +3,8 @@
 import * as THREE from "./lib/three.min.js";
 import { SOFT, paintShader } from "./paint.js";
 import { mainColour } from "./art_weapons.js";
-export const OUTFIT_ART = { novice: { torso: true, tiles: ["sleeve", "pants", "boots", "gloves", "female_skirt"] } };
+// backCloth: the back of the shirt wears the sleeve cloth instead of a back painting
+export const OUTFIT_ART = { novice: { torso: true, backCloth: true, tiles: ["sleeve", "pants", "boots", "gloves", "female_skirt"] } };
 // the laptop server doesn't carry these files: load them from GitHub Pages there
 const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
 const loader = new THREE.TextureLoader(), texCache = new Map(), matCache = new Map();
@@ -26,7 +27,8 @@ function tileMat(name, kind, side, rep = [2, 1]) {
 }
 // the shirt body: front painting seen from the front, back painting from behind, blended round the sides
 function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
-  const key = job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
+  const backCloth = !!OUTFIT_ART[job].backCloth;
+  const key = backCloth + job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
   if (matCache.has(key)) return matCache.get(key);
   const main = new THREE.Color("#d8c8b0");
   const U = { tF: { value: tex(`${job}_${gender}_torso_front`) }, tB: { value: tex(`${job}_${gender}_torso_back`) }, uMin: { value: box.min.clone() }, uSize: { value: box.getSize(new THREE.Vector3()) }, uMain: { value: main }, tS: { value: tex(`${job}_sleeve`, [2, 1]) }, uXf: { value: xf.clone() } };
@@ -46,10 +48,10 @@ function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
         q.y = 1.0 - pow(clamp(1.0 - q.y, 0.0, 1.0), 1.45);
         vec4 cF = texture2D(tF, vec2(q.x, q.y)), cB = texture2D(tB, vec2(1.0 - q.x, q.y));
         float wF = smoothstep(-0.35, 0.35, normalize(vLN).z);
-        vec3 f = mix(cloth, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = mix(cloth, cB.rgb, smoothstep(0.2, 0.8, cB.a));
+        vec3 f = mix(cloth, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = ${backCloth ? "cloth" : "mix(cloth, cB.rgb, smoothstep(0.2, 0.8, cB.a))"};
         diffuseColor.rgb *= mix(b, f, wF);`);
   };
-  m.customProgramCacheKey = () => "paint-torso";
+  m.customProgramCacheKey = () => "paint-torso" + backCloth;
   matCache.set(key, m); return m;
 }
 // swap the outfit's plain materials for painted ones. C: the plain colours used for each part
