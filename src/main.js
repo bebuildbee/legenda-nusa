@@ -357,6 +357,7 @@ const MA = {
   portal: (x, z, to, toPos, name, en, color) => addPortal(x, z, to, toPos, name, en, color),
   townNPCs: () => townNPCs(),
   cityNPCs: id => cityNPCs(id),
+  roomNPCs: (kind, town, x, z) => roomNPCs(kind, town, x, z),
   ghoibGate: (city, x, z, rot) => ghoibGate(city, x, z, rot),
   area: () => ({ x: bounds.x, z: bounds.z }),
   refiner: (x, z) => addNPC("pande", "Mbah Pande", "Master Smith · Refine", x, z,
@@ -2694,15 +2695,10 @@ function updateLabels() {
 // =====================================================================
 function townNPCs() {
   addNPC("kades", "Pak Kades", "Village Head", 4, -6, { shirt: "#3a5a3a", pants: "#2a2a2a", hat: "peci", skin: "#b07a52", sash: "#6b4a2a", look: { gender: "m", hair: 0, hairColor: 5, face: 0 } }, talkKades);
-  addNPC("jamu", "Mbok Jamu", "Herbal Seller", -10, 6, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, -0.6);
-  addNPC("pandai", "Pak Pandai Besi", "Blacksmith", 10, 7, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 2.6);
   addNPC("gudang_kota", CITY_FOLK.kota.gudang, "Penjaga Gudang · Warehouse Keeper", -6.5, -11, { outfit: "merchant", shirt: "#6a5236", pants: "#2a2a2a", skin: "#a8724a", hat: "peci", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, () => talkGudang(CITY_FOLK.kota.gudang), 0.4);
   addNPC("penjaga", "Mbak Sari", "Town Keeper", -4, -6, { shirt: "#3f6390", pants: "#2b3550", robe: "#2b3550", skin: "#cf9b70", look: { gender: "f", hair: 3, hairColor: 0, face: 2 } }, talkKeeper);
   addNPC("guru", "Guru Silat", "Pencak Silat Master", 6, 12, { outfit: "swordsman", shirt: "#1d1d1d", pants: "#1d1d1d", skin: "#a8724a", look: { gender: "m", hair: 4, hairColor: 5, face: 4 } }, talkGuru, Math.PI);
-  addNPC("salon", "Mbak Ayu", "Hair Stylist", -18, -7.5, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, talkSalon, 1.2);
   addNPC("kusir", "Pak Kusir", "Cart Driver · Travel", 7, -10, { shirt: "#5a7a9a", pants: "#2a2a2a", hat: "caping", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 0, face: 0 } }, talkKusir, -0.6);
-  addNPC("kue", "Nenek Kue", "Cake Seller", -7, 12.5, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0.4);
-  addNPC("penjahit", "Bu Penjahit", "Tailor", 13.5, -14, { shirt: "#3f7f6a", pants: "#2a3a3a", robe: "#2f6a5a", skin: "#d8a47a", look: { gender: "f", hair: 4, hairColor: 2, face: 3 } }, talkTailor, -1.2);
   addNPC("pengepul", "Koh Ahong", "Collector", 14, 11, { outfit: "merchant", shirt: "#9a5a2a", pants: "#3a2a1f", skin: "#e0b48a", look: { gender: "m", hair: 8, hairColor: 0, face: 3 } }, talkCollector, -2.2);
   addNPC("polisi", "Pak Polisi", "Town Guard", 4, -33, { shirt: "#5a4a2a", pants: "#4a3a22", hat: "peci", skin: "#9a6440", sash: "#1c1c1e", weapon: "stick", look: { gender: "m", hair: 0, hairColor: 0, face: 1 } }, talkGuard, 0);
   addNPC("pakTua", "Mbah Karto", "Old Storyteller", 27.5, -6, { shirt: "#e8e0d0", pants: "#6a5a4a", hat: "blangkon", hatColor: "#5a3a22", skin: "#a8724a", look: { gender: "m", hair: 0, hairColor: 5, face: 2 } }, talkElder, -1.6);
@@ -2754,14 +2750,31 @@ const CITY_LOOK = {   // regional clothes for each city's people: shirt, pants, 
   bandar:   ["#2f6a8a", "#2a3a4a", "#d6a23a", "bandana"], kotaraja: ["#2e5a3a", "#2a2420", "#d9b25a", "blangkon"], barisan: ["#8a2a2a", "#1c1c1e", "#d9b25a", "peci"],
   betang:   ["#1c1c1e", "#5a3a22", "#b8322a", "ikat_kepala"], puri: ["#f4efe2", "#3a2a22", "#d9b25a", "udeng_bali"], sumba: ["#6a3a22", "#3a2a1e", "#c9a868", "ikat_kepala"],
 };
+// shopkeepers who work inside their own building (maps.js buildRoom): Kota Nusa's, then every city's
+const KOTA_KEEPERS = {
+  smith: (x, z) => addNPC("pandai", "Pak Pandai Besi", "Blacksmith", x, z, { shirt: "#5a4636", pants: "#2c2c2c", skin: "#9a6440", hat: "bandana", hatColor: "#3a3a3a", look: { gender: "m", hair: 1, hairColor: 0, face: 1 } }, talkSmith, 0),
+  alat: (x, z) => addNPC("jamu", "Mbok Jamu", "Herbal Seller", x, z, { shirt: "#c98a3a", pants: "#5a3a2a", robe: "#6b3f2a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 1, face: 3 } }, talkJamu, 0),
+  kue: (x, z) => addNPC("kue", "Nenek Kue", "Cake Seller", x, z, { shirt: "#8a4a6a", pants: "#4a2a3a", robe: "#6a3a5a", skin: "#c49067", look: { gender: "f", hair: 5, hairColor: 5, face: 2 } }, talkKue, 0),
+  salon: (x, z) => addNPC("salon", "Mbak Ayu", "Hair Stylist", x, z, { shirt: "#d6679a", pants: "#3b2a4a", robe: "#b24f7e", skin: "#e3b38b", look: { gender: "f", hair: 6, hairColor: 9, face: 3 } }, () => talkSalon(), 0),
+  tailor: (x, z) => addNPC("penjahit", "Bu Penjahit", "Tailor", x, z, { shirt: "#3f7f6a", pants: "#2a3a3a", robe: "#2f6a5a", skin: "#d8a47a", look: { gender: "f", hair: 4, hairColor: 2, face: 3 } }, talkTailor, 0),
+};
+function roomNPCs(kind, town, x, z) {
+  if (town === "kota") return KOTA_KEEPERS[kind]?.(x, z);
+  const F = CITY_FOLK[town], [shirt, pants, trim, hat] = CITY_LOOK[town];
+  const i = { smith: 0, alat: 1, salon: 2, tailor: 3 }[kind], g = kind === "smith" ? "m" : "f";
+  const look = { shirt, pants, robe: g === "f" ? trim : null, sash: g === "m" ? trim : null, hat: g === "m" ? hat : null, hatColor: trim,
+    skin: ["#8f5d3a", "#a8724a", "#c98f62", "#b07a52"][i], look: { gender: g, hair: g === "f" ? [5, 3, 6, 12][i] : 1, hairColor: [0, 5, 1, 0][i], face: (i + 2) % 5 } };
+  if (kind === "smith") { look.shirt = "#5a3a22"; look.hat = "bandana"; look.hatColor = "#3a3a3a"; return addNPC("pande_" + town, F.pande, "Pandai Besi · Blacksmith (Refine)", x, z, look, () => talkRefiner(F.pande), 0); }
+  if (kind === "salon") return addNPC("salon_" + town, F.salon, "Penata Rambut · Hair Stylist", x, z, look, () => talkSalon(F.salon), 0);
+  if (kind === "tailor") return addNPC("tailor_" + town, F.tailor, "Penjahit · Tailor", x, z, look, () => talkCityTailor(F.tailor, "tailor_" + town), 0);
+  return addNPC("alat_" + town, F.alat, "Toko Alat · Tool Shop", x, z, look, shopTalk(F.alat, "Jamu, makanan, dan perlengkapan jalan.\nPotions, food and travel supplies.", "alat_" + town), 0);
+}
 function cityNPCs(id) {
   const F = CITY_FOLK[id], [shirt, pants, trim, hat] = CITY_LOOK[id];
   const folk = (gender, i) => ({ shirt, pants, robe: gender === "f" ? trim : null, sash: gender === "m" ? trim : null, hat: gender === "m" && i % 2 ? hat : null, hatColor: trim,
     skin: ["#8f5d3a", "#a8724a", "#c98f62", "#b07a52"][i % 4], look: { gender, hair: gender === "f" ? [5, 3, 6, 12][i % 4] : [0, 1, 4, 10][i % 4], hairColor: [0, 5, 1, 0][i % 4], face: i % 5 } });
   const shops = [["senjata_" + id, F.senjata, "Penjual Senjata · Weapon Seller", 7, 7, "Senjata tajam untuk pendekar kuat.\nFine weapons for strong fighters.", "m"],
-                 ["baju_" + id, F.baju, "Penjual Zirah · Armour Seller", 11, 3.5, "Zirah, tameng, jubah dan sepatu.\nArmour, shields, cloaks and shoes.", "m"],
-                 ["tailor_" + id, F.tailor, "Penjahit · Tailor", -11, 3.5, null, "f"],
-                 ["alat_" + id, F.alat, "Toko Alat · Tool Shop", -7, 7, "Jamu, makanan, dan perlengkapan jalan.\nPotions, food and travel supplies.", "f"]];
+                 ["baju_" + id, F.baju, "Penjual Zirah · Armour Seller", 11, 3.5, "Zirah, tameng, jubah dan sepatu.\nArmour, shields, cloaks and shoes.", "m"]];
   addNPC("inn_" + id, F.inn, "Penginapan · Inn (heal, save point)", 6, -7, folk("f", 1), () => talkInn(id, F.inn), 0);
   addNPC("gudang_" + id, F.gudang, "Penjaga Gudang · Warehouse Keeper", -6, -7, folk("m", 2), () => talkGudang(F.gudang), 0);
   ghoibGate(id, -15, -15, Math.PI / 4);
@@ -2773,7 +2786,7 @@ function cityNPCs(id) {
   if (F.extra) addNPC("extra_" + id, F.extra[0], F.extra[1], 12, -11, folk("m", 3), () => say(F.extra[0], F.extra[2]), -2.4, 4);
 }
 function talkCityTailor(name, shop) {
-  dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [["Beli / Jual (Buy / Sell)", () => openShop(shop)],
+  dialog(name, `Topi, aksesori, atau celup warna baju?\nHeadgear, accessories, or a new colour for your job clothes (${fmt(DYE_PRICE)} Ruple).`, [...(SHOPS[shop]?.length ? [["Beli / Jual (Buy / Sell)", () => openShop(shop)]] : []),
     ["Celup warna baju (Dye clothes)", () => { dyeMode = "job"; dyeBackup = P.dye || 0; openWin("dyeWin"); }],
     [`Celup warna kostum, ${fmt(COSTUME_DYE_PRICE)} Ruple (Dye costume, ${fmt(COSTUME_DYE_PRICE)} Ruple)`, () => { if (!P.costume?.body) return say(name, "Pakai kostum badan dulu, baru bisa dicelup.\n(Wear a body costume first, then I can dye it.)"); dyeMode = "costume"; dyeBackup = P.cdye || 0; openWin("dyeWin"); }],
     ["Tutup (Close)", null]]);
@@ -3559,8 +3572,8 @@ function renderCreator(box, look, onChange) {
 
 const SALON_PRICE = 500;
 let salonBackup = null;
-function talkSalon() {
-  dialog("Mbak Ayu", `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Ruple.`, [
+function talkSalon(name = "Mbak Ayu") {
+  dialog(name, `Mau ganti gaya? Rambut, warna, wajah, semua bisa!\nNew look for ${SALON_PRICE} Ruple.`, [
     ["Ganti gaya (Change style)", () => { salonBackup = { ...P.look }; openWin("salonWin"); }], ["Tutup (Close)", null]]);
 }
 function renderSalon() {

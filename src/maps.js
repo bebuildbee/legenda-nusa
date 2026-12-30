@@ -5,7 +5,7 @@ import * as E from "./env.js";
 import * as B from "./buildings.js";
 import * as M from "./models.js";
 import { MONSTERS } from "./data.js";
-import { CITIES } from "./cities.js";
+import { CITIES, CITY_ORDER } from "./cities.js";
 
 // how many of each monster a map holds: normal monsters share ~44 spots, mini-bosses and bosses come alone
 function areaSpawns(area, xr, zr, normal = 44) {
@@ -57,8 +57,10 @@ export function createMaps(A) {
     A.obstacle(M.warung("#d6453a"), -12, 8, 1.7, 0.3);
     A.obstacle(M.warung("#2f7fbf"), -15, 3.8, 1.7, 1.2);
     A.obstacle(M.warung("#3b9a4f"), 11, 9, 1.7, -0.3);
-    A.solid(B.toko("#3b9a4f"), 9.5, 20, 5, 4, R / 2);
-    A.solid(B.toko("#f2a23a", "#efe0c8"), 9.5, 28, 5, 4, R / 2);
+    A.solid(B.toko("#3b9a4f"), 9.5, 20, 5, 4, -R / 2);
+    A.solid(B.toko("#f2a23a", "#efe0c8"), 9.5, 28, 5, 4, -R / 2);
+    A.solid(B.toko("#c4407e", "#f4e4ec"), -9.5, -19, 5, 4, R / 2);         // the salon
+    A.solid(B.toko("#2f8a8a", "#e8efe8"), -9.5, 27, 5, 4, R / 2);          // the tailor
     A.solid(B.joglo(6, 5, "#f1e4c8", "#8a3f26"), 24, 20, 6, 5, R);
     A.solid(B.limasan(6, 4.6, "#e8dcc0", "#9c4a2a"), 35, 24, 6, 6.5, R);
     A.solid(B.gerobak(), 17, 5, 1.7, 1.1, 0.2);
@@ -84,6 +86,9 @@ export function createMaps(A) {
     A.petNpc(-11, -12);
     // the blue shop on the north road is the weapon and clothing store
     A.portal(6.2, -19, "toko", [0, 4], "Toko Senjata & Baju", "Weapon & Clothing Shop", "#ffcf6a");
+    // the smith, herbalist, cake shop, salon and tailor each work inside their own building
+    door("kota", "smith", 9.5, -27, -R / 2); door("kota", "alat", 9.5, 20, -R / 2); door("kota", "kue", 9.5, 28, -R / 2);
+    door("kota", "salon", -9.5, -19, R / 2); door("kota", "tailor", -9.5, 27, R / 2);
     // more houses in the gaps between the old ones (never on the roads)
     const KH = [() => B.joglo(5.4, 4.6, "#efe2c4", "#9c4a2a"), () => B.limasan(5, 4.2, "#e8d8b8", "#7a3c22"), () => B.joglo(5, 4.4, "#f3e6cf", "#7a3c22"), () => B.lumbung()];
     for (let i = 0, n = 0; i < 160 && n < 10; i++) {
@@ -422,6 +427,63 @@ export function createMaps(A) {
 
 
   // ================================================================ the other cities
+  // ---------- shop buildings you walk into: the door outside leads to a room with the shopkeeper behind the counter ----------
+  const ROOM = {
+    smith:  { name: "Bengkel Pandai Besi", en: "Blacksmith's Forge", color: "#ff9a4a", torch: "#ffb070" },
+    alat:   { name: "Toko Alat", en: "Tool Shop", color: "#7ad07a", torch: "#ffe0a8" },
+    jamu:   { name: "Warung Jamu", en: "Herbal Shop", color: "#7ad07a", torch: "#ffe0a8" },
+    kue:    { name: "Toko Kue", en: "Cake Shop", color: "#ff9ac0", torch: "#ffe6c0" },
+    salon:  { name: "Salon Rambut", en: "Hair Salon", color: "#f08ad8", torch: "#ffe8f0" },
+    tailor: { name: "Rumah Jahit", en: "Tailor's House", color: "#8ab8ff", torch: "#fff0d0" },
+  };
+  const roomDef = (kind, town) => ROOM[kind === "alat" && town === "kota" ? "jamu" : kind];
+  const DOORS = {};                                   // town -> kind -> where you come out
+  function door(town, kind, x, z, rot, d = 4) {
+    const fx = Math.sin(rot), fz = Math.cos(rot), D = roomDef(kind, town);
+    (DOORS[town] ||= {})[kind] = [+(x + fx * (d / 2 + 2.9)).toFixed(2), +(z + fz * (d / 2 + 2.9)).toFixed(2)];
+    A.portal(x + fx * (d / 2 + 1.3), z + fz * (d / 2 + 1.3), `in_${kind}_${town}`, [0, 4.4], D.name, D.en, D.color);
+  }
+  function buildRoom(kind, town) {
+    const D = roomDef(kind, town);
+    E.reseed(120 + kind.length * 7 + town.length);
+    A.setBounds(9, 6.5);
+    A.ground(40, 30, kind === "smith" ? "cobble" : "wood", 3);
+    const wall = (x, z, len, rot) => { const w = B.innerWall(len, 4); w.position.set(x, 0, z); w.rotation.y = rot; A.add(w); };
+    wall(0, -7.5, 20, 0); wall(-10, 0, 15, R / 2); wall(10, 0, 15, R / 2); wall(-6.5, 7.5, 7, 0); wall(6.5, 7.5, 7, 0);
+    A.solid(B.shopProp("counter"), 0, -3, 3.6, 1, 0);
+    const P2 = (k, x, z, w, d, rot = 0, tint) => A.solid(B.shopProp(k, tint), x, z, w, d, rot);
+    if (kind === "smith") {
+      P2("forge", -5.5, -5.6, 2.1, 1.5); P2("anvil", -5.5, -2.6, 1, 0.8, 0.4); P2("anvil", 4.8, -5.4, 1, 0.8, -0.3);
+      P2("rack", 9.3, -2.5, 2.4, 0.4, -R / 2); P2("rack", 9.3, 2.5, 2.4, 0.4, -R / 2);
+      ["pedang", "kapak", "golok", "tombak", "gada", "keris"].forEach((m, i) => {
+        const w = M.weaponMesh(m); w.rotation.set(-Math.PI / 2, 0, 0); w.position.set(9.0, 1.3 + (i % 2) * 0.9, -3.4 + Math.floor(i / 2) * 2.4 + (i > 3 ? 0.8 : 0)); A.add(w);
+      });
+      A.solid(B.furniture(3), -8, 4.8, 1.2, 1.2, 0.3);
+    } else if (kind === "alat" || kind === "kue") {
+      P2("jarShelf", -4.6, -6.9, 2.4, 0.6); P2("jarShelf", 4.6, -6.9, 2.4, 0.6);
+      P2("sacks", -7.6, 3.6, 2, 1.4, 0.4); P2("sacks", 7.4, -1.5, 2, 1.4, -0.6);
+      if (kind === "kue") { P2("cakes", -5.5, 1.2, 2, 1, 0); P2("cakes", 5, 3.2, 2, 1, 0.2); }
+      else { P2("cakes", 5.5, 3.4, 2, 1, 0.1); A.solid(B.furniture(3), -8, -1.5, 1.2, 1.2, 0); }
+    } else if (kind === "salon") {
+      const tints = ["#b24f7e", "#7a46b4", "#2f8a8a", "#c9a24a"];
+      [-3.2, 1.6].forEach((z, i) => { P2("mirror", -9.2, z, 1.6, 1.3, R / 2, tints[i]); P2("mirror", 9.2, z, 1.6, 1.3, -R / 2, tints[i + 2]); });
+      P2("jarShelf", -4.8, -6.9, 2.4, 0.6); A.solid(B.furniture(1), 5, -6.9, 1.2, 0.6, 0);
+    } else {                                             // tailor
+      P2("fabric", -4.6, -6.9, 2.4, 0.6); P2("fabric", 4.6, -6.9, 2.4, 0.6);
+      P2("mannequin", -6.5, 0.5, 0.9, 0.9, 0.4, "#b8322a"); P2("mannequin", -6.5, 3.8, 0.9, 0.9, 0.2, "#2f62b8");
+      P2("mannequin", 6.8, 0.2, 0.9, 0.9, -0.4, "#e0b04a"); P2("fabric", 9.3, 3.5, 2.4, 0.6, -R / 2);
+      A.solid(B.furniture(0), 4.5, 3.6, 2, 1.2, 0.1);
+    }
+    A.torchLights([[-5, 0], [5, 0]], D.torch);
+    A.roomNPCs(kind, town, 0, -4.6);
+    const T = CITIES[town] || { name: "Kota Nusa", en: "Nusa Town" };
+    A.portal(0, 6.3, town, DOORS[town]?.[kind] || (town === "kota" ? null : CITIES[town].gate), `Keluar ke ${T.name}`, `Exit to ${T.en}`, "#8fe0ff");
+  }
+  const ROOM_MAPS = {};
+  for (const town of ["kota", ...CITY_ORDER.filter(c => c !== "kota")]) for (const kind of ["smith", "alat", ...(town === "kota" ? ["kue"] : []), "salon", "tailor"]) {
+    const D = roomDef(kind, town);
+    ROOM_MAPS[`in_${kind}_${town}`] = { name: D.name, en: D.en, build: () => buildRoom(kind, town), sky: "#3a2a20", light: { hemi: 1.1, sun: 0.8, fog: [30, 60] }, spawns: [], town: true, room: town };
+  }
   // Every city: a plaza with the inn, warehouse, Ghoib Gate and shops (A.cityNPCs). Unlike Kota Nusa's straight cross,
   // the roads wind in from the gates, side lanes branch off between the houses, and some cities have canals or
   // streams with bridges (Izlude, Payon and Alberta rather than Prontera). Houses line the roads and lanes.
@@ -508,6 +570,19 @@ export function createMaps(A) {
       };
       const land = (make, x, z, w, d, rot) => { const at = site(x, z, Math.max(w, d) / 2 + 0.4); if (at) A.solid(make(), at[0], at[1], w, d, rot ?? facing(...at)); return at; };
       cfg.landmarks(land, site, facing);
+      // the smith, tool shop, salon and tailor: each in its own building near the plaza, door to the road
+      const SHOP_COL = { smith: "#6a3a22", alat: "#3b9a4f", salon: "#c4407e", tailor: "#2f6ab8" };
+      ["smith", "alat", "salon", "tailor"].forEach((kind, i) => {
+        for (let k = 0; k < 8; k++) {
+          const a = R / 4 + i * R / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.22, r = 21 + (k > 3 ? 3 : 0);
+          const at = site(Math.cos(a) * r, Math.sin(a) * r, 3.4);
+          if (!at || Math.hypot(at[0] + 15, at[1] + 15) < 7.5 || Math.hypot(at[0] - 12, at[1] + 11) < 5) continue;   // keep the Ghoib Gate and the local's spot clear
+          const rot = facing(...at);
+          A.solid(B.toko(SHOP_COL[kind], cfg.shopWall), at[0], at[1], 5, 4, rot);
+          door(id, kind, at[0], at[1], rot);
+          break;
+        }
+      });
       // houses along every road and lane, facing it
       let n = 0;
       for (const p of [...lanes, ...roads]) {
@@ -627,6 +702,7 @@ export function createMaps(A) {
     kota: { name: "Kota Nusa", en: "Nusa Town", build: buildTown, sky: "#9fd3f0", spawns: [], town: true, city: true },
     ...FIELDS,
     ...CITY_MAPS,
+    ...ROOM_MAPS,
     balai: { name: "Balai Kota", en: "Town Hall", build: buildBalai, sky: "#2a2420", light: { hemi: 1.0, sun: 0.9, fog: [30, 70] }, spawns: [], town: true,
              localSpawns: [["boneka_latihan", -14, -8], ["boneka_latihan", -14, -2], ["boneka_latihan", -14, 4]] },
     toko: { name: "Toko Senjata & Baju", en: "Weapon & Clothing Shop", build: buildShop, sky: "#3a2a20", light: { hemi: 1.1, sun: 0.8, fog: [30, 60] }, spawns: [], town: true },

@@ -558,3 +558,64 @@ export function bridge(len = 7, w = 3.4, wood2 = "#8a6440", rail = "#5a3c22") {
   }
   return one(b);
 }
+
+// ---------- shop interiors: furniture for the refiner, the consumable sellers, the stylist and the tailor ----------
+export function shopProp(kind, tint = "#b8322a") {
+  const b = new Builder();
+  if (kind === "counter") {                        // long wooden shop counter
+    b.add(box(3.4, 1.0, 0.8), woodDark, M4(0, 0.5, 0), jitter(0.06));
+    b.add(box(3.6, 0.1, 1.0), wood, M4(0, 1.05, 0), jitter(0.05));
+    b.add(box(3.2, 0.12, 0.05), "#c9a24a", M4(0, 0.75, 0.42));
+  } else if (kind === "forge") {                    // stone forge with glowing coals, a hood and a chimney
+    b.add(box(2.0, 1.1, 1.4), stone, M4(0, 0.55, 0), jitter(0.12));
+    b.add(box(1.5, 0.12, 0.9), "#ff6a1a", M4(0, 1.12, 0.05));
+    b.add(box(1.2, 0.1, 0.6), "#ffd06a", M4(0, 1.16, 0.05));
+    b.add(new THREE.ConeGeometry(1.2, 1.0, 4), "#5a5650", M4(0, 2.1, 0, 0, Math.PI / 4, 0, 1.1, 1, 0.8), jitter(0.06));
+    b.add(box(0.5, 2.2, 0.5), "#6a645c", M4(0, 3.4, -0.1), jitter(0.08));
+  } else if (kind === "anvil") {                    // anvil on a tree stump, hammer resting on it
+    b.add(cyl(0.38, 0.45, 0.7, 10), "#6a4a2e", M4(0, 0.35, 0), jitter(0.1));
+    b.add(box(0.8, 0.22, 0.34), "#3a3c40", M4(0, 0.84, 0));
+    b.add(box(0.4, 0.2, 0.26), "#3a3c40", M4(0, 0.66, 0));
+    b.add(new THREE.ConeGeometry(0.17, 0.4, 8), "#3a3c40", M4(0.55, 0.84, 0, 0, 0, -Math.PI / 2));
+    b.add(box(0.5, 0.06, 0.06), woodDark, M4(-0.1, 1.0, 0.1, 0, 0.6, 0));
+    b.add(box(0.14, 0.12, 0.12), "#5a5c60", M4(-0.32, 1.0, -0.05, 0, 0.6, 0));
+  } else if (kind === "rack") {                     // wall rack for weapons
+    b.add(box(2.4, 0.12, 0.2), woodDark, M4(0, 1.9, 0)); b.add(box(2.4, 0.12, 0.2), woodDark, M4(0, 0.9, 0));
+    for (const x of [-1.1, 1.1]) b.add(box(0.12, 2.2, 0.2), wood, M4(x, 1.1, 0));
+  } else if (kind === "jarShelf") {                 // shelves of jamu bottles and clay jars
+    for (const y of [0.05, 0.75, 1.45, 2.15]) b.add(box(2.4, 0.08, 0.6), wood, M4(0, y, 0));
+    for (const x of [-1.15, 1.15]) b.add(box(0.1, 2.2, 0.6), woodDark, M4(x, 1.1, 0));
+    const cols = ["#c0392b", "#e0a030", "#f2e6c0", "#3a7a3a", "#2a5a9a", "#8a5a2a"];
+    for (let t = 0; t < 3; t++) for (let i = 0; i < 6; i++) {
+      const x = -0.95 + i * 0.38, y = 0.09 + t * 0.7, c = cols[(i + t * 2) % cols.length];
+      if ((i + t) % 3 === 0) { b.add(new THREE.SphereGeometry(0.15, 10, 8), "#9a5a32", M4(x, y + 0.15, 0, 0, 0, 0, 1, 1.15, 1)); b.add(cyl(0.06, 0.08, 0.08, 8), "#7a4426", M4(x, y + 0.33, 0)); }
+      else { b.add(cyl(0.08, 0.09, 0.3, 8), c, M4(x, y + 0.15, 0)); b.add(cyl(0.035, 0.035, 0.1, 6), c, M4(x, y + 0.34, 0)); b.add(cyl(0.04, 0.04, 0.04, 6), "#6a4a2a", M4(x, y + 0.41, 0)); }
+    }
+  } else if (kind === "sacks") {                    // rice sacks and a woven basket of herbs
+    for (const [x, z, s] of [[-0.4, 0, 1], [0.35, 0.1, 0.9], [0, -0.5, 0.85]]) b.add(new THREE.SphereGeometry(0.42 * s, 10, 8), "#d8c89a", M4(x, 0.38 * s, z, 0, 0, 0, 1, 1.2, 0.9), jitter(0.1));
+    b.add(cyl(0.45, 0.35, 0.4, 12), "#a8824e", M4(0.9, 0.2, 0.2), jitter(0.08));
+    b.add(new THREE.SphereGeometry(0.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), "#5a8a3a", M4(0.9, 0.38, 0.2, 0, 0, 0, 1, 0.5, 1), jitter(0.15));
+  } else if (kind === "cakes") {                    // a table of layered cakes (kue lapis) and drinks
+    b.add(box(2.0, 0.1, 1.0), wood, M4(0, 0.85, 0)); for (const [x, z] of [[-0.9, -0.4], [0.9, -0.4], [-0.9, 0.4], [0.9, 0.4]]) b.add(box(0.1, 0.85, 0.1), woodDark, M4(x, 0.42, z));
+    const L = ["#e84a6a", "#f2e6c0", "#3a9a5a", "#f2c230"];
+    for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) b.add(cyl(0.22, 0.22, 0.06, 14), L[(i + k) % 4], M4(-0.7 + i * 0.46, 0.93 + k * 0.06, 0.05));
+    for (let i = 0; i < 3; i++) b.add(cyl(0.07, 0.06, 0.22, 8), ["#6ad0e0", "#f0e0a0", "#9a5a3a"][i], M4(-0.5 + i * 0.5, 1.01, -0.32));
+  } else if (kind === "mirror") {                   // a stylist's station: framed mirror, a small table, a chair
+    b.add(box(1.1, 1.6, 0.08), "#c9a24a", M4(0, 1.6, 0)); b.add(box(0.95, 1.42, 0.1), "#bcd8e8", M4(0, 1.6, 0.01));
+    b.add(box(1.2, 0.08, 0.5), wood, M4(0, 0.85, 0.25)); b.add(box(1.1, 0.8, 0.08), woodDark, M4(0, 0.42, 0.05));
+    for (let i = 0; i < 3; i++) b.add(cyl(0.05, 0.06, 0.18, 8), ["#d6679a", "#7a46b4", "#f2e6c0"][i], M4(-0.35 + i * 0.35, 0.98, 0.3));
+    b.add(cyl(0.3, 0.3, 0.12, 14), tint, M4(0, 0.55, 1.1)); b.add(cyl(0.05, 0.05, 0.5, 8), "#8a8c90", M4(0, 0.28, 1.1));
+    b.add(box(0.6, 0.6, 0.1), tint, M4(0, 0.9, 1.38));
+  } else if (kind === "fabric") {                   // shelves of rolled fabric in many colours
+    for (const y of [0.05, 0.8, 1.55, 2.3]) b.add(box(2.4, 0.08, 0.6), wood, M4(0, y, 0));
+    for (const x of [-1.15, 1.15]) b.add(box(0.1, 2.35, 0.6), woodDark, M4(x, 1.15, 0));
+    const cols = ["#b8322a", "#2f62b8", "#3c9a3c", "#e0b04a", "#7a46b4", "#f2e6c0", "#c4407e", "#24a0a0", "#5a3a22"];
+    for (let t = 0; t < 3; t++) for (let i = 0; i < 5; i++) b.add(cyl(0.17, 0.17, 0.55, 12), cols[(i * 2 + t) % cols.length], M4(-0.88 + i * 0.44, 0.27 + t * 0.75, 0, Math.PI / 2, 0, 0), jitter(0.05));
+  } else if (kind === "mannequin") {                // a dressmaker's form wearing a half-made garment
+    b.add(cyl(0.3, 0.35, 0.06, 12), woodDark, M4(0, 0.03, 0)); b.add(cyl(0.04, 0.04, 1.0, 8), woodDark, M4(0, 0.55, 0));
+    b.add(new THREE.SphereGeometry(0.3, 14, 10), tint, M4(0, 1.35, 0, 0, 0, 0, 1, 1.4, 0.75));
+    b.add(new THREE.ConeGeometry(0.42, 0.7, 14, 1, true), tint, M4(0, 0.85, 0));
+    b.add(cyl(0.07, 0.09, 0.12, 8), "#e8dcc0", M4(0, 1.82, 0));
+  }
+  return one(b);
+}
