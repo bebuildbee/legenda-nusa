@@ -113,7 +113,19 @@ export function humanoid(o = {}) {
 export function weaponMesh(kind) {
   if (kind && kind.startsWith("art:")) return artWeapon(kind.slice(4));
   const w = new THREE.Group();
-  if (kind === "pisau_dapur") {
+  if (kind === "pisau_lipat") {                    // folding knife: wooden scales with brass pins; the blade swings shut when it is put away
+    const wood = mat("#7a4526", { roughness: .7 }), steel = mat("#c9ced4", { metalness: .7, roughness: .3 }), brass = mat("#c9a24a", { metalness: .6, roughness: .35 });
+    w.add(mesh(new THREE.BoxGeometry(0.045, 0.06, 0.17), wood, 0, 0, 0.0));
+    w.add(mesh(new THREE.BoxGeometry(0.05, 0.065, 0.035), steel, 0, 0, 0.095));            // bolster
+    w.add(mesh(new THREE.BoxGeometry(0.05, 0.062, 0.025), steel, 0, 0, -0.092));           // end cap
+    for (const z of [-0.05, 0.095]) w.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.056, 8), brass, 0, 0, z, 0, 0, Math.PI / 2));
+    const pivot = new THREE.Group(); pivot.position.set(0, 0.012, 0.095); w.add(pivot);
+    const sh = new THREE.Shape();                    // drop-point blade outline in the y-z plane (z = along the blade)
+    sh.moveTo(0, -0.022); sh.lineTo(0.17, -0.024); sh.quadraticCurveTo(0.235, -0.02, 0.255, 0.012); sh.lineTo(0.16, 0.022); sh.lineTo(0, 0.02); sh.lineTo(0, -0.022);
+    const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false }); bg.translate(0, 0, -0.006); bg.rotateY(-Math.PI / 2);
+    const blade = new THREE.Mesh(bg, steel); blade.castShadow = true; blade.position.y = -0.012; pivot.add(blade);
+    w.userData.fold = pivot;                          // rotation.x = 0 open, = PI folded into the handle
+  } else if (kind === "pisau_dapur") {
     w.add(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), mat("#5a3a24"), 0, 0, 0));
     w.add(mesh(new THREE.BoxGeometry(0.02, 0.05, 0.3), mat("#d9dee4", { metalness: .6, roughness: .3 }), 0, 0, 0.18));
   } else if (kind === "golok") {

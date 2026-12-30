@@ -71,6 +71,7 @@ for r in d["Weapons"][1:]:
     iid = item_id(name)
     mesh = MESH[typ]
     if typ == "Belati" and req >= 55: mesh = "keris"
+    if name == "Pisau Lipat": mesh = "pisau_lipat"
     if typ == "Tongkat" and req >= 40: mesh = "tongkat_sihir"
     it = {"name": name, "en": typ, "type": "weapon", "atk": int(atk), "reqLv": int(req), "price": int(price or 0),
           "sell": max(1, int((price or (atk * 400)) / 2)), "jobs": js, "mesh": mesh, "wtype": typ, "w": weight,

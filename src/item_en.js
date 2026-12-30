@@ -1,6 +1,8 @@
 // English names for the database items and gear types (the item sheet only has Indonesian names).
 // Used by data.js (item English names) and i18n.js (on-screen translation).
 export const ITEM_EN = {
+  "Pisau Kembar Besi": "Iron Twin Knives", "Badik Kembar": "Twin Badik", "Kerambit Kembar": "Twin Kerambit", "Rencong Kembar": "Twin Rencong",
+  "Kujang Kembar": "Twin Kujang", "Taring Naga Kembar": "Twin Dragon Fangs",
   "Jamu Merah": "Red Jamu", "Jamu Oranye": "Orange Jamu", "Jamu Kuning": "Yellow Jamu", "Jamu Putih": "White Jamu", "Jamu Putih Pekat": "Strong White Jamu",
   "Rendang Sakti": "Magic Rendang", "Jamu Ajaib": "Blue Jamu", "Jamu Ajaib Pekat": "Strong Blue Jamu", "Bandrek": "Ginger Bandrek", "Jamu Pegal Linu": "Aching Jamu",
   "Jamu Hijau": "Green Jamu", "Balsem Macan": "Tiger Balm", "Jamu Tenaga Kuda": "Horsepower Jamu", "Kerupuk": "Crackers", "Wedang Jahe": "Ginger Tea",

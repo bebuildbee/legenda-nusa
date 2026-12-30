@@ -33,7 +33,7 @@ export const ITEMS = {
   busur:        { name: "Busur Bambu", en: "Bamboo Bow", icon: "🏹", type: "weapon", atk: 34, price: 1100, sell: 550, hand: "left",
                   jobs: ["archer"], desc: "Weapon · ATK 34 · Pemburu" },
   pisau_kembar: { name: "Pisau Kembar", en: "Twin Knives", icon: "🔪", type: "weapon", atk: 28, price: 1000, sell: 500, hand: "both",
-                  jobs: ["thief"], desc: "Weapon · ATK 28, two blades · Maling" },
+                  jobs: ["thief", "assassin", "rogue"], wtypeEn: "Twin Knives", desc: "Weapon · ATK 28, two blades · Thief, Assassin, Rogue" },
   tongkat_kayu: { name: "Tongkat Kayu", en: "Wooden Staff", icon: "🦯", type: "weapon", atk: 26, matk: 8, price: 900, sell: 450,
                   jobs: ["acolyte"], desc: "Weapon · ATK 26, MATK +8 · Tabib" },
   kapak:        { name: "Kapak", en: "Axe", icon: "🪓", type: "weapon", atk: 48, price: 1300, sell: 650,

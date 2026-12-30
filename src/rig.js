@@ -331,7 +331,7 @@ const HIP_R = { at: "hips", pos: [0.2, 0.0, 0.07], z: [0.16, -0.86, -0.48] };
 const BELT_R = { at: "hips", pos: [0.2, 0.02, 0.0], z: [0.12, -1, -0.1] };                // hung from the belt, head down
 const BACK_STAFF = { at: "back", pos: [0.14, -0.42, -0.24], z: [-0.42, 0.91, 0] };
 const STOW = {
-  pisau_dapur: HIP_L, keris: HIP_L, golok: HIP_L, pedang: HIP_L, pedang_kayu: HIP_L, pedang_besar: { ...HIP_L, pos: [-0.21, 0.06, 0.1], z: [-0.12, -0.84, -0.53] },
+  pisau_dapur: HIP_L, pisau_lipat: { at: "hips", pos: [0.2, 0.02, 0.06], z: [0.1, -1, 0.15] }, keris: HIP_L, golok: HIP_L, pedang: HIP_L, pedang_kayu: HIP_L, pedang_besar: { ...HIP_L, pos: [-0.21, 0.06, 0.1], z: [-0.12, -0.84, -0.53] },
   gada: { ...BELT_R, pos: [0.23, 0.02, 0.0] }, kapak: BELT_R, kantong: { at: "hips", pos: [0.2, 0.0, 0.04], z: [0, -1, 0.05] }, buku: { at: "hips", pos: [0.21, 0.0, 0.0], z: [0, -1, 0] },
   tongkat_kayu: BACK_STAFF, tongkat_sihir: BACK_STAFF,
   busur: { at: "back", pos: [0.0, -0.22, -0.3], y: [0.55, 0.83, 0], face: [0, 0, -1] },
@@ -966,7 +966,10 @@ export function animateRig(obj, dt, s) {
     const armed = (s.combat || !!s.action) && !s.dead && !s.sit;
     for (const st of J.stows) {
       const h = armed ? st.hand : st.anchor;
-      if (st.w.parent !== h) { h.add(st.w); if (armed) st.w.position.set(0, -0.03, 0.02); else st.w.position.set(0, 0, 0); st.w.quaternion.identity(); }
+      if (st.w.parent !== h) {
+        h.add(st.w); if (armed) st.w.position.set(0, -0.03, 0.02); else st.w.position.set(0, 0, 0); st.w.quaternion.identity();
+        if (st.w.userData.fold) st.w.userData.fold.rotation.x = armed ? 0 : Math.PI;      // a folding knife opens in the hand, closes in the pocket
+      }
     }
   }
   // a bow always stands upright, its belly toward where the body faces and the string toward the archer, whatever the arm does

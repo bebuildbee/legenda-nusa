@@ -122,6 +122,21 @@ def wpn(iid, name, en, wtype, mesh, lv, atk, jobs, desc, matk=0, hand=None, crit
     if crit: it["crit"] = crit
     items[iid] = it
 ALL_BELATI = ["novice", "thief", "assassin", "rogue"]
+# ---------- twin knives: a blade in each hand, for Thief, Assassin and Rogue (dagger skills count them as Belati) ----------
+TWIN_JOBS = ["thief", "assassin", "rogue"]
+def twin(iid, name, en, lv, atk, wlv, slots, price=0, desc="", crit=0):
+    it = {"name": name, "en": en, "type": "weapon", "atk": atk, "reqLv": lv, "price": price, "sell": max(1, price // 2) if price else atk * 60,
+          "jobs": TWIN_JOBS, "mesh": "pisau_kembar", "hand": "both", "wtype": "Belati", "wtypeEn": "Twin Knives", "twin": True, "wlv": wlv, "slots": slots,
+          "shop": bool(price), "desc": f"Pisau Kembar · ATK {atk} · Lv {lv}+" + (f" · {desc}" if desc else "")}
+    if not price: it["dropOnly"] = True
+    if crit: it["crit"] = crit
+    items[iid] = it
+twin("pisau_kembar_besi", "Pisau Kembar Besi", "Iron Twin Knives", 12, 40, 1, 2, 2600)
+twin("badik_kembar", "Badik Kembar", "Twin Badik", 30, 78, 2, 2, 12500)
+twin("kerambit_kembar", "Kerambit Kembar", "Twin Kerambit", 45, 104, 3, 1, 27500, "+5% crit", crit=5)
+twin("rencong_kembar", "Rencong Kembar", "Twin Rencong", 60, 130, 3, 1, 46000)
+twin("kujang_kembar", "Kujang Kembar", "Twin Kujang", 75, 158, 4, 1, 0, "boss drop · +6% crit", crit=6)
+twin("taring_naga_kembar", "Taring Naga Kembar", "Twin Dragon Fangs", 90, 190, 4, 1, 0, "boss drop · +10% crit", crit=10)
 wpn("rantai_preman", "Rantai Preman", "Thug's Chain Club", "Gada", "gada", 30, 120, ["merchant", "blacksmith", "alchemist", "acolyte", "priest", "monk"], "boss drop", wlv=3)
 wpn("taring_komodo", "Taring Komodo", "Komodo Fang", "Belati", "keris", 70, 160, ALL_BELATI, "boss drop · +8% crit", crit=8)
 wpn("gada_gading", "Gada Gading", "Ivory Mace", "Gada", "gada", 62, 178, ["merchant", "blacksmith", "alchemist", "acolyte", "priest", "monk"], "boss drop")
@@ -170,9 +185,9 @@ for mid, n, en, area, lv, race, elem, drops in FIELD_BOSSES:
 monsters["bos_preman_terminal"]["fieldBoss"] = True
 monsters["bos_preman_terminal"]["respawn"] = [3600, 3600]
 monsters["bos_preman_terminal"]["drops"] += [["rantai_preman", 0.15], ["jaket_preman", 0.15]]
-for mid, extra in {"ratu_kuntilanak": [["kerudung_kuntilanak", 0.12]], "batara_kala": [["topeng_kala", 0.12]],
+for mid, extra in {"ratu_kuntilanak": [["kerudung_kuntilanak", 0.12]], "batara_kala": [["topeng_kala", 0.12], ["kujang_kembar", 0.08]],
                    "nyi_roro_kidul": [["mahkota_laut_kidul", 0.1]], "rangda": [["rambut_rangda", 0.12]], "raja_mawas": [["bulu_raja_mawas", 0.12]],
-                   "begu_ganjang_raksasa": [["topi_tinggi_begu", 0.12]], "garuda": [["sayap_garuda", 0.08]], "naga_antaboga": [["mahkota_naga", 0.08]]}.items():
+                   "begu_ganjang_raksasa": [["topi_tinggi_begu", 0.12]], "garuda": [["sayap_garuda", 0.08]], "naga_antaboga": [["mahkota_naga", 0.08], ["taring_naga_kembar", 0.06]]}.items():
     monsters[mid]["drops"] += extra + [["bijih_pamor", 0.8], ["besi_pamor", 0.2]]
 
 # ---------- trial monsters (Balai Kota) ----------

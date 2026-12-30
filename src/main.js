@@ -83,6 +83,7 @@ const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS, EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./rig.js";
 import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
+const OWN_MESH = new Set(["pisau_lipat"]);          // weapons with a moving 3D model instead of their painting (the folding knife opens and closes)
 import * as M from "./models.js";
 
 const $ = id => document.getElementById(id);
@@ -666,7 +667,7 @@ function charFromApp(app) {
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
                                                    tameng_garuda: "#e0b04a", tameng_ksatria: "#2f5aa0", tameng_tempurung: "#4a7a5a" }[baseOf(eq.shield)] || "#7a828a") : null,
                           cape: garment && garment !== "sayap_garuda" ? CAPE[garment] || "#6a4a3a" : null, garment: garment !== "sayap_garuda" ? garment : null, wings: garment === "sayap_garuda",
-                          sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
+                          sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] && !OWN_MESH.has(baseOf(eq.weapon)) ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
   if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   if (app.mount) {                                        // Tunggang Arwah (Spirit Ride): the character floats in the air (rig.js)
