@@ -6,6 +6,7 @@ import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune } from "./char_tune.js";
+import { makeHand } from "./hands.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -163,21 +164,27 @@ export function character(o = {}) {
     const hand = grp(0, -(FA + 0.07), 0);
     el.add(hand);
     // two hand shapes: a closed fist (holding a weapon, punching) and an open, relaxed hand (everything else)
-    const fist = new THREE.Group(), open = new THREE.Group();
-    const palm = part(sph(0.058, 16, 12), gloveM, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
-    const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), fingerM, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
-    if (TALL) {
-      const k = female ? 0.9 : 1, inn = -side;                       // inn: towards the body
-      const op = part(sph(0.05 * k, 16, 12), gloveM, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
-      // fingers held together, pointing down and curling gently towards the thigh (a relaxed hand, like RO)
-      [[-0.02, 0.04], [-0.007, 0.046], [0.007, 0.045], [0.02, 0.038]].forEach(([z, len]) => {
-        const f = part(limb(0.0128 * k, 0.0108 * k, len * k, 0.05, 0.4, 10), fingerM, inn * 0.002, -0.046 * k, z * k, 1.02);
-        f.rotation.set(0, 0, inn * 0.3); open.add(f);
-      });
-      const th = part(limb(0.015 * k, 0.012 * k, 0.036 * k, 0, 0.5, 10), fingerM, inn * 0.012, -0.018, 0.03 * k, 1.02); th.rotation.set(-0.25, 0, inn * 0.35); open.add(th);
-      hand.add(open);
+    let fist = new THREE.Group(), open = new THREE.Group();
+    if (TALL) {                                     // detailed hands: palm, knuckles, five jointed fingers, nails on bare fingers
+      const nail = fingerM === skin ? toon(new THREE.Color(skinC).lerp(new THREE.Color("#ffe6dc"), 0.45).getStyle()) : null;
+      fist = makeHand(side, "fist", gloveM, fingerM, nail, female); open = makeHand(side, "open", gloveM, fingerM, nail, female);
+      hand.add(open); hand.add(fist);
+    } else {
+      const palm = part(sph(0.058, 16, 12), gloveM, 0, -0.012, 0.005, 1.03); palm.scale.set(0.82, 1.12, 0.72); fist.add(palm);
+      const thumb = part(limb(0.021, 0.017, 0.045, 0, 0.5, 10), fingerM, side * 0.012, 0.0, 0.035, 0); thumb.rotation.set(-0.5, 0, side * 0.5); fist.add(thumb);
+      if (TALL) {
+        const k = female ? 0.9 : 1, inn = -side;                       // inn: towards the body
+        const op = part(sph(0.05 * k, 16, 12), gloveM, inn * 0.004, -0.01, 0.002, 1.03); op.scale.set(0.58, 1.05, 1.0); open.add(op);
+        // fingers held together, pointing down and curling gently towards the thigh (a relaxed hand, like RO)
+        [[-0.02, 0.04], [-0.007, 0.046], [0.007, 0.045], [0.02, 0.038]].forEach(([z, len]) => {
+          const f = part(limb(0.0128 * k, 0.0108 * k, len * k, 0.05, 0.4, 10), fingerM, inn * 0.002, -0.046 * k, z * k, 1.02);
+          f.rotation.set(0, 0, inn * 0.3); open.add(f);
+        });
+        const th = part(limb(0.015 * k, 0.012 * k, 0.036 * k, 0, 0.5, 10), fingerM, inn * 0.012, -0.018, 0.03 * k, 1.02); th.rotation.set(-0.25, 0, inn * 0.35); open.add(th);
+        hand.add(open);
+      }
+      hand.add(fist);
     }
-    hand.add(fist);
     // hands at twice their old size (small hands read as stumps from the game camera); the hand group itself keeps its scale so held weapons don't grow
     const HK2 = (TALL ? 2 : 1.4) * TU("handSize"); fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
     if (GL) {                                         // the glove's cuff: a short flared band over the wrist
