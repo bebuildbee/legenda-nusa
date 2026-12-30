@@ -1,5 +1,6 @@
 // Organic, Ragnarok-style characters: chibi proportions, anime face, toon shading with outlines,
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
+import { artShield, SHIELD_ART } from "./art_shields.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -17,7 +18,8 @@ import { garmentCape } from "./garments.js";
 // ---------------------------------------------------------------------
 export function toon(color, extra = {}) { return paint(color, extra); }
 // a shield: face towards +z, worn on the left forearm
-export function shieldMesh(kind, color) {
+export function shieldMesh(kind, color, id) {
+  if (id && SHIELD_ART[id]) return artShield(id);
   const sh = new THREE.Group();
   const shF = part(new THREE.CylinderGeometry(0.2, 0.2, 0.04, kind === "round" ? 20 : 6), toon(color || "#7a828a"), 0, 0, 0);
   shF.rotation.x = Math.PI / 2; shF.scale.set(1, 1, kind === "round" ? 1 : 1.25); sh.add(shF);
@@ -242,7 +244,7 @@ export function character(o = {}) {
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {
-    const sh = shieldMesh(o.shield, o.shieldColor);
+    const sh = shieldMesh(o.shield, o.shieldColor, o.shieldId || (o.shield === "kite" ? "tameng_ksatria" : null));
     sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
     J.lEl.add(sh);
   }

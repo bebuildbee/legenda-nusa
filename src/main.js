@@ -668,7 +668,7 @@ function charFromApp(app) {
                  rambut_rangda: "#f2efe6", bulu_raja_mawas: "#8a4a22", sarung_lusuh: "#8a7a5a" };
   const obj = character({ outfit: cBody?.outfit || job, dye: cBody ? app.cdye || 0 : app.dye || 0, look: app.look || defaultLook("m"), shirt, pants: L.pants, hat: head, hatColor, robe: L.robe,
                           mid: hatOf(C.mid) || hatOf(eq.mid), low: hatOf(C.low) || hatOf(eq.low),
-                          shield: shield ? (/rotan|panci|tempurung/.test(baseOf(eq.shield)) ? "round" : "kite") : null,
+                          shield: shield ? (/rotan|panci|tempurung/.test(baseOf(eq.shield)) ? "round" : "kite") : null, shieldId: shield ? baseOf(eq.shield) : null,
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
                                                    tameng_garuda: "#e0b04a", tameng_ksatria: "#2f5aa0", tameng_tempurung: "#4a7a5a" }[baseOf(eq.shield)] || "#7a828a") : null,
                           cape: garment && garment !== "sayap_garuda" ? CAPE[garment] || "#6a4a3a" : null, garment: garment !== "sayap_garuda" ? garment : null, wings: garment === "sayap_garuda",

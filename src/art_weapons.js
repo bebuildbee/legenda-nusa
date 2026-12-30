@@ -8,7 +8,7 @@ export { ART };
 const THICK = { knuckle: 0.05, claw: 0.03, lute: 0.06, pouch: 0.05, hammer: 0.05, golok: 0.034, spear: 0.042, bow: 0.04, sword: 0.03, dagger: 0.026, staff: 0.045, axe: 0.04, mace: 0.05 };
 const loader = new THREE.TextureLoader(), geoCache = new Map(), matCache = new Map();
 // the bow's main colour: the most common colour among the painting's solid pixels, for the walls between the two painted faces
-function mainColour(img, out, keep) {
+export function mainColour(img, out, keep) {
   const c = document.createElement("canvas"), W = c.width = 96, H = c.height = Math.max(1, Math.round(96 * img.height / img.width));
   const x = c.getContext("2d"); x.drawImage(img, 0, 0, W, H);
   const d = x.getImageData(0, 0, W, H).data, n = new Map();
