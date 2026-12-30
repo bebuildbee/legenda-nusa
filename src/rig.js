@@ -2,6 +2,7 @@
 // a full joint rig (spine, neck, elbows, knees) and a blended animation system.
 import { artShield, SHIELD_ART } from "./art_shields.js";
 import { artMask, MASKS, patternMat } from "./art_heads.js";
+import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import * as THREE from "./lib/three.min.js";
 import { headGeo, faceMesh, animeHair, headShape, EYE_COLORS, COLORS18, migrateEye } from "./anime.js";
 export { EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./anime.js";
@@ -125,7 +126,7 @@ export function character(o = {}) {
   { const nk = part(limb(TALL ? 0.066 : 0.05, TALL ? 0.074 : 0.05, 0.11, 0, 0.5, 16), skin, 0, 0.09, 0, 0); J.neck.add(nk); }
   const headR = tuyul ? 0.34 : 0.27;
   const HK = (TALL ? 0.9 : 1) * (o.kid ? 1.32 : 1);    // head scale (face, hair and hats scale with it); kids have big heads for their size
-  J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01);
+  J.head = grp(0, (TALL ? 0.02 : 0.08) + headR * 0.9 * HK, 0.01); J.head.userData.isHead = true;
   if (TALL) J.head.scale.set(HK * 0.8, HK, HK * 0.92); else J.head.scale.setScalar(HK);   // RO heads: narrower than they are tall
   J.neck.add(J.head);
   const headM = part(tuyul ? sph(headR, 24, 18) : headGeo(headR), skin);
@@ -539,7 +540,9 @@ function hair(head, style, m, r) {
 // ---------------------------------------------------------------------
 function hat(head, o, r) {
   const c = toon(o.hatColor || "#b23a2e");
-  if (o.hat === "bandana") {
+  const h3 = k => k && HAT3D_OF_KIND[k];                                  // painted 3D headgear, when it exists
+  if (h3(o.hat)) artHat(head, h3(o.hat), r);
+  else if (o.hat === "bandana") {
     const b = part(new THREE.TorusGeometry(r * 1.02, 0.04, 8, 28), c, 0, 0.08, 0, 0);
     b.rotation.x = Math.PI / 2 - 0.25; head.add(b);
     const k = part(sph(0.06, 10, 8), c, 0, 0.06, -r * 1.05); head.add(k);
@@ -560,7 +563,7 @@ function hat(head, o, r) {
   } else if (o.hat && o.hat !== "kerudung") {
     headgear(head, o.hat, r, { part, toon, sph, cap }, null);
   }
-  for (const k of [o.mid, o.low]) if (k) { if (MASKS[k]) artMask(head, k, r); else headgear(head, k, r, { part, toon, sph, cap }); }
+  for (const k of [o.mid, o.low]) if (k) { if (h3(k)) artHat(head, h3(k), r); else if (MASKS[k]) artMask(head, k, r); else headgear(head, k, r, { part, toon, sph, cap }); }
   if (o.hat === "kerudung") {
     const k = part(sph(r * 1.12, 24, 16), c, 0, 0.0, -0.03);
     k.scale.set(1.02, 1.08, 1.05);
