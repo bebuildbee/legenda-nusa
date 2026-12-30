@@ -266,10 +266,15 @@ function leaveInstance(c) {
 }
 function enter(c, msg) {
   leaveInstance(c);
-  if (msg.info && !mapInfoCache.has(msg.map)) {
+  // keep the newest map info from the game (what blocks walking can change with an update), also for maps already running
+  if (msg.info) {
     const i = msg.info;
-    if (Array.isArray(i.obstacles) && i.bounds && Array.isArray(i.spawns))
-      mapInfoCache.set(msg.map, { bounds: i.bounds, obstacles: i.obstacles.slice(0, 20000), spawns: i.spawns, dungeon: i.dungeon || null, floor: i.floor || 0, last: !!i.last, avoid: i.avoid || null });
+    if (Array.isArray(i.obstacles) && i.bounds && Array.isArray(i.spawns)) {
+      const old = mapInfoCache.get(msg.map);
+      const fresh = { bounds: i.bounds, obstacles: i.obstacles.slice(0, 20000), spawns: i.spawns, dungeon: i.dungeon || null, floor: i.floor || 0, last: !!i.last, avoid: i.avoid || null };
+      if (old) { Object.assign(old, { bounds: fresh.bounds, obstacles: fresh.obstacles, avoid: fresh.avoid }); }   // running maps share this object: they pick it up at once
+      else mapInfoCache.set(msg.map, fresh);
+    }
   }
   let runId = null;
   if (mapInfoCache.get(msg.map)?.dungeon) {

@@ -518,7 +518,7 @@ function spawnMonster(kind, xr, zr, at = null) {
     type: "monster", kind, def, obj, hp: def.hp, maxHp: def.hp, state: "idle", target: null,
     home: { x, z }, range: [xr, zr], dest: null, wait: rand(1, 4), atkTimer: 0, anim: 0, hurt: 0,
     height: obj.userData.height ? obj.userData.height + 0.25 : 1.35,
-    label: makeLabel(def.boss ? "boss" : def.aggressive ? "aggr" : "", `${def.boss ? "★ " : ""}${def.name} <small>Lv${def.lv}</small><span class="en">${def.en}</span><div class="mhp"><i style="width:100%"></i></div>`),
+    label: makeLabel(def.boss ? "boss" : def.aggressive ? "aggr" : "", `${def.boss ? "★ " : ""}${def.name} <small>Lv${def.lv}</small>${def.en && def.en !== def.name ? `<span class="en">${def.en}</span>` : ""}<div class="mhp"><i style="width:100%"></i></div>`),
   };
   obj.traverse(o => (o.userData.entity = e));
   entities.push(e);
@@ -560,7 +560,7 @@ function loadMap(id, pos) {
   scene.remove(world);
   fx.clear();
   // the map's effects were cleared: give every active buff its glow back
-  for (const [id, b] of Object.entries(player.buffs || {})) if (b && typeof b === "object") b.fx = fx.aura(() => player.obj, id === "berkah" ? undefined : SKILLS[id]?.color || "#ffd86b");
+  for (const [id, b] of Object.entries(player.buffs || {})) if (b && typeof b === "object") b.fx = glowFor(id) ? fx.aura(() => player.obj, id === "berkah" ? undefined : SKILLS[id]?.color || "#ffd86b") : null;
   player.action = null;
   world = new THREE.Group();
   scene.add(world);
@@ -3935,13 +3935,15 @@ function applyBuff(id, lv, announce, dur, bonus) {
     player.safeT = Math.max(player.safeT || 0, b.t); b.hide = true;
     entities.forEach(e => { if (e.type === "monster" && e.target === "player") { e.target = null; e.state = "idle"; e.provoked = 0; } });
   }
-  b.fx = fx.aura(() => player.obj, sk.color || "#ffd86b"); sfx("buff");
+  b.fx = glowFor(id) ? fx.aura(() => player.obj, sk.color || "#ffd86b") : null; sfx("buff");
   player.buffs[id] = b;
   fx.sparkles(player.obj, sk.color || "#ffd86b", 18, 1.1);
   if (announce) log(`${b.name} aktif (${Math.round(b.t)}s).`, "sys");
   P.hp = Math.min(P.hp, derived().maxHp);
   updateHud(); renderOpenWindows();
 }
+// which buffs make the body glow: on a Hero only Two-Hand Quicken (red); other jobs keep their buffs' glows
+const glowFor = id => P?.job !== "hero" || id === "amukan_golok";
 function breakHide() { for (const [id, b] of Object.entries(player.buffs || {})) if (b.hide) { endBuff(id); player.safeT = 0; } }
 function endBuff(id, quiet) {
   const b = player.buffs[id];

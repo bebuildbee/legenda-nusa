@@ -25,30 +25,30 @@ const folds = (x, S, n = 9, a = 0.18) => {           // soft vertical folds
     g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, `rgba(0,0,0,${a})`); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(p - w, 0, w * 2, S); }
 };
 const T = {
-  sarong: () => canvasTex("sarong", (x, S) => {             // faded checks, worn and patched
-    x.fillStyle = "#6e5c3c"; x.fillRect(0, 0, S, S);
+  sarong: (C = {}) => canvasTex("sarong" + (C.main || ""), (x, S) => {             // faded checks, worn and patched
+    x.fillStyle = C.main || "#6e5c3c"; x.fillRect(0, 0, S, S);
     for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "rgba(40,30,20,.35)" : "rgba(200,180,130,.22)"; x.fillRect(i * 32, 0, 14, S); x.fillRect(0, i * 32, S, 14); }
-    x.fillStyle = "rgba(120,40,30,.28)"; for (let i = 0; i < 8; i++) { x.fillRect(i * 32 + 20, 0, 4, S); x.fillRect(0, i * 32 + 20, S, 4); }
+    x.fillStyle = C.accent ? C.accent + "70" : "rgba(120,40,30,.28)"; for (let i = 0; i < 8; i++) { x.fillRect(i * 32 + 20, 0, 4, S); x.fillRect(0, i * 32 + 20, S, 4); }
     noise(x, S, 0.18); folds(x, S, 7, 0.16);
   }, 2, 2),
-  cotton: () => canvasTex("cotton", (x, S) => {             // plain cream cotton, two woven stripes and a fringe band at the hem
-    x.fillStyle = "#e9dfc8"; x.fillRect(0, 0, S, S); noise(x, S, 0.07); folds(x, S, 8, 0.14);
-    x.fillStyle = "#b5583a"; x.fillRect(0, S - 30, S, 7); x.fillRect(0, S - 18, S, 3);
-    x.fillStyle = "#7a8a5a"; x.fillRect(0, S - 12, S, 4);
+  cotton: (C = {}) => canvasTex("cotton" + (C.main || ""), (x, S) => {             // plain cotton, two woven stripes and a fringe band at the hem
+    x.fillStyle = C.light || "#e9dfc8"; x.fillRect(0, 0, S, S); noise(x, S, 0.07); folds(x, S, 8, 0.14);
+    x.fillStyle = C.main || "#b5583a"; x.fillRect(0, S - 30, S, 7); x.fillRect(0, S - 18, S, 3);
+    x.fillStyle = C.accent || "#7a8a5a"; x.fillRect(0, S - 12, S, 4);
   }, 1, 1),
-  batik: () => { const t = batikTex("parang", "#5a3820", "#c8954e", "#e8c88a").clone(); t.needsUpdate = true; t.repeat.set(1.4, 1.6); return t; },
-  pendekar: () => canvasTex("pendekar", (x, S) => {         // dark wool with a faint diamond weave
-    x.fillStyle = "#2c2a2e"; x.fillRect(0, 0, S, S);
+  batik: (C = {}) => { const t = batikTex("parang", C.main || "#5a3820", C.light || "#c8954e", C.trim || "#e8c88a").clone(); t.needsUpdate = true; t.repeat.set(1.4, 1.6); return t; },
+  pendekar: (C = {}) => canvasTex("pendekar" + (C.main || ""), (x, S) => {         // dark wool with a faint diamond weave
+    x.fillStyle = C.main ? C.dark : "#2c2a2e"; x.fillRect(0, 0, S, S);
     x.strokeStyle = "rgba(255,255,255,.05)"; x.lineWidth = 2;
     for (let i = -S; i < S * 2; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + S, S); x.stroke(); x.beginPath(); x.moveTo(i, S); x.lineTo(i + S, 0); x.stroke(); }
     noise(x, S, 0.08); folds(x, S, 7, 0.28);
   }, 2, 2),
-  gajah: () => canvasTex("gajah", (x, S) => {               // slate mantle, a gold band of tumpal triangles above the hem
-    x.fillStyle = "#4e5258"; x.fillRect(0, 0, S, S); noise(x, S, 0.1); folds(x, S, 7, 0.22);
+  gajah: (C = {}) => canvasTex("gajah" + (C.main || ""), (x, S) => {               // slate mantle, a gold band of tumpal triangles above the hem
+    x.fillStyle = C.main || "#4e5258"; x.fillRect(0, 0, S, S); noise(x, S, 0.1); folds(x, S, 7, 0.22);
     const y0 = S - 62; x.fillStyle = "#2e3034"; x.fillRect(0, y0, S, 46);
-    x.fillStyle = "#c9a24a"; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * 32, y0 + 44); x.lineTo(i * 32 + 16, y0 + 6); x.lineTo(i * 32 + 32, y0 + 44); x.closePath(); x.fill(); }
+    x.fillStyle = C.trim || "#c9a24a"; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * 32, y0 + 44); x.lineTo(i * 32 + 16, y0 + 6); x.lineTo(i * 32 + 32, y0 + 44); x.closePath(); x.fill(); }
     x.fillStyle = "#2e3034"; for (let i = 0; i < 8; i++) { x.beginPath(); x.moveTo(i * 32 + 8, y0 + 44); x.lineTo(i * 32 + 16, y0 + 24); x.lineTo(i * 32 + 24, y0 + 44); x.closePath(); x.fill(); }
-    x.fillStyle = "#c9a24a"; x.fillRect(0, y0 - 4, S, 4); x.fillRect(0, y0 + 46, S, 4);
+    x.fillStyle = C.trim || "#c9a24a"; x.fillRect(0, y0 - 4, S, 4); x.fillRect(0, y0 + 46, S, 4);
   }, 2, 1),
   strands: (base, dark, key) => canvasTex("strands" + key, (x, S) => {   // hair / fur: long streaks
     x.fillStyle = base; x.fillRect(0, 0, S, S);
@@ -56,8 +56,8 @@ const T = {
       x.beginPath(); x.moveTo(px, 0); x.bezierCurveTo(px + 6, S * 0.3, px - 6, S * 0.6, px + (Math.random() - 0.5) * 12, S); x.stroke(); }
     x.globalAlpha = 1;
   }, 3, 1),
-  silk: () => canvasTex("silk", (x, S) => {                 // pale pink silk, lighter towards the hem, small gold flowers
-    const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, "#f0b8cc"); g.addColorStop(1, "#fbe6ee"); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  silk: (C = {}) => canvasTex("silk" + (C.main || ""), (x, S) => {                 // pale silk, lighter towards the hem, small gold flowers
+    const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, C.main ? C.light2 : "#f0b8cc"); g.addColorStop(1, C.main ? C.light : "#fbe6ee"); x.fillStyle = g; x.fillRect(0, 0, S, S);
     folds(x, S, 10, 0.1);
     x.fillStyle = "rgba(220,170,80,.7)"; for (let i = 0; i < 18; i++) { const px = hash(i) * S, py = hash(i + 40) * S * 0.8 + S * 0.15; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(px + Math.cos(k * 1.26) * 4, py + Math.sin(k * 1.26) * 4, 2.2, 0, TAU); x.fill(); } }
   }, 1.5, 1),
@@ -77,14 +77,18 @@ export const GARMENTS = {
   bulu_raja_mawas:  { tex: "mawas", len: 0.95, w: 1.12, flare: 0.18, fold: 0.018, hem: u => -0.1 * Math.pow(Math.abs(Math.sin(u * 27)), 2) * (0.5 + hash(Math.floor(u * 27))), kind: "hair", strands: ["#9a4e22", 9], collar: ["#7a3a18", 0.06] },
   selendang_bidadari: { tex: "silk", len: 1.15, w: 0.92, flare: 0.22, fold: 0.01, hem: u => 0.05 * Math.sin(u * TAU * 2), kind: "cloth", trim: "#e0b04a", op: 0.88, tails: "#f6cddc" },
 };
-const texOf = G => G.tex === "rangda" ? T.strands("#ece8de", "rgba(120,110,100,.5)", "r") : G.tex === "mawas" ? T.strands("#9a4e22", "rgba(60,25,10,.6)", "m") : T[G.tex]();
+// C: the player's dye colours (main, dark, accent, light, trim) or {} for the garment's own colours
+const texOf = (G, C) => G.tex === "rangda" ? T.strands(C.light || "#ece8de", "rgba(120,110,100,.5)", "r" + (C.light || "")) : G.tex === "mawas" ? T.strands(C.main || "#9a4e22", "rgba(60,25,10,.6)", "m" + (C.main || "")) : T[G.tex](C);
 
 // build the garment on the character's spine; h: { part, toon } from the body builder; top: torso top height
-export function garmentCape(id, J, h, top) {
-  const G = GARMENTS[id]; if (!G) return false;
+export function garmentCape(id, J, h, top, dye = null) {
+  const G0 = GARMENTS[id]; if (!G0) return false;
+  // with a tailor dye the garment takes the player's colours: cloth in the main colour, trims and clasps in the accent
+  const C = dye ? { ...dye, light2: "#" + new THREE.Color(dye.light).lerp(new THREE.Color(dye.main), 0.35).getHexString() } : {};
+  const G = dye ? { ...G0, trim: G0.trim && dye.accent, clasp: G0.clasp && dye.trim, tails: G0.tails && dye.light, collar: G0.collar && [G0.kind === "hair" ? dye.dark : dye.trim, G0.collar[1]], strands: G0.strands && [G0.tex === "rangda" ? dye.light : dye.main, G0.strands[1]] } : G0;
   const { part, toon } = h;
   const base = toon("#ffffff", { kind: G.kind === "hair" ? "hair" : "cloth", side: THREE.DoubleSide });
-  const mat = base.clone(); mat.map = texOf(G); mat.onBeforeCompile = base.onBeforeCompile; mat.customProgramCacheKey = () => "paint"; mat.userData = { ...base.userData };
+  const mat = base.clone(); mat.map = texOf(G, C); mat.onBeforeCompile = base.onBeforeCompile; mat.customProgramCacheKey = () => "paint"; mat.userData = { ...base.userData };
   if (G.op) { mat.transparent = true; mat.opacity = G.op; mat.depthWrite = true; }
   const hem = G.hem || (() => 0);
   // the cape: hangs from the shoulders round the back, widening and standing off the back towards the hem

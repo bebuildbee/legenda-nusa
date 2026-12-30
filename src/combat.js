@@ -334,23 +334,45 @@ export function createCombatFx(scene) {
     });
   }
 
-  // soft gold glow while Blessing lasts (removed by the caller)
-  // obj may be a function returning the current object (the player's model is rebuilt when gear or riding changes)
+  // a buff glow on the body itself: every part of the character lights up along its edges in the buff's colour
+  // and pulses (a rim glow drawn over the body, sharing the body's own shapes). target may be a function that
+  // returns the current object (the player's model is rebuilt when gear or riding changes).
+  const glowMats = new Map();
+  const glowMat = color => {
+    if (!glowMats.has(color)) glowMats.set(color, new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uPulse: { value: 1 } },
+      vertexShader: `varying vec3 vN; varying vec3 vV;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uPulse; varying vec3 vN; varying vec3 vV;
+        void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+          gl_FragColor = vec4(uColor * (0.1 + 1.35 * f) * uPulse, 1.0); }`,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth,
+    }));
+    return glowMats.get(color);
+  };
   function aura(target, color = "#ffd86b") {
     const objOf = typeof target === "function" ? target : () => target;
-    const glow = new THREE.Mesh(new THREE.SphereGeometry(1.0, 16, 12), basic(color, 0.18, { side: THREE.BackSide }));
-    scene.add(glow);
-    let alive = true, t = 0;
+    const mat = glowMat(color);
+    let on = null, kids = [], alive = true, t = 0;
+    const attach = obj => {
+      kids.forEach(k => k.parent && k.parent.remove(k)); kids = [];
+      on = obj; if (!obj) return;
+      obj.traverse(m => {
+        if (!m.isMesh || m.userData.noFlash || m.userData.glowKid || m.userData.mountPart || m.material?.isMeshBasicMaterial || m.isSprite) return;
+        const g = new THREE.Mesh(m.geometry, mat); g.userData.glowKid = true; g.userData.noFlash = true; g.raycast = () => {}; g.renderOrder = 3;
+        kids.push(g);
+      });
+      let i = 0; obj.traverse(m => { if (m.isMesh && !m.userData.noFlash && !m.userData.glowKid && !m.userData.mountPart && !m.material?.isMeshBasicMaterial && !m.isSprite) { const g = kids[i++]; if (g) m.add(g); } });
+    };
     const e = add({
       update(dt) {
         t += dt;
-        const obj = objOf(); if (!obj) return alive;
-        glow.position.set(obj.position.x, obj.position.y + 1.1, obj.position.z);
-        glow.scale.set(0.9, 1.35 + Math.sin(t * 3) * 0.05, 0.9);
-        glow.material.opacity = 0.14 + Math.sin(t * 3) * 0.05;
+        const obj = objOf();
+        if (obj !== on) attach(obj);
+        mat.uniforms.uPulse.value = 0.75 + 0.25 * Math.sin(t * 4);
         return alive;
       },
-      dispose() { scene.remove(glow); },
+      dispose() { kids.forEach(k => k.parent && k.parent.remove(k)); kids = []; },
     });
     e.stop = () => { alive = false; };
     return e;

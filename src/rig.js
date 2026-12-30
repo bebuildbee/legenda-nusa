@@ -241,7 +241,7 @@ export function character(o = {}) {
     sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
     J.lEl.add(sh);
   }
-  if (o.garment && garmentCape(o.garment, J, { part, toon }, top)) { /* each garment has its own cape (garments.js) */ }
+  if (o.garment && garmentCape(o.garment, J, { part, toon }, top, o.outfit && (o.dye || 0) > 0 ? palette(o.outfit, o.dye) : null)) { /* each garment has its own cape (garments.js) */ }
   else if (o.cape) {
     const cp = part(new THREE.CylinderGeometry(0.2, 0.32, 0.75, 16, 1, true, Math.PI * 0.62, Math.PI * 0.76), toon(o.cape, { side: THREE.DoubleSide }), 0, top - 0.4, -0.02, 0);
     J.spine.add(cp);

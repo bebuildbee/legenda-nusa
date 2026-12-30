@@ -129,7 +129,7 @@ export const SKILLS2 = {
   lemparan_tombak: sk("hero", "Lemparan Tombak", "Spear Boomerang", "🎯", 5, { kind: "bolt", target: true, range: 9, sp: () => 10, mult: R(1.5, 0.5),
                   hits: () => 1, proj: "spear", color: "#cfd6dd", anim: "spearthrust", desc: lv => `Throw your spear: ${150 + 50 * lv}% damage at range.` }),
   amukan_golok: sk("hero", "Amukan Golok", "Two-Hand Quicken", "⚔️", 10, { kind: "buff", target: false, sp: R(13, 1), dur: R(30, 30),
-                  buff: lv => ({ aspd: 10 + 2 * lv, crit: 2 }), anim: "pray", color: "#ff6a3d", desc: lv => `Attack speed +${10 + 2 * lv}% for ${30 + 30 * lv}s.` }),
+                  buff: lv => ({ aspd: 10 + 2 * lv, crit: 2 }), anim: "pray", color: "#ff3020", desc: lv => `Attack speed +${10 + 2 * lv}% for ${30 + 30 * lv}s.` }),
   // ---- Ksatria ----
   hantaman_tameng: sk("knight", "Hantaman Tameng", "Shield Charge", "🛡️", 5, { kind: "hit", target: true, range: 1.8, sp: () => 10, mult: R(1.2, 0.2),
                   stun: lv => 1 + lv * 0.4, anim: "shieldbash", color: "#ffe9a0", desc: lv => `Bash with your shield: ${120 + 20 * lv}% damage, stun ${(1 + lv * 0.4).toFixed(1)}s.` }),
