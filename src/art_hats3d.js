@@ -7,16 +7,37 @@ import { ITEMS } from "./data.js";
 // per item: width on the head (in head radii), height of its bottom edge, how far forward, and a tilt (radians, + leans back)
 // per item, in head radii (tuned in hatstudio.html): w = width, x = sideways, ry = turn, y = height of its bottom edge (face items: of its middle), z = forward shift
 // (face items: where its front sits), t = tilt (+ leans back), sy = vertical stretch, face = worn on the face
-const H = (w, y, z = 0, t = 0, sy = 1) => ({ w, y, z, t, sy }), FC = (w, y, z, sy = 1) => ({ w, y, z, t: 0, sy, face: true });
 export const HAT3D = {
-  blangkon: H(2.25, -0.05, -0.05), hat_alchemist: H(2.3, 0.0), hat_bard: H(2.6, 0.05, -0.05, 0.1), hat_hero: H(2.3, -0.12, 0.02),
-  hat_hunter: H(2.45, -0.3, -0.02), hat_monk: H(2.3, -0.75), hat_rogue: H(2.55, -0.95, -0.05), hat_wizard: H(3.1, 0.12, -0.05, 0.1),
-  hat_knight: H(2.6, -1.15, 0.03), helm_prajurit: H(2.5, -0.75), helm_proyek: H(2.5, 0.28, 0.02), ikat_kepala_ninja: H(2.3, -0.7),
-  ikat_kepala: H(2.3, -0.25), kacamata_bundar: FC(2.0, -0.16, 1.08), kacamata_hati: FC(2.1, -0.16, 1.08), mahkota_bunga: H(2.4, 0.35, 0, 0.1, 0.45),
-  masker_kain: FC(1.5, -0.55, 1.1), masker_rubah: FC(2.6, 0.2, 1.12), peci: H(2.15, 0.42, -0.02, 0.05, 0.7), hat_blacksmith: H(2.2, 0.4, -0.02, 0.05, 0.75),
-  permen_lolipop: FC(0.6, -0.85, 1.15), topi_bajak_laut: H(2.6, -0.75, 0, 0.05), topi_fedora: H(2.7, 0.15, 0, 0.05), topi_koboi_pasar: H(2.8, 0.22, 0, 0.05),
-  topi_koki: H(2.3, 0.4, -0.05, 0.08), topi_penyihir: H(3.1, 0.35, -0.05, 0.08), topi_tinggi_begu: H(1.9, 0.3, -0.05, 0.05), tusuk_gigi: FC(1.15, -0.52, 1.3),
-  tusuk_sate: FC(1.3, -0.5, 1.4), udeng_bali: H(2.3, 0.12, -0.05),
+  blangkon: { w: 2.25, y: -0.41, z: -0.05, sy: 1 },
+  hat_alchemist: { w: 2.5, y: -0.75, z: -0.08, sy: 0.9 },
+  hat_bard: { w: 2.75, y: -0.25, z: 0.01, t: 0.1, sy: 1 },
+  hat_blacksmith: { w: 2.4, y: 0.03, z: -0.02, t: 0.16, sy: 0.83 },
+  hat_hero: { w: 2.24, y: -0.86, z: 0.02, sy: 1 },
+  hat_hunter: { w: 2.93, y: -0.58, z: -0.02, t: 0.12, ry: -0.07, sy: 0.69 },
+  hat_knight: { w: 2.1, y: -0.83, z: 0.09, t: -0.23, sy: 0.71 },
+  hat_monk: { w: 2.47, y: -0.97, z: 0, sy: 0.81 },
+  hat_rogue: { w: 2.55, y: -1.5, z: -0.05, sy: 1.1 },
+  hat_wizard: { w: 3.1, y: 0.07, z: -0.05, t: 0.08, sy: 1 },
+  helm_prajurit: { w: 2.5, y: -1.17, z: 0, sy: 1 },
+  helm_proyek: { w: 2.6, y: -0.47, z: 0.02, t: 0.45, sy: 0.83 },
+  ikat_kepala: { w: 2.47, y: -1.04, z: 0.15, t: 0.39, sy: 1 },
+  ikat_kepala_ninja: { w: 2.69, y: -1, z: 0, sy: 0.72 },
+  kacamata_bundar: { w: 2, y: -0.05, z: 1.08, sy: 1, face: true },
+  kacamata_hati: { w: 2.1, y: -0.05, z: 1.08, sy: 1, face: true },
+  mahkota_bunga: { w: 2.4, y: 0, z: 0, t: 0.1, sy: 0.3 },
+  masker_kain: { w: 1.78, y: -0.32, z: 1.09, t: -0.28, ry: -0.02, sy: 0.49, face: true },
+  masker_rubah: { w: 2.15, y: 0.36, z: 1.33, t: -0.18, sy: 0.98, face: true },
+  peci: { w: 2.4, y: -0.03, z: -0.02, t: 0.16, sy: 0.83 },
+  permen_lolipop: { w: 0.6, y: -1.15, z: 0.6, t: 0.42, sy: 0.71, face: true },
+  topi_bajak_laut: { w: 3.13, y: -1.13, z: -0.15, t: 0.05, sy: 0.84 },
+  topi_fedora: { w: 2.7, y: -0.24, z: 0, t: 0.05, sy: 1 },
+  topi_koboi_pasar: { w: 2.8, y: -0.26, z: 0, t: 0.05, sy: 1 },
+  topi_koki: { w: 2.52, y: 0.39, z: -0.22, t: 0.08, sy: 1 },
+  topi_penyihir: { w: 3.1, y: 0.07, z: -0.05, t: 0.08, sy: 1 },
+  topi_tinggi_begu: { w: 1.9, y: 0.25, z: -0.05, t: 0.05, sy: 0.75 },
+  tusuk_gigi: { w: 1.15, y: -0.52, z: 1.18, sy: 1, face: true },
+  tusuk_sate: { w: 1.3, y: -0.5, z: 1.13, ry: 0.09, sy: 1, face: true },
+  udeng_bali: { w: 2.3, y: 0.12, z: -0.05, sy: 0.49 },
 };
 // the rig is given a headgear kind (ITEMS[id].hat); this finds the item it was drawn for
 const KBASE = { blangkon: "blangkon", peci: "peci", ikat_kepala: "bandana" };
