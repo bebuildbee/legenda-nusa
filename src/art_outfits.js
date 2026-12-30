@@ -29,7 +29,7 @@ function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
   const key = job + gender + box.min.toArray() + box.max.toArray() + xf.elements.map(v => v.toFixed(4));
   if (matCache.has(key)) return matCache.get(key);
   const main = new THREE.Color("#d8c8b0");
-  const U = { tF: { value: tex(`${job}_${gender}_torso_front`) }, tB: { value: tex(`${job}_${gender}_torso_back`) }, uMin: { value: box.min.clone() }, uSize: { value: box.getSize(new THREE.Vector3()) }, uMain: { value: main }, uXf: { value: xf.clone() } };
+  const U = { tF: { value: tex(`${job}_${gender}_torso_front`) }, tB: { value: tex(`${job}_${gender}_torso_back`) }, uMin: { value: box.min.clone() }, uSize: { value: box.getSize(new THREE.Vector3()) }, uMain: { value: main }, tS: { value: tex(`${job}_sleeve`, [2, 1]) }, uXf: { value: xf.clone() } };
   const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => mainColour(img, main); img.src = BASE + `art/outfits/${job}_${gender}_torso_front.webp`;
   const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: SOFT });
   m.userData.kind = "cloth";
@@ -37,12 +37,16 @@ function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
     paintShader.call(m, sh);
     Object.assign(sh.uniforms, U);
     sh.vertexShader = "varying vec3 vLP; varying vec3 vLN; uniform mat4 uXf;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLP = (uXf * vec4(position, 1.0)).xyz; vLN = mat3(uXf) * normal;");
-    sh.fragmentShader = "varying vec3 vLP; varying vec3 vLN; uniform sampler2D tF, tB; uniform vec3 uMin, uSize, uMain;\n" +
+    sh.fragmentShader = "varying vec3 vLP; varying vec3 vLN; uniform sampler2D tF, tB, tS; uniform vec3 uMin, uSize, uMain;\n" +
       sh.fragmentShader.replace("#include <map_fragment>", `
         vec2 q = (vLP.xy - uMin.xy) / uSize.xy;
+        vec3 cloth = texture2D(tS, vec2(vLP.x * 4.0 + vLP.z * 2.0, vLP.y * 4.0)).rgb;   // past the painting's edge (shoulder tops): the shirt cloth
+        // the body curves away near the neck and shoulders, so the top of the painting (collar, neckerchief) is
+        // stretched further down the front, where it can be seen, instead of being squeezed onto the shoulder slope
+        q.y = 1.0 - pow(clamp(1.0 - q.y, 0.0, 1.0), 1.45);
         vec4 cF = texture2D(tF, vec2(q.x, q.y)), cB = texture2D(tB, vec2(1.0 - q.x, q.y));
         float wF = smoothstep(-0.35, 0.35, normalize(vLN).z);
-        vec3 f = mix(uMain, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = mix(uMain, cB.rgb, smoothstep(0.2, 0.8, cB.a));
+        vec3 f = mix(cloth, cF.rgb, smoothstep(0.2, 0.8, cF.a)), b = mix(cloth, cB.rgb, smoothstep(0.2, 0.8, cB.a));
         diffuseColor.rgb *= mix(b, f, wF);`);
   };
   m.customProgramCacheKey = () => "paint-torso";
@@ -63,6 +67,6 @@ export function applyOutfitArt(root, torso, job, female, C) {
   root.traverse(o => {
     if (!o.isMesh || o === torso || o.userData.painted || !o.material?.color || o.material.type !== "MeshToonMaterial" || o.userData.mountPart) return;
     const h = o.material.color.getHex(), s = swap.find(([c]) => c === h);
-    if (s && A.tiles.includes(s[1])) o.material = tileMat(`${job}_${s[1]}`, s[2], o.material.side, s[1] === "female_skirt" ? [3, 1] : [2, 1]);
+    if (s && A.tiles.includes(s[1])) o.material = tileMat(`${job}_${s[1]}`, s[2], o.material.side, s[1] === "female_skirt" ? [3, 1] : s[1] === "gloves" ? [5, 3] : [2, 1]);   // gloves are small: a finer leather grain
   });
 }
