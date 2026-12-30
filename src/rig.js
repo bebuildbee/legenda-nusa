@@ -755,10 +755,12 @@ export const ACTIONS = {
              lHip: [-0.1, 0, -0.2], rHip: [0.1, 0, 0.2], lKn: [0.15, 0, 0], rKn: [0.15, 0, 0], y: 0.01 + tr * 0.5 };
   },
   // Pemburu
-  draw: k => {
-    const raise = ease(Math.min(1, k / 0.22)), pull = ease(Math.min(1, Math.max(0, (k - 0.15) / 0.5))), rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
-    return { lSh: [lerp(-1.1, -1.57, raise), 0, lerp(-0.35, 0, raise)], lEl: [lerp(-0.15, 0, raise), 0, 0],
-             rSh: [lerp(-0.35, -1.6, raise), lerp(0, 0.3, pull), lerp(0.2, 0.15, pull)], rEl: [lerp(-1.1, -2.4, pull) + rel * 1.6, 0, 0],
+  draw: k => {             // archer: both hands go straight up to the bow (no reaching for an arrow), the string is drawn back
+                            // along the arrow's line to the cheek, a short hold, then the release springs the hand back past the ear
+    const raise = ease(Math.min(1, k / 0.15)), pull = ease(Math.min(1, Math.max(0, (k - 0.12) / 0.5))), rel = k > 0.72 ? ease((k - 0.72) / 0.28) : 0;
+    return { lSh: [lerp(-1.2, -1.57, raise), 0, lerp(-0.5, -0.78, raise)], lEl: [lerp(-0.2, 0, raise), 0, 0],       // bow arm swung half way back to the side
+             rSh: [lerp(-1.2, -1.6, raise), 0, lerp(-0.6, -0.72, raise) * (1 - pull) + 0.12 * pull + rel * 0.3],
+             rEl: [lerp(-0.4, -0.2, raise) * (1 - pull) - 2.35 * pull + rel * 0.55, 0, 0],
              spine: [0.03, -0.55, 0], head: [0, 0.62, 0], hips: [0, -0.4, 0],
              lHip: [-0.35, 0, -0.22], lKn: [0.35, 0, 0], rHip: [0.3, 0, 0.22], rKn: [0.3, 0, 0], y: -0.05 };
   },
