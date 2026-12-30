@@ -4628,3 +4628,27 @@ function systemsTick(dt) {
 
 // test hooks (only with ?debug in the address)
 if (location.search.includes("debug")) window.__ln = { get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+
+// ---------- new version notice: GitHub Pages carries version.json; 2 minutes after an update is uploaded, a button at the top offers a reload
+(() => {
+  const mine = window.LN_BUILD;
+  if (!mine) return;                                   // the unbundled dev page has no build number
+  let shown = false;
+  const check = async () => {
+    if (shown) return;
+    try {
+      const r = await fetch(`https://bebuildbee.github.io/legenda-nusa/version.json?_=${Date.now()}`, { cache: "no-store" });
+      const v = await r.json();
+      if (!(v.build > mine) || Date.now() / 1000 < (v.t || v.build) + 120) return;
+      shown = true;
+      const b = document.createElement("button");
+      b.id = "updateBtn";
+      b.innerHTML = `<span data-id="Update baru tersedia! Ketuk untuk memuat ulang" data-en="New update available! Tap to reload">Update baru tersedia! Ketuk untuk memuat ulang</span>`;
+      b.onclick = () => { try { save(); } catch {} location.reload(); };
+      document.body.appendChild(b);
+    } catch {}
+  };
+  setTimeout(check, 20000);
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+})();

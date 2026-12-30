@@ -527,3 +527,8 @@ body.titling #statusBar, body.titling #statusTip { display: none !important; }
 /* 18 colour swatches: two neat rows of 9 */
 .swatches.sw18 { display: grid; grid-template-columns: repeat(9, 22px); gap: 5px; justify-content: end; }
 .swatches.sw18 .sw { width: 22px; height: 22px; margin: 0; }
+#updateBtn { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9000; padding: 9px 18px; border-radius: 22px;
+  border: 2px solid #f2d27a; background: linear-gradient(#e0a838, #b8761e); color: #fff; font: 600 14px/1.2 inherit; font-family: inherit; text-shadow: 0 1px 2px #0008;
+  box-shadow: 0 4px 14px #0007; cursor: pointer; animation: updPop .4s ease-out, updPulse 2s ease-in-out .4s infinite; }
+@keyframes updPop { from { transform: translate(-50%, -40px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@keyframes updPulse { 50% { box-shadow: 0 4px 22px #f2c24aaa; } }

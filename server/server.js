@@ -3,6 +3,7 @@
 // (monsters, loot, other players, chat, parties and dungeon instances).
 //   node server.js        (or double-click start-server.bat on Windows)
 import http from "node:http";
+import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -30,13 +31,31 @@ const validName = u => typeof u === "string" && /^[A-Za-z0-9_]{3,16}$/.test(u);
 const key = u => u.toLowerCase();
 const saveFile = u => path.join(SAVES, key(u) + ".json");
 
+// ------------------------------------------------------------------ the game page, fetched from GitHub Pages (kept for a minute)
+const PAGES_URL = "https://bebuildbee.github.io/legenda-nusa/index.html";
+let pageCache = { at: 0, html: null };
+function latestPage(done) {
+  if (pageCache.html && Date.now() - pageCache.at < 60000) return done(pageCache.html);
+  let finished = false;
+  const finish = html => { if (finished) return; finished = true; if (html) pageCache = { at: Date.now(), html }; done(html || pageCache.html); };
+  const req = https.get(PAGES_URL + "?t=" + Date.now(), { headers: { "Cache-Control": "no-cache" } }, r => {
+    if (r.statusCode !== 200) { r.resume(); return finish(null); }
+    const parts = []; r.on("data", d => parts.push(d)); r.on("end", () => { const html = Buffer.concat(parts).toString("utf8"); finish(html.includes("<canvas") ? html : null); });
+  });
+  req.on("error", () => finish(null)); req.setTimeout(6000, () => { req.destroy(); finish(null); });
+}
+
 // ------------------------------------------------------------------ http: the game page + health check
 const server = http.createServer((req, res) => {
   const url = req.url.split("?")[0];
   if (url === "/" || url === "/index.html") {
-    if (!GAME_PAGE) { res.writeHead(404); return res.end("index.html not found next to the server folder"); }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
-    return fs.createReadStream(GAME_PAGE).pipe(res);
+    // the newest game page from GitHub Pages (so game updates reach players without updating this laptop); this folder's copy if GitHub can't be reached
+    return latestPage(page => {
+      if (page) { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); return res.end(page); }
+      if (!GAME_PAGE) { res.writeHead(404); return res.end("index.html not found next to the server folder"); }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+      fs.createReadStream(GAME_PAGE).pipe(res);
+    });
   }
   const files = { "/manifest.webmanifest": "application/manifest+json", "/icon-180.png": "image/png", "/icon-192.png": "image/png", "/icon-512.png": "image/png" };
   if (files[url]) {
