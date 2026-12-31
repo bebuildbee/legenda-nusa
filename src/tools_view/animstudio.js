@@ -4,7 +4,9 @@ import * as THREE from "../lib/three.min.js";
 import { character, defaultLook, animateRig, ACTIONS, JOINTS, IDLE_LOOP } from "../rig.js";
 import { ANIM_TWEAKS } from "../anim_tweaks.js";
 import { ART } from "../art_weapons.js";
-import { ITEMS, JOBS } from "../data.js";
+import { ITEMS, JOBS, SKILLS } from "../data.js";
+import { SIT_STYLE } from "../rig.js";
+import { STYLE_ANIMS, SKILL_ANIMS } from "./job_anims.js";
 const $ = id => document.getElementById(id);
 // ---------- scene ----------
 const view = $("view"), renderer = new THREE.WebGLRenderer({ antialias: true, canvas: view });
@@ -48,10 +50,28 @@ function rebuild() {
 }
 const style = () => styleSel || (isStance() ? clip.slice(7) : styleOf(job, weapon));
 // ---------- ui ----------
+// the animations the picked job actually plays: its idle, its attack styles (basic attack + stance) and its skills'
+let showAll = false;
+function jobClips(j) {
+  const J = JOBS[j] || JOBS.novice, chain = [j, J.from, J.from && JOBS[J.from]?.from, "novice"].filter(Boolean), why = {};
+  const add = (c, w) => { if (!CLIPS.includes(c)) return; (why[c] ||= []).includes(w) || why[c].push(w); };
+  const kind = SIT_STYLE[j]; add("idle:" + (IDLES[kind] ? kind : "novice"), "standing");
+  const styles = new Set([J.style || "none", ...Object.values(J.styleBy || {})]);
+  for (const st of styles) { for (const a of STYLE_ANIMS[st] || []) add("action:" + a, "basic attack"); add("stance:" + st, "fighting stance"); }
+  for (const [id, sk] of Object.entries(SKILLS)) {
+    if (!chain.includes(sk.job) || sk.passive) continue;
+    const list = SKILL_ANIMS[id] || [sk.cast ? "cast" : null, sk.anim || (sk.target ? "swing" : "pray")].filter(Boolean);
+    for (const a of list) add("action:" + a, sk.en || sk.name);
+  }
+  return why;
+}
 function fillSelects() {
-  $("clip").innerHTML = `<optgroup label="Standing idle (loops every ${IDLE_LOOP} s)">${CLIPS.filter(c => c.startsWith("idle:")).map(c => `<option value="${c}">idle: ${IDLES[c.slice(5)]}</option>`).join("")}</optgroup>
-    <optgroup label="Attacks and skills">${CLIPS.filter(c => c.startsWith("action:")).map(c => `<option value="${c}">${c.slice(7)}</option>`).join("")}</optgroup>
-    <optgroup label="Fighting stances">${CLIPS.filter(c => c.startsWith("stance:")).map(c => `<option value="${c}">stance: ${c.slice(7)}</option>`).join("")}</optgroup>`;
+  const why = showAll ? null : jobClips(job), list = showAll ? CLIPS : CLIPS.filter(c => why[c]);
+  if (!list.includes(clip)) clip = list[0];
+  const lbl = (c, base) => base + (why ? ` (${why[c].slice(0, 3).join(", ")}${why[c].length > 3 ? ", ..." : ""})` : "");
+  $("clip").innerHTML = `<optgroup label="Standing idle (loops every ${IDLE_LOOP} s)">${list.filter(c => c.startsWith("idle:")).map(c => `<option value="${c}">${lbl(c, "idle: " + IDLES[c.slice(5)])}</option>`).join("")}</optgroup>
+    <optgroup label="Attacks and skills">${list.filter(c => c.startsWith("action:")).map(c => `<option value="${c}">${lbl(c, c.slice(7))}</option>`).join("")}</optgroup>
+    <optgroup label="Fighting stances">${list.filter(c => c.startsWith("stance:")).map(c => `<option value="${c}">${lbl(c, "stance: " + c.slice(7))}</option>`).join("")}</optgroup>`;
   $("clip").value = clip;
   $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].name || j}</option>`).join(""); $("job").value = job;
   $("weapon").innerHTML = `<option value="">(no weapon)</option>` + WEAPONS.map(w => `<option value="${w}">${ITEMS[w].wtypeEn || ITEMS[w].wtype}: ${ITEMS[w].name}</option>`).join(""); $("weapon").value = weapon;
@@ -89,12 +109,13 @@ function syncK() { $("k").value = k; $("kv").textContent = (k * 100).toFixed(0) 
 function renderCount() { const n = Object.keys(ANIM_TWEAKS).length; $("count").textContent = n ? `${n} animation${n > 1 ? "s" : ""} changed` : "No changes yet"; }
 function pickClip(c) {
   if (c.startsWith("idle:") && !clip.startsWith("idle:")) { prevDur = dur; }
-  if (c.startsWith("idle:")) { dur = IDLE_LOOP; job = IDLE_JOB[c.slice(5)]; weapon = ""; const was = clip; clip = c; fillSelects(); clip = was; rebuild(); }
+  if (c.startsWith("idle:")) { dur = IDLE_LOOP; if (showAll) job = IDLE_JOB[c.slice(5)]; weapon = ""; const was = clip; clip = c; fillSelects(); clip = was; rebuild(); }
   else if (clip.startsWith("idle:")) dur = prevDur;
   $("dur").value = dur; $("durv").textContent = dur.toFixed(2) + " s"; $("dur").disabled = c.startsWith("idle:");
   clip = c; selKey = -1; k = isStance() ? 0 : 0.5; if (isStance()) selKey = keys().length ? 0 : -1; syncK(); renderTimeline(); renderJoints(); renderSliders(); }
 $("clip").onchange = () => pickClip($("clip").value);
-$("job").onchange = () => { job = $("job").value; fillSelects(); rebuild(); };
+$("job").onchange = () => { job = $("job").value; const was = clip; fillSelects(); rebuild(); if (clip !== was) pickClip(clip); };
+$("showall").onchange = () => { showAll = $("showall").checked; const was = clip; fillSelects(); if (clip !== was) pickClip(clip); };
 $("weapon").onchange = () => { weapon = $("weapon").value; fillSelects(); rebuild(); };
 $("style").onchange = () => { styleSel = $("style").value; };
 $("gender").onclick = () => { gender = gender === "m" ? "f" : "m"; $("gender").textContent = gender === "m" ? "Male" : "Female"; rebuild(); };
