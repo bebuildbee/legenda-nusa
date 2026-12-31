@@ -146,14 +146,16 @@ function lookBlock(L, own, origCol) {
       ${own ? `<label class="inl"><input type="checkbox" id="lColOn" ${L.color ? "checked" : ""}> new colour</label>` : ""}<input type="color" id="lColor" value="${L.color || origCol || "#8a6a40"}" ${own && !L.color ? "disabled" : ""}>
       <label class="inl">Material <select id="lKind">${own ? `<option value="" ${!L.kind ? "selected" : ""}>(as it was)</option>` : ""}${KINDS.map(k => `<option ${k === L.kind ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
     <div class="slot"><span>Pattern picture${L.pattern ? `: <b>${L.pattern}</b>${hasPic ? "" : " (pick the file again to see it)"}` : ""}</span><label class="file">${L.pattern ? "Change" : "Choose picture"}<input type="file" accept="image/*" id="lPat"></label>${L.pattern ? `<button id="lPatX">✕</button>` : ""}</div>
-    ${L.pattern ? sliderRow("lk:prep", "Pattern repeats (bigger = smaller pattern)", 0.25, 12, L.prep || 2, 0.05) + `<div class="row"><label class="inl">Tint <input type="color" id="lTint" value="${L.ptint || "#ffffff"}"></label><button id="lTintX">no tint</button></div>` : ""}</div>`;
+    ${L.pattern ? sliderRow("lk:prep", "Pattern repeats (bigger = smaller pattern)", 0.25, 12, L.prep || 2, 0.05) + sliderRow("lk:prot", "Pattern turn (degrees)", -180, 180, L.prot || 0, 1) + `<div class="row"><button id="lRot90">Turn 90°</button><button id="lRot0">Straight</button></div>` + `<div class="row"><label class="inl">Tint <input type="color" id="lTint" value="${L.ptint || "#ffffff"}"></label><button id="lTintX">no tint</button></div>` : ""}</div>`;
 }
 function bindLook(L, upd, own) {
   const cOn = $("lColOn"); if (cOn) cOn.onchange = () => { if (cOn.checked) L.color = $("lColor").value; else delete L.color; $("lColor").disabled = !cOn.checked; upd(); };
   $("lColor").oninput = () => { L.color = $("lColor").value; upd(); };
   $("lKind").onchange = () => { const v = $("lKind").value; if (v) L.kind = v; else delete L.kind; upd(); };
   $("lPat").onchange = () => { const f = $("lPat").files[0]; if (!f) return; const n = pname(f); PATTERN_URLS[n] = URL.createObjectURL(f); patternFiles[n] = f.name; L.pattern = n; upd(); renderPieces(); };
-  const x = $("lPatX"); if (x) x.onclick = () => { delete L.pattern; delete L.prep; delete L.ptint; upd(); renderPieces(); };
+  const x = $("lPatX"); if (x) x.onclick = () => { delete L.pattern; delete L.prep; delete L.ptint; delete L.prot; upd(); renderPieces(); };
+  const r9 = $("lRot90"); if (r9) r9.onclick = () => { let v = ((L.prot || 0) + 90 + 180) % 360 - 180; if (v) L.prot = v; else delete L.prot; upd(); renderPieces(); };
+  const r0 = $("lRot0"); if (r0) r0.onclick = () => { delete L.prot; upd(); renderPieces(); };
   const t = $("lTint"); if (t) t.oninput = () => { L.ptint = t.value; upd(); };
   const tx = $("lTintX"); if (tx) tx.onclick = () => { delete L.ptint; upd(); renderPieces(); };
 }
@@ -226,7 +228,7 @@ function bindRows(box) {
   box.querySelectorAll("input[type=number]").forEach(i => i.onchange = () => { box.querySelector(`[data-id="${i.dataset.n}"]`).value = i.value; apply(i.dataset.n, i.value); });
   box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
     const [g, k] = b.dataset.r.split(":");
-    const d = g === "lk" ? 2 : g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
+    const d = g === "lk" ? (k === "prot" ? 0 : 2) : g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
     apply(b.dataset.r, d); renderPieces();
   });
 }
