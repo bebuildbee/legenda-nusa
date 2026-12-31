@@ -2,6 +2,30 @@
 // resized and reshaped freely: a plate whose top width goes to 0 becomes a triangle whose corners meet in one point.
 import * as THREE from "./lib/three.min.js";
 import { GEAR } from "./gear_data.js";
+import { SOFT, paintShader } from "./paint.js";
+// patterns: pictures in art/patterns/<name>.webp (from GitHub Pages when played through the laptop server);
+// PATTERN_URLS holds pictures picked in the Character Studio, by name, while it is open
+const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
+export const PATTERN_URLS = {};
+const pLoader = new THREE.TextureLoader(), pTex = new Map(), pMat = new Map();
+function patternMat(name, kind, side, rep, tint) {
+  const key = [name, kind, side, rep, tint, PATTERN_URLS[name] || ""].join("|");
+  if (!pMat.has(key)) {
+    const url = PATTERN_URLS[name] || BASE + `art/patterns/${name}.webp`;
+    if (!pTex.has(url + rep)) { const t = pLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; pTex.set(url + rep, t); }
+    const m = new THREE.MeshToonMaterial({ color: tint || "#ffffff", map: pTex.get(url + rep), gradientMap: SOFT, side });
+    m.userData.kind = kind === "cloth" ? undefined : kind; m.onBeforeCompile = paintShader; m.customProgramCacheKey = () => "paint";
+    pMat.set(key, m);
+  }
+  return pMat.get(key);
+}
+// the look of a piece: a pattern picture, or a solid colour with a material (cloth, leather, metal, skin)
+function lookMat(h, L, orig) {
+  const side = orig?.side ?? THREE.DoubleSide, kind = L.kind || orig?.userData?.kind || "cloth";
+  if (L.pattern) return patternMat(L.pattern, kind, side, L.prep || 2, L.ptint);
+  const col = L.color || (orig?.color ? "#" + orig.color.getHexString() : "#8a6a40");
+  return h.toon(col, { kind: kind === "cloth" ? undefined : kind, side });
+}
 export const GEAR_JOINTS = ["spine", "neck", "head", "hips", "lSh", "rSh", "lEl", "rEl", "lHand", "rHand", "lHip", "rHip", "lKn", "rKn"];
 export const MIRROR = { lSh: "rSh", rSh: "lSh", lEl: "rEl", rEl: "lEl", lHand: "rHand", rHand: "lHand", lHip: "rHip", rHip: "lHip", lKn: "rKn", rKn: "lKn" };
 // shape settings for each kind of piece: [key, label, min, max, default]
@@ -86,13 +110,14 @@ export function applyGear(J, job, female, B, h, root) {
     if (c.pos) b.obj.position.copy(b.orig.p).add(new THREE.Vector3(...c.pos));
     if (c.rot) b.obj.rotation.set(b.orig.r.x + c.rot[0] * D2R, b.orig.r.y + c.rot[1] * D2R, b.orig.r.z + c.rot[2] * D2R);
     if (c.scale) b.obj.scale.set(b.orig.s.x * c.scale[0], b.orig.s.y * c.scale[1], b.orig.s.z * c.scale[2]);
+    if (c.color || c.kind || c.pattern) b.obj.traverse(o => { if (o.isMesh && o.material?.type === "MeshToonMaterial") o.material = lookMat(h, c, o.material); });
   }
   (E.add || []).forEach((pc, i) => buildPiece(J, pc, i, h));
 }
 export function buildPiece(J, pc, i, h) {
   const make = (joint, flip) => {
     const parent = J[joint]; if (!parent) return;
-    const geo = gearGeo(pc), mat = h.toon(pc.color || "#8a6a40", { kind: pc.kind === "cloth" ? undefined : pc.kind, side: THREE.DoubleSide });
+    const geo = gearGeo(pc), mat = lookMat(h, { color: pc.color || "#8a6a40", kind: pc.kind || "cloth", pattern: pc.pattern, prep: pc.prep, ptint: pc.ptint }, null);
     const m = h.part(geo, mat, 0, 0, 0, pc.outline === false ? 0 : 1.04);
     const ps = pc.pos || [0, 0, 0], rt = pc.rot || [0, 0, 0], sc = pc.scale || [1, 1, 1];
     m.position.set(flip ? -ps[0] : ps[0], ps[1], ps[2]);

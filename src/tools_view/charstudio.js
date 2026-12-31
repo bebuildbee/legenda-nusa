@@ -5,7 +5,7 @@ import { CHAR_TUNE } from "../char_tune.js";
 import { OUTFIT_ART, SLOTS, setOverride } from "../art_outfits.js";
 import { JOBS } from "../data.js";
 import { GEAR } from "../gear_data.js";
-import { TYPES, KINDS, GEAR_JOINTS } from "../gear.js";
+import { TYPES, KINDS, GEAR_JOINTS, PATTERN_URLS } from "../gear.js";
 import { SCULPT, SCULPT_DO } from "../anime.js";
 const $ = id => document.getElementById(id);
 const view = $("view"), renderer = new THREE.WebGLRenderer({ antialias: true, canvas: view });
@@ -129,11 +129,32 @@ function highlight() {
   helper = new THREE.Box3Helper(box, new THREE.Color("#ff3b30")); scene.add(helper);
 }
 const vec3Rows = (pre, label, v, lo, hi, st) => ["X (left / right)", "Y (up / down)", "Z (forward / back)"].map((ax, c) => sliderRow(`${pre}:${c}`, `${label} ${ax}`, lo, hi, v[c], st)).join("");
+function ownColour(id) { const b = char?.userData.builtins?.find(b => b.id === id); let m = null; b?.obj.traverse(q => { if (!m && q.isMesh && q.material?.color) m = q; }); return m ? "#" + m.material.color.getHexString() : "#888888"; }
 function ownName(b) {
   const m = b.obj.isMesh ? b.obj : b.obj.children.find(c => c.isMesh) || b.obj;
   const t = (m.geometry?.type || "Group").replace("Geometry", "").replace("Buffer", "");
   const col = m.material?.color ? "#" + m.material.color.getHexString() : "#999";
   return `<i class="sw" style="background:${col}"></i>${b.joint} ${b.id.split("#")[1]} <small>${t}</small>`;
+}
+// colour, material and pattern controls, shared by added pieces and the job's own ones
+const patternFiles = {};          // pattern name -> file name picked
+const pname = f => f.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "pattern";
+function lookBlock(L, own, origCol) {
+  const hasPic = L.pattern && PATTERN_URLS[L.pattern];
+  return `<div class="look"><div class="row">
+      ${own ? `<label class="inl"><input type="checkbox" id="lColOn" ${L.color ? "checked" : ""}> new colour</label>` : ""}<input type="color" id="lColor" value="${L.color || origCol || "#8a6a40"}" ${own && !L.color ? "disabled" : ""}>
+      <label class="inl">Material <select id="lKind">${own ? `<option value="" ${!L.kind ? "selected" : ""}>(as it was)</option>` : ""}${KINDS.map(k => `<option ${k === L.kind ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
+    <div class="slot"><span>Pattern picture${L.pattern ? `: <b>${L.pattern}</b>${hasPic ? "" : " (pick the file again to see it)"}` : ""}</span><label class="file">${L.pattern ? "Change" : "Choose picture"}<input type="file" accept="image/*" id="lPat"></label>${L.pattern ? `<button id="lPatX">✕</button>` : ""}</div>
+    ${L.pattern ? sliderRow("lk:prep", "Pattern repeats (bigger = smaller pattern)", 0.25, 12, L.prep || 2, 0.05) + `<div class="row"><label class="inl">Tint <input type="color" id="lTint" value="${L.ptint || "#ffffff"}"></label><button id="lTintX">no tint</button></div>` : ""}</div>`;
+}
+function bindLook(L, upd, own) {
+  const cOn = $("lColOn"); if (cOn) cOn.onchange = () => { if (cOn.checked) L.color = $("lColor").value; else delete L.color; $("lColor").disabled = !cOn.checked; upd(); };
+  $("lColor").oninput = () => { L.color = $("lColor").value; upd(); };
+  $("lKind").onchange = () => { const v = $("lKind").value; if (v) L.kind = v; else delete L.kind; upd(); };
+  $("lPat").onchange = () => { const f = $("lPat").files[0]; if (!f) return; const n = pname(f); PATTERN_URLS[n] = URL.createObjectURL(f); patternFiles[n] = f.name; L.pattern = n; upd(); renderPieces(); };
+  const x = $("lPatX"); if (x) x.onclick = () => { delete L.pattern; delete L.prep; delete L.ptint; upd(); renderPieces(); };
+  const t = $("lTint"); if (t) t.oninput = () => { L.ptint = t.value; upd(); };
+  const tx = $("lTintX"); if (tx) tx.onclick = () => { delete L.ptint; upd(); renderPieces(); };
 }
 function renderPieces() {
   const box = $("pieces"); if (!box) return;
@@ -149,14 +170,14 @@ function renderPieces() {
     h += `<div class="ed"><h4>Editing: ${TYPES[pc.type].label.split(" /")[0]} ${sel.i + 1}</h4>
       <div class="row"><label class="inl">On <select id="pJoint">${GEAR_JOINTS.map(j => `<option ${j === pc.joint ? "selected" : ""}>${j}</option>`).join("")}</select></label>
       <label class="inl"><input type="checkbox" id="pMirror" ${pc.mirror ? "checked" : ""}> mirror on the other side</label></div>
-      <div class="row"><label class="inl">Colour <input type="color" id="pColor" value="${pc.color}"></label><label class="inl">Material <select id="pKind">${KINDS.map(k => `<option ${k === pc.kind ? "selected" : ""}>${k}</option>`).join("")}</select></label>
-      <label class="inl"><input type="checkbox" id="pOutline" ${pc.outline !== false ? "checked" : ""}> outline</label></div>
+      ${lookBlock(pc, false)}<div class="row"><label class="inl"><input type="checkbox" id="pOutline" ${pc.outline !== false ? "checked" : ""}> outline</label></div>
       <details open><summary>Shape</summary>${TYPES[pc.type].params.map(([k, l, lo, hi, d]) => sliderRow("gp:" + k, l, lo, hi, pc.p?.[k] ?? d, k === "lames" || k === "sides" ? 1 : 0.002)).join("")}</details>
       <details open><summary>Position, turn and size</summary>${vec3Rows("gpos", "Move", pc.pos, -0.8, 0.8, 0.002)}${vec3Rows("grot", "Turn", pc.rot, -180, 180, 1)}${vec3Rows("gscl", "Size", pc.scale, 0.01, 3, 0.01)}</details>
       <div class="row"><button id="pDup">Duplicate</button><button id="pDel">Delete</button></div></div>`;
   } else if (sel?.kind === "own") {
     const c = E.builtin?.[sel.id] || {};
     h += `<div class="ed"><h4>Editing: ${sel.id}</h4><div class="row"><label class="inl"><input type="checkbox" id="oHide" ${c.hide ? "checked" : ""}> hide this piece</label><button id="oReset">Back to normal</button></div>
+      ${lookBlock(c, true, ownColour(sel.id))}
       ${vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002)}${vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
   }
   box.innerHTML = h;
@@ -176,8 +197,7 @@ function renderPieces() {
   if (pc) {
     $("pJoint").onchange = () => { pc.joint = $("pJoint").value; upd(); };
     $("pMirror").onchange = () => { pc.mirror = $("pMirror").checked; upd(); };
-    $("pColor").oninput = () => { pc.color = $("pColor").value; upd(); };
-    $("pKind").onchange = () => { pc.kind = $("pKind").value; upd(); };
+    bindLook(pc, upd, false);
     $("pOutline").onchange = () => { pc.outline = $("pOutline").checked; upd(); };
     $("pDup").onclick = () => { E.add.push(JSON.parse(JSON.stringify(pc))); sel = { kind: "add", i: E.add.length - 1 }; upd(); renderPieces(); };
     $("pDel").onclick = () => { E.add.splice(sel.i, 1); sel = null; upd(); renderPieces(); };
@@ -185,13 +205,15 @@ function renderPieces() {
   if (sel?.kind === "own") {
     $("oHide").onchange = () => { const c = (entry().builtin[sel.id] ||= {}); c.hide = $("oHide").checked || undefined; if (!c.hide) delete c.hide; upd(); renderPieces(); };
     $("oReset").onclick = () => { delete entry().builtin[sel.id]; upd(); renderPieces(); };
+    bindLook((entry().builtin[sel.id] ||= {}), upd, true);
   }
 }
 // sliders inside the pieces panel
 function bindRows(box) {
   const apply = (id, v) => {
     const [g, k] = id.split(":"), E = entry();
-    if (g === "gp") { const pc = E.add[sel.i]; (pc.p ||= {})[k] = +v; }
+    if (g === "lk") { const L = sel.kind === "add" ? E.add[sel.i] : (E.builtin[sel.id] ||= {}); L[k] = +v; }
+    else if (g === "gp") { const pc = E.add[sel.i]; (pc.p ||= {})[k] = +v; }
     else if (g.startsWith("g")) { const pc = E.add[sel.i], f = { gpos: "pos", grot: "rot", gscl: "scale" }[g]; pc[f][+k] = +v; }
     else { const c = (E.builtin[sel.id] ||= {}), f = { opos: "pos", orot: "rot", oscl: "scale" }[g]; c[f] ||= f === "scale" ? [1, 1, 1] : [0, 0, 0]; c[f][+k] = +v;
       if (c[f].every((x, i) => Math.abs(x - (f === "scale" ? 1 : 0)) < 1e-6)) delete c[f]; }
@@ -201,7 +223,7 @@ function bindRows(box) {
   box.querySelectorAll("input[type=number]").forEach(i => i.onchange = () => { box.querySelector(`[data-id="${i.dataset.n}"]`).value = i.value; apply(i.dataset.n, i.value); });
   box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
     const [g, k] = b.dataset.r.split(":");
-    const d = g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
+    const d = g === "lk" ? 2 : g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
     apply(b.dataset.r, d); renderPieces();
   });
 }
@@ -225,7 +247,7 @@ function save() {
   const out = {};
   for (const g of ["m", "f"]) for (const [k, v] of Object.entries(CHAR_TUNE[g])) { const row = GROUPS.flatMap(x => x[1]).find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE[g][k]; }
   for (const j of Object.keys(CHAR_TUNE.fit)) { for (const [k, v] of Object.entries(CHAR_TUNE.fit[j])) { const row = FIT.find(r => r[0] === k); if (row && Math.abs(v - def(row)) < 1e-6) delete CHAR_TUNE.fit[j][k]; } if (!Object.keys(CHAR_TUNE.fit[j]).length) delete CHAR_TUNE.fit[j]; }
-  for (const k of Object.keys(GEAR)) { const E = GEAR[k]; if (E.builtin) for (const [id, c] of Object.entries(E.builtin)) if (!c.hide && !c.pos && !c.rot && !c.scale) delete E.builtin[id];
+  for (const k of Object.keys(GEAR)) { const E = GEAR[k]; if (E.builtin) for (const [id, c] of Object.entries(E.builtin)) if (!c.hide && !c.pos && !c.rot && !c.scale && !c.color && !c.kind && !c.pattern) delete E.builtin[id];
     if (E.bare) for (const b of Object.keys(E.bare)) if (!E.bare[b]) delete E.bare[b];
     if ((!E.add || !E.add.length) && (!E.builtin || !Object.keys(E.builtin).length) && (!E.bare || !Object.keys(E.bare).length)) delete GEAR[k]; }
   for (const j of Object.keys(CHAR_TUNE.job)) if (!Object.keys(CHAR_TUNE.job[j]).length) delete CHAR_TUNE.job[j];
@@ -267,7 +289,7 @@ function diff() {
 }
 const countDiff = d => Object.values(d.tune).reduce((a, o) => a + Object.keys(o).length, 0) + Object.keys(d.gear).length;
 const text = () => {
-  const pics = Object.entries(loaded).flatMap(([j, o]) => Object.entries(o).map(([sl, n]) => `${j}_${sl} = ${n}`));
+  const pics = [...Object.entries(loaded).flatMap(([j, o]) => Object.entries(o).map(([sl, n]) => `${j}_${sl} = ${n}`)), ...Object.entries(patternFiles).map(([n, f]) => `pattern ${n} = ${f}`)];
   return "Legenda Nusa character studio changes" + (SNAP ? " (this session only)" : "") + ":\n" + JSON.stringify(diff()) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
 };
 $("newSession").onclick = () => {
