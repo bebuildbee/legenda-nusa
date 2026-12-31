@@ -308,8 +308,13 @@ function decorate(area, free, n) {
   for (let i = 0; i < n.bush; i++) { const [x, z] = freeSpot(area, free, 1.2); addObstacle(E.bush(rand(0.8, 1.3)), x, z, 0.7); }
   for (let i = 0; i < n.stump; i++) { const [x, z] = freeSpot(area, free, 0.8); addObstacle(E.stump(rand(0.8, 1.2)), x, z, 0.45); }
   for (let i = 0; i < n.moss; i++) { const [x, z] = freeSpot(area, free, 0.5); addObstacle(E.mossPatch(rand(0.8, 1.8)), x, z, 0); }
-  world.add(E.groundCover(area, n.grass, (x, z) => free(x, z) && !blocked(x, z, 0.2)));
+  const gc = E.groundCover(area, n.grass, (x, z) => free(x, z) && !blocked(x, z, 0.2));
+  gc.userData.detail = "cover"; gc.visible = DETAIL.cover; world.add(gc);
 }
+// map details you walk through (they never block anyone): they can be switched off in Settings to make the game lighter
+const DETAIL_KEY = "ln-detail";
+const DETAIL = (() => { try { return { cover: true, props: true, ...JSON.parse(localStorage.getItem(DETAIL_KEY) || "{}") }; } catch { return { cover: true, props: true }; } })();
+function applyDetail() { world.traverse(o => { const d = o.userData.detail; if (d) o.visible = !!DETAIL[d]; }); }
 function freeSpot(area, free, r) {
   for (let i = 0; i < 40; i++) {
     const x = rand(-area.x, area.x), z = rand(-area.z, area.z);
@@ -323,6 +328,7 @@ function freeSpot(area, free, r) {
 function addObstacle(obj, x, z, r, rotY = 0) {
   obj.position.set(x, 0, z);
   obj.rotation.y = rotY;
+  if (!obj.userData.block) { obj.userData.detail = "props"; obj.visible = DETAIL.props; }
   world.add(obj);
   if (r) obstacles.push({ x, z, r, pass: !obj.userData.block });
   return obj;
@@ -4801,12 +4807,17 @@ function renderSettings() {
      ["med", bi("Sedang", "Medium", " (", ")"), bi("untuk tablet dan HP baru", "for tablets and newer phones")],
      ["low", bi("Ringan", "Low", " (", ")"), bi("paling lancar, tanpa bayangan", "smoothest, no shadows")]].map(([v, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="radio" name="gfx" value="${v}" ${gfxChoice === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
+    `<div class="sep"></div><p><b>${bi("Detail peta", "Map details")}</b> <small class="muted">${bi("hal yang bisa dilewati; matikan supaya lebih ringan", "things you walk through; switch off for a lighter, faster game")}</small></p>` +
+    [["cover", bi("Rumput, bunga dan kerikil", "Grass, flowers and pebbles"), bi("ribuan helai rumput, paling berat", "thousands of grass tufts, the heaviest")],
+     ["props", bi("Semak, batu, tunggul, lumut, lampu", "Bushes, rocks, stumps, moss, lamps"), bi("hiasan kecil di tanah", "small things standing on the ground")]].map(([k, t, sub]) =>
+      `<label class="list-row" style="cursor:pointer"><input type="checkbox" data-detail="${k}" ${DETAIL[k] ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
     `<div class="sep"></div><p><b>${bi("Tombol Serang & Ganti", "Attack & Switch buttons")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Serang", "Attack button size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Ganti target", "Switch target button size", " (", ")")} <small id="tgtSizeV">${BTN.tgt.cfg.size || 100}%</small></span><input type="range" id="tgtSize" min="60" max="180" step="5" value="${BTN.tgt.cfg.size || 100}"></label>` +
     `<div class="list-row" style="gap:6px"><button id="atkMove">✥ ${bi("Atur posisi", "Move", " (", ")")}</button><button id="atkReset">↺ ${bi("Kembalikan", "Reset", " (", ")")}</button></div>` +
     `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
+  w.querySelectorAll("[data-detail]").forEach(c => c.onchange = () => { DETAIL[c.dataset.detail] = c.checked; try { localStorage.setItem(DETAIL_KEY, JSON.stringify(DETAIL)); } catch {} applyDetail(); });
   w.querySelectorAll("input[name=gfx]").forEach(r => r.onchange = () => {
     gfxChoice = r.value; try { localStorage.setItem(GFX_KEY, r.value); localStorage.removeItem(GFX_KEY + "-auto"); } catch {}
     gfxAuto = null; fpsChecks = 0;
