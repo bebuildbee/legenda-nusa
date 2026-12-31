@@ -2337,6 +2337,15 @@ function runSecretCommand(text) {
     updateHud(); renderOpenWindows(); save();
     return true;
   }
+  const sg = text.match(/^\/setgender_spe\s+(m|f|male|female|l|p)\s*$/i);
+  if (sg) {                                                  // /setgender_spe m | f
+    const g = /^(f|female|p)$/i.test(sg[1]) ? "f" : "m";
+    P.look = { ...(P.look || defaultLook(g)), gender: g };
+    rebuildPlayerKeepPos(); fx.sparkles(player.obj, "#ff9bd2", 16, 1.0);
+    log(g === "f" ? "Sekarang perempuan. (Now female.)" : "Sekarang laki-laki. (Now male.)", "sys");
+    updateHud(); save();
+    return true;
+  }
   const ai = text.match(/^\/additem_spe\s+(.+?)(?:\s+(\d+))?\s*$/i);
   if (ai) {                                                  // /additem_spe <item id, name or English name> [amount]
     const id = findItem(ai[1]);
