@@ -1,0 +1,26 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>VRM test - Legenda Nusa</title>
+<style>
+html,body{margin:0;height:100%;font:14px system-ui,sans-serif;background:#1d2430;color:#eef}
+body{display:flex;flex-direction:column}
+#view{flex:1;min-height:0;touch-action:none;position:relative}
+#view canvas{display:block}
+#bar{padding:8px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#262f3e}
+.seg{display:flex;border-radius:8px;overflow:hidden;border:1px solid #4a5870}
+.seg button{background:#2f3a4d;color:#dfe6f2;border:0;padding:7px 10px;font:inherit}
+.seg button.on{background:#e0a83a;color:#221}
+select,label{font:inherit;color:#dfe6f2}select{background:#2f3a4d;border:1px solid #4a5870;border-radius:8px;padding:6px}
+#status{position:absolute;left:8px;top:8px;background:#0008;padding:4px 8px;border-radius:6px;font-size:12px}
+#names{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:space-around;font-size:12px;opacity:.85;pointer-events:none}
+</style></head><body>
+<div id="view"><div id="status">Loading...</div></div>
+<div id="bar">
+ <div class="seg" id="anim"></div>
+ <div class="seg" id="layout"></div>
+ <select id="job"></select>
+ <div class="seg" id="gender"></div>
+ <label><input type="checkbox" id="match"> Same height</label>
+ <label>Load your own .vrm <input type="file" id="file" accept=".vrm,.glb"></label>
+</div>
+<script src="vrmtest.bundle.js?v=1798732024"></script>
+</body></html>
