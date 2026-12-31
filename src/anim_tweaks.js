@@ -48,6 +48,9 @@ export const ANIM_TWEAKS = {
   "stance:bow": [
     {"k": 0, "j": {"rSh": [0.79, -0.51, 0.27], "lHand": [-1.63, 0, 0], "lEl": [-1.21, 3.14, -0.88], "rHip": [0.01, 2.59, -0.54], "rKn": [2.02, -1.08, 2.37], "hips": [0.06, 0, 0], "lHip": [0, 0.6, 0.29], "lSh": [-2.05, -1.84, -2.04], "rEl": [-0.11, -0.34, -0.18], "head": [-0.13, 0.03, 0.16]}}
   ],
+  "stance:heavy": [
+    {"k": 0, "j": {"rSh": [2.46, 1.1, 0.5], "rHand": [0.92, -0.44, 0.18], "rEl": [1.28, -0.65, 0], "lSh": [-0.53, 0.66, 0], "lEl": [-0.58, 0, 0], "lHip": [-0.83, -0.37, -0.39], "lKn": [0.76, 0.18, -0.19], "rHip": [-0.26, 0.71, 0.71], "rKn": [0.36, 0.36, -0.65]}}
+  ],
 };
 
 // New animations made in the Animation Studio: { name: { start: "stance:<style>" | "action:<name>" | "idle", dur: seconds (studio preview) } }.

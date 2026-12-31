@@ -160,8 +160,10 @@ export function character(o = {}) {
   const GL = !tuyul && !BARE.gloves && o.outfit && GLOVES[o.outfit] ? GLOVES[o.outfit](female, palette(o.outfit, o.dye || 0)) : null;
   const gloveM = GL ? toon(GL.c, { kind: GL.k }) : skin, fingerM = GL && !GL.fl ? gloveM : skin;
   const arm = side => {
-    const sh = grp(side * (female ? 0.195 : 0.23) * torsoScale * TU("shoulderW"), top - 0.08, 0);
-    J.spine.add(sh);
+    const clav = grp(side * (female ? 0.195 : 0.23) * torsoScale * TU("shoulderW"), top - 0.08, 0);   // collarbone: lifts and rolls the whole arm
+    J.spine.add(clav);
+    const sh = grp(0, 0, 0);
+    clav.add(sh);
     sh.rotation.z = side * 0.12;
     const UA = (TALL ? 0.21 : 0.17) * TU("armLen"), FA = (TALL ? 0.19 : 0.15) * TU("armLen"), aw = (TALL ? (female ? 0.058 : 0.066) : 0.052) * TU("armThick");
     const sleeveM = tuyul || o.bareArms ? skin : o.sleeve ? toon(o.sleeve) : shirt;
@@ -203,7 +205,7 @@ export function character(o = {}) {
       if (GL.fl) [0, 1].forEach(i => { const st = part(new THREE.TorusGeometry(0.06, 0.006, 6, 18), cm, 0, -0.06 - i * 0.03, 0.005, 0); st.rotation.x = Math.PI / 2; st.scale.set(0.9, 0.7, 1); hand.add(st); });   // straps across the back of a fingerless glove
     }
     hand.userData.fist = fist; hand.userData.open = TALL ? open : null;
-    return { sh, el, hand };
+    return { sh, el, hand, clav };
   };
   const L = arm(-1), R = arm(1);
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
@@ -227,7 +229,7 @@ export function character(o = {}) {
       yu.needsUpdate = true;
     }
   }
-  J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
+  J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand; J.lClav = L.clav; J.rClav = R.clav;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
   J.rSh = R.sh; J.rEl = R.el; J.rHand = R.hand;
   J.lEl.rotation.order = J.rEl.rotation.order = "YXZ";   // bend the elbow first, then turn the forearm about the upper arm (hands to hips / behind the back)
@@ -275,16 +277,16 @@ export function character(o = {}) {
       const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
       if (BARE.boots) {                            // bare feet: a rounded foot, no boot
         const ft = part(bootFoot(rb * 0.78), skin, 0, -0.004, 0.045, 1.03); ft.scale.set(0.95 * TU("footSize"), 0.75, 1.0 * TU("footSize")); ft.userData.base = "feet"; foot.add(ft);
-        return { hip, kn };
+        return { hip, kn, foot };
       }
       foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03)); foot.children[foot.children.length - 1].scale.y = TU("bootHeight"); foot.children[foot.children.length - 1].userData.base = "boot shafts";
       const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); bf.userData.base = "boot toes"; foot.add(bf);      // round RO toe
       const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); sole.userData.base = "soles"; foot.add(sole);
     }
-    return { hip, kn };
+    return { hip, kn, foot };
   };
   const LL = leg(-1), RL = leg(1);
-  J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn;
+  J.lHip = LL.hip; J.lKn = LL.kn; J.rHip = RL.hip; J.rKn = RL.kn; J.lFoot = LL.foot; J.rFoot = RL.foot;
 
   // the job's own pieces are recorded (joint and order) so the Character Studio can hide, move or resize them
   const before = new Map(GEAR_JOINTS.map(k => [k, J[k] ? J[k].children.length : 0]));
@@ -420,7 +422,7 @@ const _box = new THREE.Box3(), _box2 = new THREE.Box3(), _T = new THREE.Vector3(
 function gripIK(J) {
   J.spine.updateMatrixWorld(true);
   J.weapon.localToWorld(_T.set(0, 0, J.twoGrip));
-  J.spine.worldToLocal(_T);
+  J.lSh.parent.worldToLocal(_T);
   const a = J.armA || 0.25, b = J.armB || 0.22;
   _D.copy(_T).sub(J.lSh.position);
   const d = Math.min(a + b - 0.004, Math.max(0.09, _D.length()));
@@ -633,7 +635,9 @@ function hat(head, o, r) {
 // =====================================================================
 // animation
 // =====================================================================
-export const JOINTS = ["hips", "spine", "neck", "head", "lSh", "lEl", "rSh", "rEl", "rHand", "lHand", "lHip", "lKn", "rHip", "rKn"];
+export const JOINTS = ["hips", "spine", "neck", "head", "lClav", "rClav", "lSh", "lEl", "rSh", "rEl", "rHand", "lHand", "lHip", "lKn", "rHip", "rKn", "lFoot", "rFoot"];
+// extra studio controls: numbers (body shift, hands closed) and the weapon's turn in the hand
+export const EXTRA_CH = ["x", "y", "z", "lFist", "rFist", "weapon"];
 const ease = k => 0.5 - Math.cos(Math.PI * k) / 2;
 const bell = k => Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -933,6 +937,12 @@ function startPose(st) {
   const n = st.slice(7); if (!ACTIONS[n] || CUSTOM_ANIMS[n]) return jobIdle(0, "novice");
   const p = { ...ACTIONS[n](0) }; addTweak(p, tweakAt(st, 0)); return p;
 }
+// the pose of an animation at k without any studio keys (actions sit on top of the fighting stance), for the studio's "first frame" paste
+export function poseAt(clip, k, style) {
+  if (clip.startsWith("stance:")) return { ...combatIdle(clip.slice(7), 0) };
+  if (clip.startsWith("idle:")) return { ...jobIdle(0, clip.slice(5)) };
+  const n = clip.slice(7); return { ...combatIdle(style, 0), ...(ACTIONS[n] ? ACTIONS[n](k) : {}) };
+}
 export function registerCustom(name, C) { if (C) { const P = () => startPose(C.start); ACTIONS[name] = () => P(); } else delete ACTIONS[name]; }
 for (const [n, C] of Object.entries(CUSTOM_ANIMS)) registerCustom(n, C);
 // arms while running with a two-handed weapon (legs come from the walk cycle)
@@ -975,15 +985,22 @@ export function tweakAt(key, k) {
   const a = K[i], b = K[i + 1], t = b.k > a.k ? ease01(Math.min(1, Math.max(0, (k - a.k) / (b.k - a.k)))) : 0, out = {};
   for (const n of new Set([...Object.keys(a.j), ...Object.keys(b.j)])) {
     const va = a.j[n], vb = b.j[n];
-    if (n === "y" || n === "z") out[n] = (va || 0) + ((vb || 0) - (va || 0)) * t;
+    if (!Array.isArray(va) && !Array.isArray(vb)) out[n] = (va || 0) + ((vb || 0) - (va || 0)) * t;
     else out[n] = [0, 1, 2].map(c => (va?.[c] || 0) + ((vb?.[c] || 0) - (va?.[c] || 0)) * t);
   }
   return out;
 }
+// a job's own version of an animation ("<key>@<job>") is used instead of the one for every job
+let TWJOB = null;
+let LEGTW = false;   // studio keys bend the legs this frame: keep the feet on the ground
+const LEGJ = ["lHip", "rHip", "lKn", "rKn", "lFoot", "rFoot", "hips"];
+const tw = (key, k) => { const r = TWJOB && ANIM_TWEAKS[key + "@" + TWJOB] ? tweakAt(key + "@" + TWJOB, k) : tweakAt(key, k); if (r && LEGJ.some(n => r[n])) LEGTW = true; return r; };
+const _fl = new THREE.Vector3(), _fr = new THREE.Vector3();
+function feetY(J) { J.hips.updateMatrixWorld(true); J.lFoot.getWorldPosition(_fl); J.rFoot.getWorldPosition(_fr); J.hips.parent.worldToLocal(_fl); J.hips.parent.worldToLocal(_fr); return Math.min(_fl.y, _fr.y); }
 function addTweak(target, tw) {
   if (!tw) return;
   for (const n of Object.keys(tw)) {
-    if (n === "y" || n === "z") target[n] = (target[n] || 0) + tw[n];
+    if (!Array.isArray(tw[n])) target[n] = (target[n] || 0) + tw[n];
     else target[n] = (target[n] || [0, 0, 0]).map((v, c) => v + tw[n][c]);
   }
 }
@@ -991,7 +1008,8 @@ export function animateRig(obj, dt, s) {
   if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
   if (!J) return;
-  A.t += dt;
+  A.t += dt; TWJOB = s.job || s.sitStyle || s.idleStyle || null; LEGTW = false;
+  if (A.foot0 === undefined && J.lFoot) { obj.updateMatrixWorld(true); A.foot0 = feetY(J); }
   A.walkT = (A.walkT || 0) + dt * (s.moving ? 9 * (s.speed || 1) : 0);
   // pick the base layer
   let target;
@@ -1011,18 +1029,18 @@ export function animateRig(obj, dt, s) {
     }
   }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
-  else if (s.combat) { target = { ...combatIdle(s.style, A.t) }; addTweak(target, tweakAt("stance:" + s.style, 0)); }
+  else if (s.combat) { target = { ...combatIdle(s.style, A.t) }; addTweak(target, tw("stance:" + s.style, 0)); }
   else {
     const k = s.idleStyle || s.sitStyle, kind = SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null);
     target = jobIdle(A.t, kind); if (s.pose) target = { ...target, ...s.pose };
-    target = { ...target }; addTweak(target, tweakAt("idle:" + (P_IDLE.has(kind) ? kind : "novice"), (A.t % IDLE_LOOP) / IDLE_LOOP));
+    target = { ...target }; addTweak(target, tw("idle:" + (P_IDLE.has(kind) ? kind : "novice"), (A.t % IDLE_LOOP) / IDLE_LOOP));
   }
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
   const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);
   if (J.weapon && inHand && s.moving && !s.sit && !s.action && !s.dead) Object.assign(target, CARRY[s.style] || CARRY.great);
   // actions override the joints they use
-  if (s.action && !s.dead && ACTIONS[s.action.name]) { Object.assign(target, ACTIONS[s.action.name](s.action.k)); addTweak(target, tweakAt("action:" + s.action.name, s.action.k)); }
+  if (s.action && !s.dead && ACTIONS[s.action.name]) { Object.assign(target, ACTIONS[s.action.name](s.action.k)); addTweak(target, tw("action:" + s.action.name, s.action.k)); }
   if (s.flinch > 0) {
     const h = ACTIONS.hit(1 - s.flinch);
     for (const k of Object.keys(h)) {
@@ -1069,10 +1087,15 @@ export function animateRig(obj, dt, s) {
     j.rotation.y += (r.y + t[1] - j.rotation.y) * f;
     j.rotation.z += (r.z + t[2] - j.rotation.z) * f;
   }
-  const ty = A.hipsY + (target.y || 0), tz = (target.z || 0), tx = (s.dodge || 0) * 0.7;
+  const ty = A.hipsY + (target.y || 0), tz = (target.z || 0), tx = (s.dodge || 0) * 0.7 + (target.x || 0);
+  for (const [h, c] of [[J.rHand, "rFist"], [J.lHand, "lFist"]]) if (target[c] !== undefined && h?.userData.open) { const f = target[c] > 0.5; h.userData.open.visible = !f; h.userData.fist.visible = f; }
   J.hips.position.y += (ty - J.hips.position.y) * f;
   J.hips.position.z += (tz - J.hips.position.z) * f;
   J.hips.position.x += (tx - J.hips.position.x) * (1 - Math.exp(-30 * dt));
+  // planted feet: when studio keys bend the legs, move the body up or down so the lowest foot stands on the ground
+  if (LEGTW && J.lFoot && A.foot0 !== undefined && !s.dead && !s.sit && !obj.userData.mount && !obj.userData.spirit) {
+    J.hips.position.y += A.foot0 + (target.y || 0) - feetY(J);
+  }
   if (J.weapon) {
     const holder = s.dead ? obj : inHand && !s.sit ? J.rHand : J.back || J.rHand;
     if (J.weapon.parent !== holder) {
@@ -1081,6 +1104,7 @@ export function animateRig(obj, dt, s) {
       else if (holder === obj) { J.weapon.position.set(0.85, 0.05, -0.5); J.weapon.rotation.set(0, 0.35, Math.PI / 2); }   // dropped beside the body
       else { J.weapon.position.set(0, 0, 0); J.weapon.rotation.set(0, 0, 0); }
     }
+    if (holder === J.rHand) { const w = target.weapon || [0, 0, 0]; J.weapon.rotation.set(w[0], w[1], w[2]); }
     if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
   }
   // one-handed weapons: in the hand while fighting, put away otherwise
