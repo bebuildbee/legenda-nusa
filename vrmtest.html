@@ -11,6 +11,8 @@ body{display:flex;flex-direction:column}
 .seg button.on{background:#e0a83a;color:#221}
 select,label{font:inherit;color:#dfe6f2}select{background:#2f3a4d;border:1px solid #4a5870;border-radius:8px;padding:6px}
 #status{position:absolute;left:8px;top:8px;background:#0008;padding:4px 8px;border-radius:6px;font-size:12px}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid #0006;padding:0;margin:1px}.sw.on{border-color:#fff;box-shadow:0 0 0 2px #e0a83a}
+.row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}.row b{font-weight:500;font-size:12px;opacity:.8;min-width:70px}
 #names{position:absolute;bottom:8px;left:0;right:0;display:flex;justify-content:space-around;font-size:12px;opacity:.85;pointer-events:none}
 </style></head><body>
 <div id="view"><div id="status">Loading...</div></div>
@@ -20,7 +22,12 @@ select,label{font:inherit;color:#dfe6f2}select{background:#2f3a4d;border:1px sol
  <select id="job"></select>
  <div class="seg" id="gender"></div>
  <label><input type="checkbox" id="match"> Same height</label>
- <label>Load your own .vrm <input type="file" id="file" accept=".vrm,.glb"></label>
+ <label>Load your own .vrm files <input type="file" id="file" accept=".vrm,.glb" multiple></label>
+ <label>Body <select id="body"></select></label>
+ <label>Hairstyle <select id="hair"></select></label>
+ <label><input type="checkbox" id="brows"> Brows follow hair</label>
+ <div class="row"><b>Hair colour</b><span id="hairc"></span></div>
+ <div class="row"><b>Eye colour</b><span id="eyec"></span></div>
 </div>
-<script src="vrmtest.bundle.js?v=1798738431"></script>
+<script src="vrmtest.bundle.js?v=1798747944"></script>
 </body></html>

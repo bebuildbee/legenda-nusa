@@ -7,6 +7,7 @@ import { character, defaultLook, animateRig } from "../rig.js";
 import { ART } from "../art_weapons.js";
 import { ITEMS, JOBS } from "../data.js";
 import { ANIM_ASSIGN } from "../anim_tweaks.js";
+import { COLORS18, COLOR_NAMES } from "../anime.js";
 import { STYLE_ANIMS } from "./job_anims.js";
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -77,20 +78,133 @@ function buildOurs() {
 // ---------- the VRM ----------
 const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
 let base = {};           // per VRM bone: rotation that turns its T-pose into our rest pose
+function prep(g) {
+  const v = g.userData.vrm; VRMUtils.removeUnnecessaryVertices(g.scene); VRMUtils.combineSkeletons?.(g.scene);
+  VRMUtils.rotateVRM0(v);              // VRM 0.x faces the other way
+  v.scene.traverse(o => { o.frustumCulled = false; });
+  return v;
+}
+let loadId = 0;
 function loadVrm(url) {
-  $("status").textContent = "Loading VRM...";
-  loader.load(url, g => {
+  $("status").textContent = "Loading VRM..."; const id = ++loadId;
+  const done = g => {
+    if (id !== loadId) return;
     if (vrm) scene.remove(vrm.scene);
-    vrm = g.userData.vrm; VRMUtils.removeUnnecessaryVertices(g.scene); VRMUtils.combineSkeletons?.(g.scene);
-    VRMUtils.rotateVRM0(vrm);          // VRM 0.x faces the other way
-    vrm.scene.traverse(o => { o.frustumCulled = false; });
+    vrm = prep(g);
     scene.add(vrm.scene);
     let tris = 0; vrm.scene.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
     const m = vrm.meta || {};
     $("status").textContent = `${m.name || m.title || "VRM"} · ${Math.round(tris).toLocaleString()} triangles · by ${(m.authors || [m.author]).filter(Boolean).join(", ") || "?"}`;
-    fitVrm(); place();
-  }, e => { if (e.total) $("status").textContent = `Loading VRM... ${Math.round(100 * e.loaded / e.total)}%`; },
-  err => { $("status").textContent = "Could not load: " + err.message; });
+    fitVrm(); place(); attachHair(); tint();
+  };
+  const fail = err => { $("status").textContent = "Could not load: " + err.message; };
+  if (url instanceof ArrayBuffer) loader.parse(url.slice(0), "", done, fail);
+  else loader.load(url, done, e => { if (e.total) $("status").textContent = `Loading VRM... ${Math.round(100 * e.loaded / e.total)}%`; }, fail);
+}
+
+// ---------- hair styles + colours ----------
+// Hair parts are the materials VRoid names *_HAIR; the brows are FaceBrow, the irises EyeIris.
+const isHairMat = m => /_HAIR|^Hair|hair/i.test(m?.name || "") && !/Brow/i.test(m?.name || "");
+const mats = (v, test) => { const out = []; v?.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (test(m)) out.push(m); }); return out; };
+const files = [];               // the .vrm files loaded on this device: { name, buf, body, hair }
+let hairChoice = "own", hairVrm = null, hairOff = new THREE.Vector3(), hairLoad = 0;
+let hairColor = -1, eyeColor = -1, browsFollow = true;
+function ownHairMeshes(v) { const out = []; v?.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(isHairMat)) out.push(o); }); return out; }
+function attachHair() {
+  if (hairVrm) { scene.remove(hairVrm.scene); hairVrm = null; }
+  if (!vrm) return;
+  for (const o of ownHairMeshes(vrm)) o.visible = hairChoice === "own";
+  const f = files.find(f => f.name === hairChoice); if (!f) { tint(); return; }
+  const id = ++hairLoad;
+  loader.parse(f.buf.slice(0), "", g => {
+    if (id !== hairLoad || !vrm) return;
+    hairVrm = prep(g);
+    // keep only the hair from that file
+    hairVrm.scene.traverse(o => { if (o.isMesh && ![].concat(o.material).some(isHairMat)) o.visible = false; });
+    scene.add(hairVrm.scene); fitHair(); tint();
+  }, err => { $("status").textContent = "Hair could not load: " + err.message; });
+}
+function fitHair() {
+  // both in the T-pose at the same size, then shift the hair so the two heads sit in the same place
+  vrm.humanoid.resetNormalizedPose(); vrm.update(0); hairVrm.humanoid.resetNormalizedPose();
+  hairVrm.scene.scale.copy(vrm.scene.scale); hairVrm.scene.position.copy(vrm.scene.position); hairVrm.update(0);
+  vrm.scene.updateMatrixWorld(true); hairVrm.scene.updateMatrixWorld(true);
+  const a = vrm.humanoid.getRawBoneNode("head").getWorldPosition(new THREE.Vector3());
+  const b = hairVrm.humanoid.getRawBoneNode("head").getWorldPosition(new THREE.Vector3());
+  hairOff.copy(a).sub(b); hairVrm.restHips = hairVrm.humanoid.getNormalizedBoneNode("hips").position.clone();
+  followBody(); hairVrm.scene.updateMatrixWorld(true); hairVrm.springBoneManager?.reset();
+}
+function followBody() {
+  // the hair file has its own skeleton: give it the body's pose every frame, so its hair physics react to the body
+  const A = vrm.humanoid, B = hairVrm.humanoid;
+  hairVrm.scene.position.copy(vrm.scene.position).add(hairOff); hairVrm.scene.scale.copy(vrm.scene.scale); hairVrm.scene.visible = vrm.scene.visible;
+  for (const name in A.humanBones) {
+    const a = A.getNormalizedBoneNode(name), b = B.getNormalizedBoneNode(name); if (!a || !b) continue;
+    b.quaternion.copy(a.quaternion);
+  }
+  B.getNormalizedBoneNode("hips").position.copy(hairVrm.restHips).add(A.getNormalizedBoneNode("hips").position).sub(vrm.restHips);
+}
+const orig = new WeakMap();
+function paint(list, idx, outline = false) {
+  for (const m of list) {
+    if (!orig.has(m)) orig.set(m, { c: m.color?.clone(), s: m.shadeColorFactor?.clone(), o: m.outlineColorFactor?.clone() });
+    const o = orig.get(m), c = idx < 0 ? null : new THREE.Color(COLORS18[idx]);
+    if (m.color) c ? m.color.copy(c) : m.color.copy(o.c);
+    if (m.shadeColorFactor) c ? m.shadeColorFactor.copy(c) : m.shadeColorFactor.copy(o.s);
+    if (outline && m.outlineColorFactor) c ? m.outlineColorFactor.copy(c).multiplyScalar(0.35) : m.outlineColorFactor.copy(o.o);   // a darker edge of the same colour
+    if (m.uniforms?.litFactor) m.uniformsNeedUpdate = true;
+  }
+}
+function tint() {
+  const hairs = [...mats(vrm, isHairMat), ...mats(hairVrm, isHairMat)];
+  paint(hairs, hairColor, true);
+  paint(mats(vrm, m => /Brow/i.test(m?.name || "")), browsFollow ? hairColor : -1);
+  paint(mats(vrm, m => /EyeIris|Iris/i.test(m?.name || "")), eyeColor);
+}
+function addFiles(list) {
+  let n = 0;
+  for (const file of list) {
+    file.arrayBuffer().then(buf => {
+      loader.parse(buf.slice(0), "", g => {
+        const v = g.userData.vrm; let hair = false, body = false;
+        v.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) (isHairMat(m) ? (hair = true) : (body = true)); });
+        const name = file.name.replace(/\.(vrm|glb)$/i, "");
+        const i = files.findIndex(f => f.name === name); const rec = { name, buf, body, hair };
+        if (i >= 0) files[i] = rec; else files.push(rec);
+        files.sort((a, b) => a.name.localeCompare(b.name));
+        fillPickers();
+        // first body loaded: show it; a hairless body with no hair chosen yet: give it the first hair file
+        if (body && ++n === 1) { $("body").value = name; pickBody(name); }
+        else if (hair && !body && hairChoice !== name && (hairChoice === "own" || hairChoice === "none") && vrm && !ownHairMeshes(vrm).length) { hairChoice = name; fillPickers(); attachHair(); }
+      }, err => { $("status").textContent = file.name + ": " + err.message; });
+    });
+  }
+}
+function pickBody(name) {
+  if (name === "sample") { hairChoice = "own"; loadVrm("art/vrm/sample.vrm"); }
+  else {
+    const f = files.find(f => f.name === name);
+    if (!f.hair && (hairChoice === "own" || !files.some(x => x.name === hairChoice))) hairChoice = files.find(x => x.hair)?.name || "none";
+    if (f.hair && !files.some(x => x.name === hairChoice)) hairChoice = "own";
+    loadVrm(f.buf);
+  }
+  fillPickers();
+}
+function fillPickers() {
+  const b = $("body"), cur = b.value || "sample";
+  b.innerHTML = `<option value="sample">pixiv sample</option>` + files.filter(f => f.body).map(f => `<option value="${f.name}">${f.name}</option>`).join("");
+  b.value = [...b.options].some(o => o.value === cur) ? cur : "sample";
+  const h = $("hair");
+  h.innerHTML = `<option value="own">Its own hair</option><option value="none">No hair</option>` + files.filter(f => f.hair).map(f => `<option value="${f.name}">${f.name}</option>`).join("");
+  h.value = hairChoice;
+}
+function swatches(id, get, set) {
+  const el = $(id); el.innerHTML = "";
+  [-1, ...COLORS18.keys()].forEach(i => {
+    const btn = document.createElement("button"); btn.className = "sw" + (get() === i ? " on" : "");
+    btn.title = i < 0 ? "Original" : COLOR_NAMES[i][1]; btn.style.background = i < 0 ? "repeating-linear-gradient(45deg,#ccc 0 4px,#666 4px 8px)" : COLORS18[i];
+    btn.onclick = () => { set(i); swatches(id, get, set); tint(); }; el.appendChild(btn);
+  });
 }
 function fitVrm() {
   const H = vrm.humanoid; H.resetNormalizedPose(); vrm.scene.scale.setScalar(1); vrm.update(0); vrm.scene.updateMatrixWorld(true);
@@ -159,7 +273,7 @@ function place() {
   if (ours) { ours.visible = layout !== "vrm"; ours.position.x = layout === "both" ? -0.55 : 0; }
   if (vrm) { vrm.scene.visible = layout !== "ours"; vrm.scene.position.x = layout === "both" ? 0.55 : 0; }
 }
-let yaw = 0.35, pitch = 0.12, dist = innerWidth < innerHeight ? 3.3 : 4.6;
+let camY = null, yaw = 0.35, pitch = 0.12, dist = innerWidth < innerHeight ? 3.3 : 4.6;
 function frame() {
   const w = innerWidth, h = $("view").clientHeight; renderer.setSize(w, h); cam.aspect = w / h;
   cam.fov = w < h ? 44 : 30; cam.updateProjectionMatrix();
@@ -191,8 +305,8 @@ const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(0.05, clock.getDelta()); t += dt;
   if (ours) animateRig(ours, anim === "attack" ? 1 : dt, state());
-  if (ours && vrm) { retarget(); vrm.update(dt); holdWeapon(); }
-  const cx = layout === "both" ? 0 : 0, cy = (rest?.height || 1.8) * 0.52;
+  if (ours && vrm) { retarget(); vrm.update(dt); if (hairVrm) { followBody(); hairVrm.update(dt); } holdWeapon(); }
+  const cx = layout === "both" ? 0 : 0, cy = camY ?? (rest?.height || 1.8) * 0.52;
   cam.position.set(cx + Math.sin(yaw) * Math.cos(pitch) * dist, cy + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
   cam.lookAt(cx, cy, 0); renderer.render(scene, cam);
   requestAnimationFrame(loop);
@@ -208,8 +322,12 @@ seg("layout", [["both", "Side by side"], ["ours", "Ours"], ["vrm", "VRM"]], () =
 seg("gender", [["m", "Male"], ["f", "Female"]], () => gender, v => { gender = v; buildOurs(); });
 $("job").innerHTML = JOB_GROUPS.map(([g, js]) => `<optgroup label="${g}">` + js.map(j => `<option value="${j}">${JOBS[j]?.name || j} (${EN[j]})</option>`).join("") + "</optgroup>").join("");
 $("job").value = job; $("job").onchange = e => { job = e.target.value; buildOurs(); };
-$("match").checked = matchH; $("match").onchange = e => { matchH = e.target.checked; if (vrm) fitVrm(); };
-$("file").onchange = e => { const f = e.target.files[0]; if (f) loadVrm(URL.createObjectURL(f)); };
+$("match").checked = matchH; $("match").onchange = e => { matchH = e.target.checked; if (vrm) { fitVrm(); if (hairVrm) fitHair(); } };
+$("file").onchange = e => { if (e.target.files.length) addFiles([...e.target.files]); e.target.value = ""; };
+$("body").onchange = e => pickBody(e.target.value);
+$("hair").onchange = e => { hairChoice = e.target.value; attachHair(); tint(); };
+$("brows").checked = browsFollow; $("brows").onchange = e => { browsFollow = e.target.checked; tint(); };
+swatches("hairc", () => hairColor, i => (hairColor = i)); swatches("eyec", () => eyeColor, i => (eyeColor = i)); fillPickers();
 
 frame(); buildOurs(); loadVrm("art/vrm/sample.vrm"); loop();
-window.__vt = { get vrm() { return vrm; }, get ours() { return ours; }, setAnim: a => (anim = a), setJob: j => { job = j; buildOurs(); } };
+window.__vt = { addFiles, setCam: (d, y, yw) => { dist = d; camY = y; if (yw != null) yaw = yw; }, get hairVrm() { return hairVrm; }, setHairColor: i => { hairColor = i; tint(); }, setEyeColor: i => { eyeColor = i; tint(); }, setHair: n => { hairChoice = n; fillPickers(); attachHair(); }, get vrm() { return vrm; }, get ours() { return ours; }, setAnim: a => (anim = a), setJob: j => { job = j; buildOurs(); } };
