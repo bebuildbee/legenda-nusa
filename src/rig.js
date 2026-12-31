@@ -209,6 +209,23 @@ export function character(o = {}) {
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
     const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
     yk.scale.set((female ? 0.85 : 1) * torsoScale * TU("shoulderW"), 1, 0.6 * TU("chestD")); J.spine.add(yk); yk.userData.part = "yoke"; yk.userData.base = "shirt";
+    // the shoulder slope takes the torso's picture coordinates, so a pattern or picture on the shirt runs on unbroken from chest to shoulders
+    {
+      const tp = torsoGeo.attributes.position, tuv = torsoGeo.attributes.uv, NP = 23, back = 18 * NP, col = [];
+      for (let j = 0; j < NP; j++) col.push([tp.getY(back + j), tuv.getY(back + j)]);
+      col.sort((a, b) => a[0] - b[0]);
+      const vAt = y => { if (y <= col[0][0]) return col[0][1]; for (let j = 1; j < col.length; j++) if (y <= col[j][0]) { const [y0, v0] = col[j - 1], [y1, v1] = col[j], f = (y - y0) / (y1 - y0 || 1); return v0 + (v1 - v0) * f; }
+        const [y0, v0] = col[col.length - 2], [y1, v1] = col[col.length - 1]; return v1 + (v1 - v0) / (y1 - y0 || 1) * (y - y1); };
+      const yp = yk.geometry.attributes.position, yu = yk.geometry.attributes.uv, per = yp.count / 33;
+      for (let k = 0; k < yp.count; k++) {
+        const xs = yp.getX(k) * yk.scale.x, zs = yp.getZ(k) * yk.scale.z, ys = yp.getY(k) * yk.scale.y;
+        const i = Math.floor(k / per);
+        let u = Math.atan2(xs / torso.scale.x, zs / torso.scale.z) / (Math.PI * 2); if (u < 0) u += 1;
+        if (i === 0) u = 0; else if (i === 32) u = 1; else if (i < 4 && u > 0.9) u -= 1; else if (i > 28 && u < 0.1) u += 1;
+        yu.setXY(k, u, vAt(ys / torso.scale.y));
+      }
+      yu.needsUpdate = true;
+    }
   }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
