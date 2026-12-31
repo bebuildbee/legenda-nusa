@@ -87,6 +87,7 @@ import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
 const OWN_MESH = new Set(["pisau_lipat"]);          // weapons with a moving 3D model instead of their painting (the folding knife opens and closes)
 import * as M from "./models.js";
+import { CARTS, cartFor, buildCart } from "./carts.js";
 
 const $ = id => document.getElementById(id);
 let rng = Math.random;                          // maps are built with a seeded generator so every player sees the same world
@@ -656,7 +657,7 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
-const appearance = () => ({ cartOff: !!P.cartOff, mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const appearance = () => ({ cartOff: !!P.cartOff, cart: P.cart || 1, lv: P.baseLv, mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
 // seat: height of the saddle top; z: shift so the saddle sits under the rider's hips
 const MOUNTS = { kuda_sembrani: { make: kudaSembrani, scale: 1.15, seat: 1.3, z: -0.04 }, macan_siliwangi: { make: macanSiliwangi, scale: 1.35, seat: 1.1, z: -0.08 } };
 function charFromApp(app) {
@@ -679,9 +680,9 @@ function charFromApp(app) {
                           shieldColor: shield ? ({ tutup_panci: "#9aa3ad", tameng_rotan: "#a8824e", tameng_kayu_jati: "#7a5232", tameng_besi: "#8a929a",
                                                    tameng_garuda: "#e0b04a", tameng_ksatria: "#2f5aa0", tameng_tempurung: "#4a7a5a" }[baseOf(eq.shield)] || "#7a828a") : null,
                           cape: garment && garment !== "sayap_garuda" ? CAPE[garment] || "#6a4a3a" : null, garment: garment !== "sayap_garuda" ? garment : null, wings: garment === "sayap_garuda",
-                          sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] && !OWN_MESH.has(baseOf(eq.weapon)) ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
+                          sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] && !OWN_MESH.has(baseOf(eq.weapon)) ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, weaponId: eq.weapon && baseOf(eq.weapon), hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
-  if (L.cart && !app.cartOff) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
+  if (L.cart && !app.cartOff) { const c = buildCart(CARTS[cartFor(app.cart, app.lv || 1)]); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   if (app.mount) {                                        // Tunggang Arwah (Spirit Ride): the character floats in the air (rig.js)
     obj.userData.spirit = true;
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: "#5ab8ff", transparent: true, opacity: 0.3, depthWrite: false }));
@@ -1543,6 +1544,7 @@ function gainExp(b, j) {
     P.hp = D.maxHp; P.sp = D.maxSp;
     floatText(headPos(player), "LEVEL UP!", "lvl"); sfx("levelup");
     log(`Base Level naik ke ${P.baseLv}! +${pts} status points.`, "sys");
+    cartLevelCheck(P.baseLv - 1);
   }
   if (P.jobLv < jobMax()) {
     P.jexp += j;
@@ -1684,7 +1686,7 @@ function useSkill(id) {
   const sk = SKILLS[id];
   if (!lv) { log(`Belum mempelajari ${sk.name}. (Skill not learned: use skill points in Alt+S.)`, "sys"); return; }
   if (sk.passive) return;
-  if (sk.toggle === "cart") return toggleCart();
+  if (sk.toggle === "cart") return cartMenu();
   if (id === "lemparan_gerobak" && P.cartOff) { log("Butuh gerobak: pakai Penguasaan Gerobak dulu. (You need your cart: use Pushcart first.)", "sys"); return; }
   if (sk.kind && !sk.target) return genericSelf(id, lv);
   if (!sk.target && id !== "aid") return doSelfSkill(id, lv);
@@ -1798,6 +1800,29 @@ function hurtMonster(m, dmg, crit) {
 }
 
 // Penguasaan Gerobak (Pushcart): bring the cart out or put it away (no SP)
+// Penguasaan Gerobak (Pushcart): Use Cart (bring it out or put it away) or Change Cart (five carts, each up to a base level)
+function cartMenu() {
+  if (!JOBS[P.job]?.look?.cart) { log("Hanya Makelar yang punya gerobak. (Only the Merchant line has a cart.)", "sys"); return; }
+  dialog("Gerobak · Cart", `Gerobak sekarang: ${CARTS[cartFor(P.cart, P.baseLv)].name}. ${P.cartOff ? "(disimpan · put away)" : ""}\nYour cart: ${CARTS[cartFor(P.cart, P.baseLv)].en}.`,
+    [[P.cartOff ? "Pakai gerobak (Use Cart)" : "Simpan gerobak (Put cart away)", toggleCart], ["Ganti gerobak (Change Cart)", changeCart], ["Tutup (Close)", null]]);
+}
+function changeCart() {
+  const cur = cartFor(P.cart, P.baseLv);
+  dialog("Ganti gerobak · Change Cart", "Pilih gerobak. Tiap gerobak untuk level tertentu.\nPick a cart. Each one is for a range of base levels.",
+    [...CARTS.map((c, i) => {
+      const ok = P.baseLv <= c.maxLv;
+      return [`${i === cur ? "✓ " : ""}${c.name} (${c.en}) · Lv 1-${c.maxLv}${ok ? "" : " ✕"}`, () => {
+        if (!ok) { log(`${c.name} hanya untuk Lv 1-${c.maxLv}. (${c.en} is for levels 1-${c.maxLv} only.)`, "sys"); return; }
+        P.cart = i + 1; P.cartOff = false; rebuildPlayerKeepPos(); fx.dust(player.obj.position);
+        log(`Gerobak diganti: ${c.name}. (Cart changed: ${c.en}.)`, "sys"); save();
+      }];
+    }), ["Tutup (Close)", null]]);
+}
+// after a level change, a cart this level may no longer use is swapped for the first one it may
+function cartLevelCheck(prevLv) {
+  if (!JOBS[P.job]?.look?.cart || P.cartOff) return;
+  if (cartFor(P.cart, prevLv) !== cartFor(P.cart, P.baseLv) && player.obj) { rebuildPlayerKeepPos(); log(`Gerobakmu sekarang ${CARTS[cartFor(P.cart, P.baseLv)].name}. (Your cart is now the ${CARTS[cartFor(P.cart, P.baseLv)].en}.)`, "sys"); }
+}
 function toggleCart() {
   if (!JOBS[P.job]?.look?.cart) { log("Hanya Makelar yang punya gerobak. (Only the Merchant line has a cart.)", "sys"); return; }
   P.cartOff = !P.cartOff;
@@ -2274,8 +2299,9 @@ chatInput.addEventListener("keydown", ev => {
 function setBaseLevel(target) {
   target = clamp(Math.floor(target), 1, 99);
   while (P.baseLv < target) { P.baseLv++; P.statPts += Math.floor(P.baseLv / 5) + 3; }
+  const was = P.baseLv;
   if (P.baseLv > target) P.baseLv = target;
-  P.bexp = 0;
+  P.bexp = 0; cartLevelCheck(was);
 }
 function setJobLevel(target) {
   target = clamp(Math.floor(target), 1, jobMax());

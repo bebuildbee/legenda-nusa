@@ -4,6 +4,7 @@ import { artShield, SHIELD_ART } from "./art_shields.js";
 import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import { ANIM_TWEAKS, CUSTOM_ANIMS } from "./anim_tweaks.js";
+import { ITEM_TUNE, tuneObject } from "./item_tune.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune, tuneFor } from "./char_tune.js";
 import { makeHand } from "./hands.js";
@@ -303,9 +304,15 @@ export function character(o = {}) {
   if (o.shield) {
     const sh = shieldMesh(o.shield, o.shieldColor, o.shieldId || (o.shield === "kite" ? "tameng_ksatria" : null));
     sh.position.set(-0.06, -0.12, 0.02); sh.rotation.y = -Math.PI / 2;
-    J.lEl.add(sh);
+    const ST = ITEM_TUNE.shield[o.shieldId];
+    if (ST) { const g = new THREE.Group(); g.position.copy(sh.position); g.rotation.copy(sh.rotation); sh.position.set(0, 0, 0); sh.rotation.set(0, 0, 0); g.add(tuneObject(sh, ST)); J.lEl.add(g); }
+    else J.lEl.add(sh);
   }
-  if (o.garment && garmentCape(o.garment, J, { part, toon }, top, o.outfit && (o.dye || 0) > 0 ? palette(o.outfit, o.dye) : null)) { /* each garment has its own cape (garments.js) */ }
+  const nSp = J.spine.children.length;
+  if (o.garment && garmentCape(o.garment, J, { part, toon }, top, o.outfit && (o.dye || 0) > 0 ? palette(o.outfit, o.dye) : null)) {   // each garment has its own cape (garments.js)
+    const GT = ITEM_TUNE.garment[o.garment];
+    if (GT) { const g = new THREE.Group(); for (const c of J.spine.children.slice(nSp)) g.add(c); J.spine.add(tuneObject(g, GT)); }
+  }
   else if (o.cape) {
     const cp = part(new THREE.CylinderGeometry(0.2, 0.32, 0.75, 16, 1, true, Math.PI * 0.62, Math.PI * 0.76), toon(o.cape, { side: THREE.DoubleSide }), 0, top - 0.4, -0.02, 0);
     J.spine.add(cp);
@@ -322,6 +329,8 @@ export function character(o = {}) {
     const AXE = /kapak/.test(String(o.weaponKind || "") + " " + String(o.weapon));
     const put = h => {
       let w = weaponMesh(o.weapon);
+      const WT = ITEM_TUNE.weapon[o.weaponId || String(o.weapon).replace(/^art:/, "")];
+      if (WT) { const g = new THREE.Group(); g.userData = w.userData; w.userData = {}; g.add(tuneObject(w, WT)); w = g; }   // Item Studio: size, place and turn in the hand
       if (AXE) { const g = new THREE.Group(); g.userData = w.userData; w.userData = {}; w.rotation.z = Math.PI; g.add(w); w = g; }
       w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w;
     };

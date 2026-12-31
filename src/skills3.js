@@ -51,7 +51,7 @@ export const SKILLS3 = {
   sorak_dagang:  sk("merchant", "Sorak Dagang", "Loud Exclamation", "📣", 5, { kind: "buff", target: false, sp: () => 8, dur: () => 300, anim: "pray", color: "#ff8a3d",
                    buff: lv => ({ str: lv, atk: 2 * lv }), desc: lv => `Shout for 5 min: +${lv} STR and +${2 * lv} ATK.` }),
   penguasaan_gerobak: sk("merchant", "Penguasaan Gerobak", "Pushcart", "🛒", 10, { toggle: "cart", target: false, sp: () => 0, bonus: lv => ({ speedPct: lv, hp: 15 * lv }),
-                   desc: lv => `Use it to bring out your cart or put it away (no SP). While pulling the cart: +${lv}% walking speed and +${15 * lv} max HP.` }),
+                   desc: lv => `Use Cart: bring your cart out or put it away. Change Cart: pick one of five carts (each up to a base level). No SP. While pulling the cart: +${lv}% walking speed and +${15 * lv} max HP.` }),
 
   // ---------------------------------------------------------------- Jagal (Assassin): 30 -> 60
   taring_bayangan: sk("assassin", "Taring Bayangan", "Grimtooth", "🦷", 5, { kind: "area", at: "target", target: true, range: 3.5 + 0, radius: 1.8, sp: () => 6, mult: R(1.2, 0.2),
