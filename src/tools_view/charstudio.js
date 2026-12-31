@@ -148,18 +148,18 @@ function lookBlock(L, own, origCol) {
     <div class="slot"><span>Pattern picture${L.pattern ? `: <b>${L.pattern}</b>${hasPic ? "" : " (pick the file again to see it)"}` : ""}</span><label class="file">${L.pattern ? "Change" : "Choose picture"}<input type="file" accept="image/*" id="lPat"></label>${L.pattern ? `<button id="lPatX">✕</button>` : ""}</div>
     ${L.pattern ? sliderRow("lk:prep", "Pattern repeats (bigger = smaller pattern)", 0.25, 12, L.prep || 2, 0.05) + `<div class="row"><label class="inl"><input type="radio" name="lMode" id="lModeW" ${L.p3 ? "" : "checked"}> wrap along the surface</label><label class="inl"><input type="radio" name="lMode" id="lMode3" ${L.p3 ? "checked" : ""}> lay on from 3D (turn on 3 axes)</label></div>` +
       (L.p3 ? ["X (tip forward / back)", "Y (spin left / right)", "Z (tilt sideways)"].map((ax, c) => sliderRow("lk3:" + c, "Pattern turn " + ax, -180, 180, L.p3[c], 1)).join("")
-            : sliderRow("lk:prot", "Pattern turn (degrees)", -180, 180, L.prot || 0, 1)) + `<div class="row"><button id="lRot90">Turn 90°</button><button id="lRot0">Straight</button></div>` + `<div class="row"><label class="inl">Tint <input type="color" id="lTint" value="${L.ptint || "#ffffff"}"></label><button id="lTintX">no tint</button></div>` : ""}</div>`;
+            : [["ptx", "X (tip forward / back)"], ["pty", "Y (tip left / right)"], ["prot", "Z (turn flat on the cloth)"]].map(([k, ax]) => sliderRow("lk:" + k, "Pattern turn " + ax, -180, 180, L[k] || 0, 1)).join("")) + `<div class="row"><button id="lRot90">Turn 90°</button><button id="lRot0">Straight</button></div>` + `<div class="row"><label class="inl">Tint <input type="color" id="lTint" value="${L.ptint || "#ffffff"}"></label><button id="lTintX">no tint</button></div>` : ""}</div>`;
 }
 function bindLook(L, upd, own) {
   const cOn = $("lColOn"); if (cOn) cOn.onchange = () => { if (cOn.checked) L.color = $("lColor").value; else delete L.color; $("lColor").disabled = !cOn.checked; upd(); };
   $("lColor").oninput = () => { L.color = $("lColor").value; upd(); };
   $("lKind").onchange = () => { const v = $("lKind").value; if (v) L.kind = v; else delete L.kind; upd(); };
   $("lPat").onchange = () => { const f = $("lPat").files[0]; if (!f) return; const n = pname(f); PATTERN_URLS[n] = URL.createObjectURL(f); patternFiles[n] = f.name; L.pattern = n; upd(); renderPieces(); };
-  const x = $("lPatX"); if (x) x.onclick = () => { delete L.pattern; delete L.prep; delete L.ptint; delete L.prot; delete L.p3; upd(); renderPieces(); };
+  const x = $("lPatX"); if (x) x.onclick = () => { delete L.pattern; delete L.prep; delete L.ptint; delete L.prot; delete L.p3; delete L.ptx; delete L.pty; upd(); renderPieces(); };
   const r9 = $("lRot90"); if (r9) r9.onclick = () => { if (L.p3) L.p3[1] = ((L.p3[1] + 90 + 180) % 360) - 180; else { let v = ((L.prot || 0) + 90 + 180) % 360 - 180; if (v) L.prot = v; else delete L.prot; } upd(); renderPieces(); };
-  const r0 = $("lRot0"); if (r0) r0.onclick = () => { if (L.p3) L.p3 = [0, 0, 0]; else delete L.prot; upd(); renderPieces(); };
+  const r0 = $("lRot0"); if (r0) r0.onclick = () => { if (L.p3) L.p3 = [0, 0, 0]; else { delete L.prot; delete L.ptx; delete L.pty; } upd(); renderPieces(); };
   const mW = $("lModeW"); if (mW) mW.onchange = () => { delete L.p3; upd(); renderPieces(); };
-  const m3 = $("lMode3"); if (m3) m3.onchange = () => { L.p3 = [0, 0, 0]; delete L.prot; upd(); renderPieces(); };
+  const m3 = $("lMode3"); if (m3) m3.onchange = () => { L.p3 = [0, 0, 0]; delete L.prot; delete L.ptx; delete L.pty; upd(); renderPieces(); };
   const t = $("lTint"); if (t) t.oninput = () => { L.ptint = t.value; upd(); };
   const tx = $("lTintX"); if (tx) tx.onclick = () => { delete L.ptint; upd(); renderPieces(); };
 }
@@ -233,7 +233,7 @@ function bindRows(box) {
   box.querySelectorAll("input[type=number]").forEach(i => i.onchange = () => { box.querySelector(`[data-id="${i.dataset.n}"]`).value = i.value; apply(i.dataset.n, i.value); });
   box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
     const [g, k] = b.dataset.r.split(":");
-    const d = g === "lk3" ? 0 : g === "lk" ? (k === "prot" ? 0 : 2) : g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
+    const d = g === "lk3" ? 0 : g === "lk" ? (k === "prep" ? 2 : 0) : g === "gp" ? TYPES[entry().add[sel.i].type].params.find(q => q[0] === k)[4] : g.endsWith("scl") ? 1 : 0;
     apply(b.dataset.r, d); renderPieces();
   });
 }
