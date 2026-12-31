@@ -1105,7 +1105,7 @@ export function animateRig(obj, dt, s) {
       else { J.weapon.position.set(0, 0, 0); J.weapon.rotation.set(0, 0, 0); }
     }
     if (holder === J.rHand) { const w = target.weapon || [0, 0, 0]; J.weapon.rotation.set(w[0], w[1], w[2]); }
-    if (holder === J.rHand && !s.dead && !s.sit && !(s.action && NO_GRIP.has(s.action.name))) gripIK(J);
+    if (holder === J.rHand && !s.dead && !s.sit && !(s.action && (NO_GRIP.has(s.action.name) || CUSTOM_ANIMS[s.action.name]?.grip === false))) gripIK(J);
   }
   // one-handed weapons: in the hand while fighting, put away otherwise
   if (J.stows) {
