@@ -8,15 +8,15 @@ import { SOFT, paintShader, outlineMat } from "./paint.js";
 const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
 export const PATTERN_URLS = {};
 const pLoader = new THREE.TextureLoader(), pTex = new Map(), pMat = new Map();
-function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty = 0) {
-  const key = [name, kind, side, rep, tint, rot, tx, ty, p3 ? p3.join(",") : "", PATTERN_URLS[name] || ""].join("|");
+function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty = 0, ox = 0, oy = 0) {
+  const key = [name, kind, side, rep, tint, rot, tx, ty, ox, oy, p3 ? p3.join(",") : "", PATTERN_URLS[name] || ""].join("|");
   if (!pMat.has(key)) {
     const url = PATTERN_URLS[name] || BASE + `art/patterns/${name}.webp`;
-    const tk = url + "|" + rep + "|" + rot + "|" + tx + "|" + ty;
+    const tk = url + "|" + rep + "|" + rot + "|" + tx + "|" + ty + "|" + ox + "|" + oy;
     // wrapped on the surface: Z turns the pattern flat on the cloth; X and Y tip it away like a sheet seen at an angle
     // (it squeezes, and past 90 degrees it shows mirrored, as if seen from behind)
     const cs = a => { const c = Math.cos(a * Math.PI / 180); return Math.sign(c || 1) * Math.max(0.08, Math.abs(c)); };
-    if (!pTex.has(tk)) { const t = pLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep / cs(ty), rep / cs(tx)); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
+    if (!pTex.has(tk)) { const t = pLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep / cs(ty), rep / cs(tx)); t.offset.set(ox * t.repeat.x, oy * t.repeat.y); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
     const m = new THREE.MeshToonMaterial({ color: tint || "#ffffff", map: pTex.get(tk), gradientMap: SOFT, side });
     m.userData.kind = kind === "cloth" ? undefined : kind; m.onBeforeCompile = paintShader; m.customProgramCacheKey = () => "paint";
     if (p3) {        // projected from 3D: the pattern is laid on from three sides of the piece, turned on all three axes
@@ -41,7 +41,7 @@ function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty 
 // the look of a piece: a pattern picture, or a solid colour with a material (cloth, leather, metal, skin)
 function lookMat(h, L, orig) {
   const side = orig?.side ?? THREE.DoubleSide, kind = L.kind || orig?.userData?.kind || "cloth";
-  if (L.pattern) return patternMat(L.pattern, kind, side, L.prep || 2, L.ptint, L.prot || 0, L.p3 || null, L.ptx || 0, L.pty || 0);
+  if (L.pattern) return patternMat(L.pattern, kind, side, L.prep || 2, L.ptint, L.prot || 0, L.p3 || null, L.ptx || 0, L.pty || 0, L.pox || 0, L.poy || 0);
   const col = L.color || (orig?.color ? "#" + orig.color.getHexString() : "#8a6a40");
   return h.toon(col, { kind: kind === "cloth" ? undefined : kind, side });
 }
@@ -160,7 +160,7 @@ export function applyBase(root, job, female, B, h) {
 export function buildPiece(J, pc, i, h) {
   const make = (joint, flip) => {
     const parent = J[joint]; if (!parent) return;
-    const geo = gearGeo(pc), mat = lookMat(h, { color: pc.color || "#8a6a40", kind: pc.kind || "cloth", pattern: pc.pattern, prep: pc.prep, ptint: pc.ptint, prot: pc.prot, p3: pc.p3, ptx: pc.ptx, pty: pc.pty }, null);
+    const geo = gearGeo(pc), mat = lookMat(h, { color: pc.color || "#8a6a40", kind: pc.kind || "cloth", pattern: pc.pattern, prep: pc.prep, ptint: pc.ptint, prot: pc.prot, p3: pc.p3, ptx: pc.ptx, pty: pc.pty, pox: pc.pox, poy: pc.poy }, null);
     const m = h.part(geo, mat, 0, 0, 0, pc.outline === false ? 0 : 1.04);
     const ps = pc.pos || [0, 0, 0], rt = pc.rot || [0, 0, 0], sc = pc.scale || [1, 1, 1];
     m.position.set(flip ? -ps[0] : ps[0], ps[1], ps[2]);
