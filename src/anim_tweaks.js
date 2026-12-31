@@ -69,6 +69,9 @@ export const ANIM_TWEAKS = {
     {"k": 0.9333, "j": {"spine": [0.087, -0.087, 0.0], "head": [0.087, -0.087, 0.0], "rSh": [0.349, -0.087, 0.0], "rEl": [-0.349, 0.0, 0.0], "rHand": [0.087, 0.0, 0.0], "lSh": [-0.087, 0.0, 0.0], "lHip": [-0.18, 0, -0.03], "lKn": [0.28, 0, 0], "rHip": [-0.1, 0, 0.03], "rKn": [0.22, 0, 0]}},
     {"k": 1.0, "j": {}}
   ],
+  "stance:heavy@merchant": [
+    {"k": 0, "j": {"rSh": [2.46, 1.1, 0.5], "rEl": [1.28, -0.65, 0], "lSh": [-0.53, 0.66, 0], "lEl": [-0.58, 0, 0], "lHip": [-0.83, -0.37, -0.39], "rHip": [-0.26, 0.71, 0.71], "lKn": [0.76, 0.18, -0.19], "rKn": [0.36, 0.36, -0.65], "rHand": [0.92, 2.04, -1.01]}}
+  ],
 };
 
 // New animations made in the Animation Studio: { name: { start: "stance:<style>" | "action:<name>" | "idle", dur: seconds (studio preview) } }.
