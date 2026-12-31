@@ -49,3 +49,9 @@ export const ANIM_TWEAKS = {
     {"k": 0, "j": {"rSh": [0.79, -0.51, 0.27], "lHand": [-1.63, 0, 0], "lEl": [-1.21, 3.14, -0.88], "rHip": [0.01, 2.59, -0.54], "rKn": [2.02, -1.08, 2.37], "hips": [0.06, 0, 0], "lHip": [0, 0.6, 0.29], "lSh": [-2.05, -1.84, -2.04], "rEl": [-0.11, -0.34, -0.18], "head": [-0.13, 0.03, 0.16]}}
   ],
 };
+
+// New animations made in the Animation Studio: { name: { start: "stance:<style>" | "action:<name>" | "idle", dur: seconds (studio preview) } }.
+// Their keyframes live in ANIM_TWEAKS["action:<name>"], added on top of the starting pose.
+export const CUSTOM_ANIMS = {};
+// Which animation a job plays instead of a standard one: { "<job>" or "*": { "<standard animation>": "<new animation>" } }.
+export const ANIM_ASSIGN = {};

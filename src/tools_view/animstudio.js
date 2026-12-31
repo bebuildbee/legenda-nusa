@@ -2,7 +2,8 @@
 // add keyframes and bend joints, then copy the changes for Claude.
 import * as THREE from "../lib/three.min.js";
 import { character, defaultLook, animateRig, ACTIONS, JOINTS, IDLE_LOOP } from "../rig.js";
-import { ANIM_TWEAKS } from "../anim_tweaks.js";
+import { ANIM_TWEAKS, CUSTOM_ANIMS, ANIM_ASSIGN } from "../anim_tweaks.js";
+import { registerCustom } from "../rig.js";
 import { ART } from "../art_weapons.js";
 import { ITEMS, JOBS, SKILLS } from "../data.js";
 import { SIT_STYLE } from "../rig.js";
@@ -19,10 +20,12 @@ const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 3), new THREE.Me
 arrow.rotation.x = Math.PI / 2; arrow.position.set(0, 0.02, 1.6); scene.add(arrow);
 const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 60);
 // ---------- data ----------
-const BASE = JSON.stringify(ANIM_TWEAKS), KEY = "ln-animstudio";
-try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) { for (const k of Object.keys(ANIM_TWEAKS)) delete ANIM_TWEAKS[k]; Object.assign(ANIM_TWEAKS, S.data); } } catch {}
-const ORIG = JSON.parse(BASE);
-const save = () => { clean(); try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: ANIM_TWEAKS })); } catch {} renderCount(); };
+const OLDBASE = JSON.stringify(ANIM_TWEAKS), BASE = JSON.stringify({ t: ANIM_TWEAKS, c: CUSTOM_ANIMS, a: ANIM_ASSIGN }), KEY = "ln-animstudio";
+const swap = (obj, v) => { for (const k of Object.keys(obj)) delete obj[k]; Object.assign(obj, v || {}); };
+try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && (S.base === BASE || (!S.custom && S.base === OLDBASE))) { swap(ANIM_TWEAKS, S.data); if (S.custom) { swap(CUSTOM_ANIMS, S.custom); swap(ANIM_ASSIGN, S.assign); } } } catch {}
+for (const [n, C] of Object.entries(CUSTOM_ANIMS)) registerCustom(n, C);
+const ORIG = JSON.parse(OLDBASE);
+const save = () => { clean(); try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: ANIM_TWEAKS, custom: CUSTOM_ANIMS, assign: ANIM_ASSIGN })); } catch {} renderCount(); };
 const clean = () => { for (const [k, L] of Object.entries(ANIM_TWEAKS)) { for (const key of L) for (const n of Object.keys(key.j)) { const v = key.j[n]; if (Array.isArray(v) ? v.every(x => Math.abs(x) < 1e-4) : Math.abs(v) < 1e-4) delete key.j[n]; } if (!L.length) delete ANIM_TWEAKS[k]; } };
 const NAMES = { hips: "Hips (whole body)", spine: "Upper body", neck: "Neck", head: "Head", lSh: "Left shoulder", lEl: "Left elbow", rSh: "Right shoulder", rEl: "Right elbow",
                 lHand: "Left wrist", rHand: "Right wrist", lHip: "Left thigh", lKn: "Left knee", rHip: "Right thigh", rKn: "Right knee", y: "Body height" };
@@ -32,13 +35,15 @@ const styleOf = (job, w) => { const J = JOBS[job] || JOBS.novice, wt = w && ITEM
 const IDLES = { novice: "Novice (and anyone without their own)", warrior: "Pendekar / Ksatria (firm, arms wide)", lean: "Pemburu (elbows bent)", mage: "Pawang (one foot forward)",
                 sprawl: "Makelar (sturdy)", squat: "Maling (knees soft, ready)", pray: "Acolyte (calm, head bowed)" };
 const IDLE_JOB = { novice: "novice", warrior: "swordsman", lean: "archer", mage: "mage", sprawl: "merchant", squat: "thief", pray: "acolyte" };
-const CLIPS = [...Object.keys(IDLES).map(i => "idle:" + i), ...Object.keys(ACTIONS).filter(a => a !== "hit").map(a => "action:" + a), ...STYLES.map(s => "stance:" + s)];
+const CLIPS = [...Object.keys(IDLES).map(i => "idle:" + i), ...Object.keys(ACTIONS).filter(a => !CUSTOM_ANIMS[a]).filter(a => a !== "hit").map(a => "action:" + a), ...STYLES.map(s => "stance:" + s)];
 const WEAPONS = Object.keys(ITEMS).filter(id => ITEMS[id].type === "weapon").sort((a, b) => (ITEMS[a].wtypeEn || ITEMS[a].wtype || "").localeCompare(ITEMS[b].wtypeEn || ITEMS[b].wtype || "") || ITEMS[a].name.localeCompare(ITEMS[b].name));
 let clip = "action:draw", job = "archer", weapon = "busur_bambu", styleSel = "", gender = "m";
 let prevDur = 0.8, k = 0, playing = false, dur = 0.8, selKey = -1, joint = "rSh", showOrig = false, char = null;
 let yaw = 0.6, pitch = 0.2, dist = 5.2;
 const isStance = () => clip.startsWith("stance:");
 const isIdle = () => clip.startsWith("idle:");
+const isCustom = () => clip.startsWith("action:") && !!CUSTOM_ANIMS[clip.slice(7)];
+const customClips = () => Object.keys(CUSTOM_ANIMS).map(n => "action:" + n);
 const keys = () => (ANIM_TWEAKS[clip] ||= []);
 // ---------- character ----------
 function rebuild() {
@@ -66,16 +71,47 @@ function jobClips(j) {
   return why;
 }
 function fillSelects() {
-  const why = showAll ? null : jobClips(job), list = showAll ? CLIPS : CLIPS.filter(c => why[c]);
-  if (!list.includes(clip)) clip = list[0];
+  const why = showAll ? null : jobClips(job), list = showAll ? CLIPS : CLIPS.filter(c => why[c]), mine = customClips();
+  if (!list.includes(clip) && !mine.includes(clip)) clip = list[0];
+  const used = n => Object.entries(ANIM_ASSIGN).flatMap(([j, m]) => Object.entries(m).filter(([, v]) => v === n).map(([o]) => `${j === "*" ? "all jobs" : JOBS[j]?.name || j}: ${o}`));
   const lbl = (c, base) => base + (why ? ` (${why[c].slice(0, 3).join(", ")}${why[c].length > 3 ? ", ..." : ""})` : "");
   $("clip").innerHTML = `<optgroup label="Standing idle (loops every ${IDLE_LOOP} s)">${list.filter(c => c.startsWith("idle:")).map(c => `<option value="${c}">${lbl(c, "idle: " + IDLES[c.slice(5)])}</option>`).join("")}</optgroup>
     <optgroup label="Attacks and skills">${list.filter(c => c.startsWith("action:")).map(c => `<option value="${c}">${lbl(c, c.slice(7))}</option>`).join("")}</optgroup>
-    <optgroup label="Fighting stances">${list.filter(c => c.startsWith("stance:")).map(c => `<option value="${c}">${lbl(c, "stance: " + c.slice(7))}</option>`).join("")}</optgroup>`;
+    <optgroup label="Fighting stances">${list.filter(c => c.startsWith("stance:")).map(c => `<option value="${c}">${lbl(c, "stance: " + c.slice(7))}</option>`).join("")}</optgroup>
+    ${mine.length ? `<optgroup label="My new animations">${mine.map(c => { const u = used(c.slice(7)); return `<option value="${c}">new: ${c.slice(7)}${u.length ? ` (used by ${u.slice(0, 2).join(", ")}${u.length > 2 ? ", ..." : ""})` : " (not used yet)"}</option>`; }).join("")}</optgroup>` : ""}`;
   $("clip").value = clip;
   $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].name || j}</option>`).join(""); $("job").value = job;
   $("weapon").innerHTML = `<option value="">(no weapon)</option>` + WEAPONS.map(w => `<option value="${w}">${ITEMS[w].wtypeEn || ITEMS[w].wtype}: ${ITEMS[w].name}</option>`).join(""); $("weapon").value = weapon;
   $("style").innerHTML = `<option value="">auto (${styleOf(job, weapon)})</option>` + STYLES.map(s => `<option>${s}</option>`).join(""); $("style").value = styleSel;
+}
+// ---------- new animations: create, starting pose, assign ----------
+const START_OPTS = () => [["idle", "Standing (relaxed)"], ...STYLES.map(st => ["stance:" + st, "Fighting stance: " + st]),
+  ...Object.keys(ACTIONS).filter(a => !CUSTOM_ANIMS[a] && a !== "hit").map(a => ["action:" + a, "First frame of: " + a])];
+function renderCustom() {
+  const box = $("custom"), n = clip.slice(7), C = CUSTOM_ANIMS[n];
+  if (!isCustom()) { box.innerHTML = `<div class="row"><button id="newanim">+ New animation</button></div>`; $("newanim").onclick = newAnim; return; }
+  const std = Object.keys(jobClips(job)).filter(c => c.startsWith("action:")).map(c => c.slice(7));
+  const mine = Object.entries(ANIM_ASSIGN).flatMap(([j, m]) => Object.entries(m).filter(([, v]) => v === n).map(([o]) => [j, o]));
+  box.innerHTML = `<div class="row"><button id="newanim">+ New animation</button><button id="delanim">Delete "${n}"</button></div>
+    <label class="help">Starting pose (the first frame; keys move the body from there)</label><select id="startpose">${START_OPTS().map(([v, l]) => `<option value="${v}" ${v === C.start ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <label class="help">Use it: <b>${JOBS[job]?.name || job}</b> plays "${n}" instead of</label>
+    <div class="row"><select id="asgfrom">${std.map(a => `<option>${a}</option>`).join("")}</select><label style="font-size:12px"><input type="checkbox" id="asgall"> for every job</label><button id="asgadd">Use it</button></div>
+    ${mine.length ? `<div class="help">Used by: ${mine.map(([j, o]) => `<span class="chip">${j === "*" ? "all jobs" : JOBS[j]?.name || j}: ${o} <button data-unasg="${j}|${o}">✕</button></span>`).join(" ")}</div>` : `<div class="help">Not used by any job yet.</div>`}`;
+  $("newanim").onclick = newAnim;
+  $("delanim").onclick = () => { if (!confirm(`Delete the animation "${n}"?`)) return; delete CUSTOM_ANIMS[n]; delete ANIM_TWEAKS[clip]; registerCustom(n, null);
+    for (const m of Object.values(ANIM_ASSIGN)) for (const [o, v] of Object.entries(m)) if (v === n) delete m[o];
+    for (const [j, m] of Object.entries(ANIM_ASSIGN)) if (!Object.keys(m).length) delete ANIM_ASSIGN[j];
+    save(); clip = ""; fillSelects(); pickClip($("clip").value); };
+  $("startpose").onchange = () => { C.start = $("startpose").value; registerCustom(n, C); save(); };
+  $("asgadd").onclick = () => { const from = $("asgfrom").value; if (!from) return; const j = $("asgall").checked ? "*" : job; (ANIM_ASSIGN[j] ||= {})[from] = n; save(); fillSelects(); renderCustom(); };
+  box.querySelectorAll("[data-unasg]").forEach(b => b.onclick = () => { const [j, o] = b.dataset.unasg.split("|"); delete ANIM_ASSIGN[j][o]; if (!Object.keys(ANIM_ASSIGN[j]).length) delete ANIM_ASSIGN[j]; save(); fillSelects(); renderCustom(); });
+}
+function newAnim() {
+  let n = (prompt("Name for the new animation (letters, numbers and _ only):", "my_attack") || "").trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_");
+  if (!n) return; if (ACTIONS[n] && !CUSTOM_ANIMS[n]) n += "_new"; while (CUSTOM_ANIMS[n]) n += "2";
+  const st = isStance() ? clip : clip.startsWith("action:") ? clip : "stance:" + (styleSel || styleOf(job, weapon));
+  CUSTOM_ANIMS[n] = { start: st, dur: isIdle() ? 0.8 : dur }; registerCustom(n, CUSTOM_ANIMS[n]); save();
+  fillSelects(); pickClip("action:" + n);
 }
 function renderJoints() {
   const tw = curOffsets();
@@ -103,25 +139,36 @@ function renderSliders() {
 function renderTimeline() {
   $("tl").style.display = isStance() ? "none" : "";
   $("marks").innerHTML = keys().map((K, i) => `<button class="mk ${i === selKey ? "on" : ""}" style="left:${K.k * 100}%" data-i="${i}" title="${(K.k * 100).toFixed(0)}%"></button>`).join("");
-  $("marks").querySelectorAll(".mk").forEach(b => b.onclick = e => { e.stopPropagation(); selKey = +b.dataset.i; k = keys()[selKey].k; playing = false; syncK(); renderSliders(); renderJoints(); renderTimeline(); });
+  $("marks").querySelectorAll(".mk").forEach(b => b.onclick = e => { e.stopPropagation(); selKey = +b.dataset.i; k = keys()[selKey].k; playing = false; syncK(); renderSliders(); renderJoints(); renderTimeline(); renderKeyInfo(); });
 }
 function syncK() { $("k").value = k; $("kv").textContent = (k * 100).toFixed(0) + "%"; if (!playing) { const i = keys().findIndex(q => Math.abs(q.k - k) < 0.005); if (i !== selKey) { selKey = i; renderSliders(); renderJoints(); renderTimeline(); } } }
 function renderCount() { const n = Object.keys(ANIM_TWEAKS).length; $("count").textContent = n ? `${n} animation${n > 1 ? "s" : ""} changed` : "No changes yet"; }
 function pickClip(c) {
+  if (!c) return;
   if (c.startsWith("idle:") && !clip.startsWith("idle:")) { prevDur = dur; }
   if (c.startsWith("idle:")) { dur = IDLE_LOOP; if (showAll) job = IDLE_JOB[c.slice(5)]; weapon = ""; const was = clip; clip = c; fillSelects(); clip = was; rebuild(); }
   else if (clip.startsWith("idle:")) dur = prevDur;
   $("dur").value = dur; $("durv").textContent = dur.toFixed(2) + " s"; $("dur").disabled = c.startsWith("idle:");
-  clip = c; selKey = -1; k = isStance() ? 0 : 0.5; if (isStance()) selKey = keys().length ? 0 : -1; syncK(); renderTimeline(); renderJoints(); renderSliders(); }
+  clip = c; selKey = -1; if (CUSTOM_ANIMS[c.slice(7)]) { dur = CUSTOM_ANIMS[c.slice(7)].dur || dur; $("dur").value = dur; $("durv").textContent = dur.toFixed(2) + " s"; } k = isStance() ? 0 : 0.5; if (isStance()) selKey = keys().length ? 0 : -1; syncK(); renderTimeline(); renderJoints(); renderSliders(); renderCustom(); }
 $("clip").onchange = () => pickClip($("clip").value);
-$("job").onchange = () => { job = $("job").value; const was = clip; fillSelects(); rebuild(); if (clip !== was) pickClip(clip); };
+$("job").onchange = () => { job = $("job").value; const was = clip; fillSelects(); rebuild(); if (clip !== was) pickClip(clip); else renderCustom(); };
 $("showall").onchange = () => { showAll = $("showall").checked; const was = clip; fillSelects(); if (clip !== was) pickClip(clip); };
 $("weapon").onchange = () => { weapon = $("weapon").value; fillSelects(); rebuild(); };
 $("style").onchange = () => { styleSel = $("style").value; };
 $("gender").onclick = () => { gender = gender === "m" ? "f" : "m"; $("gender").textContent = gender === "m" ? "Male" : "Female"; rebuild(); };
 $("k").oninput = () => { k = +$("k").value; playing = false; $("play").textContent = "▶ Play"; syncK(); };
 $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; };
-$("dur").oninput = () => { dur = +$("dur").value; $("durv").textContent = dur.toFixed(2) + " s"; };
+$("dur").oninput = () => { dur = +$("dur").value; $("durv").textContent = dur.toFixed(2) + " s"; if (isCustom()) { CUSTOM_ANIMS[clip.slice(7)].dur = dur; save(); } renderKeyInfo(); };
+// move the picked key one frame (1/30 s of the animation) left or right
+const FPS = 30, frames = () => Math.max(4, Math.round(dur * FPS));
+function moveKey(d) {
+  if (isStance()) return; const K = keys()[selKey]; if (!K) { $("keyinfo").textContent = "Pick a key first (click its mark on the timeline)."; return; }
+  const n = frames(), f = Math.min(n, Math.max(0, Math.round(K.k * n) + d)), nk = Math.round(f / n * 1000) / 1000;
+  if (keys().some(q => q !== K && Math.abs(q.k - nk) < 0.0005)) return;
+  K.k = nk; keys().sort((a, b) => a.k - b.k); selKey = keys().indexOf(K); k = nk; save(); syncK(); renderTimeline(); renderKeyInfo();
+}
+function renderKeyInfo() { const K = keys()[selKey]; if (K && !isStance()) $("keyinfo").textContent = `Editing the key at frame ${Math.round(K.k * frames())} of ${frames()} (${(K.k * 100).toFixed(0)}%)`; }
+$("keyl").onclick = () => moveKey(-1); $("keyr").onclick = () => moveKey(1);
 $("addkey").onclick = () => { const kk = Math.round(k * 100) / 100; let i = keys().findIndex(q => Math.abs(q.k - kk) < 0.005); if (i < 0) { keys().push({ k: kk, j: {} }); keys().sort((a, b) => a.k - b.k); i = keys().findIndex(q => q.k === kk); } selKey = i; save(); renderTimeline(); renderSliders(); renderJoints(); };
 $("delkey").onclick = () => { if (selKey < 0) return; keys().splice(selKey, 1); selKey = -1; save(); renderTimeline(); renderSliders(); renderJoints(); };
 $("prevkey").onclick = () => { const K = keys().filter(q => q.k < k - 0.004); if (K.length) { k = K[K.length - 1].k; playing = false; syncK(); } };
@@ -129,7 +176,7 @@ $("nextkey").onclick = () => { const K = keys().find(q => q.k > k + 0.004); if (
 $("orig").onclick = () => { showOrig = !showOrig; $("orig").textContent = showOrig ? "Showing original" : "Showing your version"; $("orig").classList.toggle("on", showOrig); };
 $("resetclip").onclick = () => { if (!confirm("Remove all your changes to this animation?")) return; if (ORIG[clip]) ANIM_TWEAKS[clip] = JSON.parse(JSON.stringify(ORIG[clip])); else delete ANIM_TWEAKS[clip]; selKey = -1; save(); renderTimeline(); renderSliders(); renderJoints(); };
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { [yaw, pitch] = b.dataset.view.split(",").map(Number); });
-const text = () => "Legenda Nusa animation studio changes:\n" + JSON.stringify(ANIM_TWEAKS);
+const text = () => "Legenda Nusa animation studio changes:\n" + JSON.stringify(Object.keys(CUSTOM_ANIMS).length || Object.keys(ANIM_ASSIGN).length ? { tweaks: ANIM_TWEAKS, custom: CUSTOM_ANIMS, assign: ANIM_ASSIGN } : ANIM_TWEAKS);
 $("copy").onclick = async () => {
   const t = text();
   try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied!"; } catch { $("out").style.display = "block"; $("out").value = t; $("out").select(); $("copy").textContent = "Select and copy below"; }

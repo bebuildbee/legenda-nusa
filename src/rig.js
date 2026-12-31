@@ -3,7 +3,7 @@
 import { artShield, SHIELD_ART } from "./art_shields.js";
 import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
-import { ANIM_TWEAKS } from "./anim_tweaks.js";
+import { ANIM_TWEAKS, CUSTOM_ANIMS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune, tuneFor } from "./char_tune.js";
 import { makeHand } from "./hands.js";
@@ -926,6 +926,15 @@ export const ACTIONS = {
   // being hit
   hit: k => ({ spine: [-0.35 * bell(k), 0, 0], head: [-0.3 * bell(k), 0, 0], lSh: [0.3 * bell(k), 0, -0.4], rSh: [0.3 * bell(k), 0, 0.4], z: -0.12 * bell(k) }),
 };
+// new animations from the Animation Studio: they hold their starting pose, and their keyframes (ANIM_TWEAKS) do the moving
+function startPose(st) {
+  if (!st || st === "idle") return jobIdle(0, "novice");
+  if (st.startsWith("stance:")) { const p = { ...combatIdle(st.slice(7), 0) }; addTweak(p, tweakAt(st, 0)); return p; }
+  const n = st.slice(7); if (!ACTIONS[n] || CUSTOM_ANIMS[n]) return jobIdle(0, "novice");
+  const p = { ...ACTIONS[n](0) }; addTweak(p, tweakAt(st, 0)); return p;
+}
+export function registerCustom(name, C) { if (C) { const P = () => startPose(C.start); ACTIONS[name] = () => P(); } else delete ACTIONS[name]; }
+for (const [n, C] of Object.entries(CUSTOM_ANIMS)) registerCustom(n, C);
 // arms while running with a two-handed weapon (legs come from the walk cycle)
 const CARRY = {
   great: { rSh: [-0.6, 0, -0.1], rEl: [-0.7, 0, 0], rHand: [0.5, 0, 0] },

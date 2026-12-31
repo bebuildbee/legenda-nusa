@@ -81,6 +81,7 @@ var uiScale = 1;
 const uz = px => Math.round(px / (uiScale || 1));   // a screen position for an element drawn at the Display size zoom
 const icI = id => `<span class="sq rar-${rarityOf(id)}">${iconSVG(baseOf(id), itemKind(id), ITEMS[baseOf(id)])}</span>`;
 const icS = id => `<span class="sq">${iconSVG(id, SKILLS[id].job)}</span>`;
+import { ANIM_ASSIGN } from "./anim_tweaks.js";
 import { character, animateRig, defaultLook, HAIR_STYLES, HAIR_STYLES_EN, HAIR_COLORS, FACES, FACES_EN, SKINS, EYE_NAMES, EYE_COLORS, COLOR_NAMES, migrateEye } from "./rig.js";
 import { DYES, DYE_GROUPS, palette, LINE_OF, RO_JOBS } from "./ro_outfits.js";
 import { ART as WEAPON_ART } from "./art_weapons.js";
@@ -1231,6 +1232,7 @@ function slowMo(sec) { timeScale = 0.3; slowT = sec; }
 // ---------- actions: an animation with impact moments ----------
 function startAction(pose, dur, impacts = [], extra = {}) {
   const snd = ACTION_SFX[pose];
+  pose = ANIM_ASSIGN[P.job]?.[pose] || ANIM_ASSIGN["*"]?.[pose] || pose;     // a new animation from the Animation Studio, if one is set for this job
   if (snd) setTimeout(() => sfx(snd), dur * (snd === "cast" ? 0 : 350));
   if (pose === "draw" || pose === "draw2") setTimeout(() => sfx("arrow"), dur * 700);
   if (NET.on) NET.send({ t: "act", name: pose });
