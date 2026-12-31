@@ -140,7 +140,7 @@ function relook(obj, h, c) {
     for (const k of o.children) if (k.isMesh && k.material?.type === "MeshBasicMaterial" && k.material.side === THREE.BackSide) k.material = outlineMat(o.material.map ? { color: new THREE.Color(c.ptint || c.color || "#8a6a40") } : o.material);
   });
 }
-export const BASE_NAMES = ["shirt", "sleeves", "arms", "gloves", "hands", "hips", "trousers", "legs", "stockings", "skirt", "skirt hem", "boot shafts", "boot toes", "soles", "feet"];
+export const BASE_NAMES = ["shirt", "shoulders", "sleeves", "arms", "gloves", "hands", "hips", "trousers", "legs", "stockings", "skirt", "skirt hem", "boot shafts", "boot toes", "soles", "feet"];
 // basic clothes: every mesh tagged userData.base, grouped by name (both sides together), ids "base:<name>"
 export function applyBase(root, job, female, B, h) {
   const groups = new Map();
@@ -149,11 +149,17 @@ export function applyBase(root, job, female, B, h) {
   for (const n of BASE_NAMES) {
     const objs = groups.get(n); if (!objs) continue;
     const b = { id: "base:" + n, joint: "base", obj: objs[0], objs, base: n }; B.push(b);
-    const c = E?.builtin?.[b.id]; if (!c) continue;
+    const own = E?.builtin?.[b.id], shirt = n === "shoulders" ? E?.builtin?.["base:shirt"] : null;
+    // the shoulders wear the shirt's colour or picture unless they are given their own
+    const LK = ["color", "kind", "pattern", "prep", "ptint", "prot", "ptx", "pty", "pox", "poy", "p3"];
+    const look = own && LK.some(k => own[k] !== undefined) ? own : shirt;
+    if (!own && !look) continue;
     for (const o of objs) {
-      if (c.hide) o.visible = false;
-      if (c.scale) o.scale.set(o.scale.x * c.scale[0], o.scale.y * c.scale[1], o.scale.z * c.scale[2]);
-      if (c.color || c.kind || c.pattern) relook(o, h, c);
+      if (own?.hide) o.visible = false;
+      if (own?.scale) o.scale.set(o.scale.x * own.scale[0], o.scale.y * own.scale[1], o.scale.z * own.scale[2]);
+      if (objs.length === 1 && own?.pos) o.position.set(o.position.x + own.pos[0], o.position.y + own.pos[1], o.position.z + own.pos[2]);
+      if (objs.length === 1 && own?.rot) o.rotation.set(o.rotation.x + own.rot[0] * Math.PI / 180, o.rotation.y + own.rot[1] * Math.PI / 180, o.rotation.z + own.rot[2] * Math.PI / 180);
+      if (look && (look.color || look.kind || look.pattern)) relook(o, h, look);
     }
   }
 }

@@ -188,7 +188,7 @@ function renderPieces() {
     const isBase = sel.id.startsWith("base:");
     h += `<div class="ed"><h4>Editing: ${isBase ? sel.id.slice(5) : sel.id}</h4><div class="row"><label class="inl"><input type="checkbox" id="oHide" ${c.hide ? "checked" : ""}> hide this piece</label><button id="oReset">Back to normal</button></div>
       ${lookBlock(c, true, ownColour(sel.id))}
-      ${isBase ? `<p class="help">Both sides change together. Size works on each piece where it sits.</p>` : vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002) + vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
+      ${isBase && (char.userData.builtins.find(b => b.id === sel.id)?.objs.length || 1) > 1 ? `<p class="help">Both sides change together. Size works on each piece where it sits.</p>` : (sel.id === "base:shoulders" ? `<p class="help">The shoulders wear the shirt's colour or picture until you give them their own here.</p>` : "") + vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002) + vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
   }
   box.innerHTML = h;
   bindRows(box);

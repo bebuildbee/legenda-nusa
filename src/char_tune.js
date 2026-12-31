@@ -65,7 +65,7 @@ export const CHAR_TUNE = {
   },
   fit: {"novice": {"collar": 1.05, "backCloth": -1, "sleeveTile": 0.92, "pantsTile": 0.75}},
   // body and outfit-part settings for one job only ("job:m" / "job:f"); they win over the m / f settings above
-  job: {"mage:m": {"shoulderW": 1.08, "sleevePuff": 0.95, "bootHeight": 1.3}, "swordsman:m": {"sleeveLen": 1.05}, "swordsman:f": {"sleeveLen": 0.64}, "archer:m": {"sleeveLen": 0.45}, "archer:f": {"sleeveLen": 0.49}, "merchant:m": {"sleeveLen": 1.6, "thighTop": 1.15, "thighBot": 1.62, "calfTop": 0.85, "calfBot": 0.82}},
+  job: {"mage:m": {"shoulderW": 1.08, "sleevePuff": 0.95, "bootHeight": 1.3}, "swordsman:m": {"sleeveLen": 1.05}, "swordsman:f": {"sleeveLen": 0.64}, "archer:m": {"sleeveLen": 0.45}, "archer:f": {"sleeveLen": 0.49}, "merchant:m": {"sleeveLen": 1.6, "thighTop": 1.15, "thighBot": 1.62, "calfTop": 0.85, "calfBot": 0.82}, "merchant:f": {"shoulderW": 0.78, "sleeveLen": 1.6, "thighBot": 2, "thighTop": 0.95, "calfTop": 0.81, "calfBot": 0.53}},
 };
 export const tune = (g, k, d = 1) => CHAR_TUNE[g]?.[k] ?? d;
 export const tuneFor = (job, g, k, d = 1) => CHAR_TUNE.job?.[job + ":" + g]?.[k] ?? tune(g, k, d);
