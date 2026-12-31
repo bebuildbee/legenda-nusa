@@ -5,7 +5,7 @@ import { artMask, MASKS, patternMat } from "./art_heads.js";
 import { artHat, HAT3D_OF_KIND } from "./art_hats3d.js";
 import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
-import { tune } from "./char_tune.js";
+import { tune, tuneFor } from "./char_tune.js";
 import { makeHand } from "./hands.js";
 import { applyGear, GEAR_JOINTS } from "./gear.js";
 import { GEAR } from "./gear_data.js";
@@ -74,7 +74,7 @@ export function character(o = {}) {
   const look = { ...defaultLook("m"), ...(o.look || {}) };
   const female = look.gender === "f";
   if (o.outfit && RO_BASE[o.outfit] && !o.tuyul) o = { ...o, ...RO_BASE[o.outfit](female, palette(o.outfit, o.dye || 0)) };    // Ragnarok-style 1st-job outfits set their own base colours
-  const TU = (k, d = 1) => (o.tuyul ? d : tune(female ? "f" : "m", k, d));   // Character Studio adjustments
+  const TU = (k, d = 1) => (o.tuyul ? d : tuneFor(o.outfit, female ? "f" : "m", k, d));   // Character Studio adjustments (per job, else per gender)
   // Character Studio: outfit parts removed for this job and gender show bare skin instead
   const BARE = (!o.tuyul && o.outfit && GEAR[o.outfit + ":" + (female ? "f" : "m")]?.bare) || {};
   if (BARE.sleeves) o = { ...o, bareArms: true };

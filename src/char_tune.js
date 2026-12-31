@@ -64,6 +64,9 @@ export const CHAR_TUNE = {
     "hairSize": 1.01
   },
   fit: {"novice": {"collar": 1.05, "backCloth": -1, "sleeveTile": 0.92, "pantsTile": 0.75}},
+  // body and outfit-part settings for one job only ("job:m" / "job:f"); they win over the m / f settings above
+  job: {"mage:m": {"shoulderW": 1.08, "sleevePuff": 0.95, "bootHeight": 1.3}},
 };
 export const tune = (g, k, d = 1) => CHAR_TUNE[g]?.[k] ?? d;
+export const tuneFor = (job, g, k, d = 1) => CHAR_TUNE.job?.[job + ":" + g]?.[k] ?? tune(g, k, d);
 export const fitTune = (job, k, d = 1) => CHAR_TUNE.fit[job]?.[k] ?? d;

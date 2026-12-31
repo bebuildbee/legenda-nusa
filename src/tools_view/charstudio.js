@@ -33,11 +33,17 @@ const GROUPS = [
   ["Outfit parts", [["sleeveLen", "Sleeve length", 0.4, 1.6], ["sleevePuff", "Sleeve puffiness", 0.7, 1.5], ["bootHeight", "Boot height", 0.4, 1.8], ["skirtLen", "Skirt length", 0.5, 2]]],
 ];
 const FIT = [["backCloth", "Back of shirt: 0 = back picture, 1 = sleeve cloth", 0, 1, 0, 1], ["collar", "Collar / top stretch", 1, 2.2, 1.45], ["sleeveTile", "Sleeve pattern size", 0.3, 3], ["pantsTile", "Trouser pattern size", 0.3, 3], ["bootsTile", "Boot pattern size", 0.3, 3], ["glovesTile", "Glove pattern size", 0.3, 3], ["female_skirtTile", "Skirt pattern size", 0.3, 3]];
+CHAR_TUNE.job ||= {};
 const BASE = JSON.stringify([CHAR_TUNE, GEAR]), KEY = "ln-charstudio", ORIG = JSON.parse(JSON.stringify(CHAR_TUNE)), GORIG = JSON.parse(JSON.stringify(GEAR));
-try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) { for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = S.data[k] || {}; if (S.gear) { for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, S.gear); } } } catch {}
+try { const S = JSON.parse(localStorage.getItem(KEY)); if (S && S.base === BASE) { for (const k of ["m", "f", "fit", "job"]) CHAR_TUNE[k] = S.data[k] || {}; if (S.gear) { for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, S.gear); } if (S.snap) SNAP = S.snap; } } catch {}
 let openPieces = false, openFit = false, gender = "m", both = false, kid = false, hair = 0, job = "novice", fitJob = "novice", char = null, showOrig = false;
 let yaw = 0.5, pitch = 0.12, dist = 4.2, aimY = 0.95, focus = "full", zoom = 1;
 const def = (row) => row[4] ?? 1;
+// the session: changes are counted and copied from this snapshot (the game's own values, until "New session" is pressed)
+let SNAP = null;
+const JOB_GROUPS = new Set(["Body", "Outfit parts"]);     // these can be set for one job only
+const jobKey = () => job + ":" + gender;
+let scopeJob = false;
 const SLOT_NAMES = { male_torso_front: "Shirt front (male)", male_torso_back: "Shirt back (male)", female_torso_front: "Shirt front (female)", female_torso_back: "Shirt back (female)",
   sleeve: "Sleeves (repeating)", pants: "Trousers (repeating)", boots: "Boots (repeating)", gloves: "Gloves (repeating)", female_skirt: "Skirt, female (repeating)" };
 const loaded = {};   // job -> slot -> file name
@@ -62,7 +68,12 @@ function sliderRow(id, label, lo, hi, val, st = 0.01) {
 }
 function render() {
   const T = CHAR_TUNE[gender];
-  $("groups").innerHTML = GROUPS.map(([g, rows]) => `<details ${g === "Body" ? "open" : ""}><summary>${g}</summary>${rows.map(r => sliderRow(gender + ":" + r[0], r[1], r[2], r[3], T[r[0]] ?? def(r), r[5])).join("")}</details>`).join("") +
+  const JT = CHAR_TUNE.job[jobKey()] || {};
+  $("groups").innerHTML = `<div class="scope"><b>Body and outfit parts apply to:</b>
+      <label class="inl"><input type="radio" name="scope" value="all" ${!scopeJob ? "checked" : ""}> every ${gender === "m" ? "man" : "woman"}</label>
+      <label class="inl"><input type="radio" name="scope" value="job" ${scopeJob ? "checked" : ""}> only ${JOBS[job]?.name || job} (${gender === "m" ? "men" : "women"})</label></div>` +
+    GROUPS.map(([g, rows]) => { const jb = scopeJob && JOB_GROUPS.has(g);
+      return `<details ${g === "Body" ? "open" : ""}><summary>${g}${jb ? ` <small>(only ${JOBS[job]?.name || job})</small>` : ""}</summary>${rows.map(r => sliderRow((jb ? "job" : gender) + ":" + r[0], r[1], r[2], r[3], (jb ? JT[r[0]] : undefined) ?? T[r[0]] ?? def(r), r[5])).join("")}</details>`; }).join("") +
     `<details ${openFit ? "open" : ""} id="fitBox"><summary>Painted outfit: pictures and fit</summary>
       <select id="fitJob">${Object.keys(JOBS).map(j => `<option ${j === fitJob ? "selected" : ""} value="${j}">${JOBS[j]?.name || j}${OUTFIT_ART[j] && !OUTFIT_ART[j].trial ? " (painted)" : ""}</option>`).join("")}</select>
       <p class="help">Try your own pictures on this job: pick a file for any part. Shirt pictures are trimmed to their painted area automatically. Parts without a picture keep the game's own.</p>
@@ -72,6 +83,7 @@ function render() {
   const set = (id, v) => {
     const [g, k] = id.split(":");
     if (g === "fit") { (CHAR_TUNE.fit[fitJob] ||= {})[k] = +v; }
+    else if (g === "job") for (const gg of both ? ["m", "f"] : [gender]) (CHAR_TUNE.job[job + ":" + gg] ||= {})[k] = +v;
     else for (const gg of both ? ["m", "f"] : [g]) CHAR_TUNE[gg][k] = +v;
     save(); rebuild();
   };
@@ -80,9 +92,11 @@ function render() {
   $("groups").querySelectorAll("[data-r]").forEach(b => b.onclick = () => {
     const [g, k] = b.dataset.r.split(":"), row = [...GROUPS.flatMap(x => x[1]), ...FIT].find(r => r[0] === k);
     if (g === "fit") { const o = ORIG.fit[fitJob]?.[k]; if (o == null) delete CHAR_TUNE.fit[fitJob]?.[k]; else CHAR_TUNE.fit[fitJob][k] = o; }
+    else if (g === "job") for (const gg of both ? ["m", "f"] : [gender]) { const o = ORIG.job?.[job + ":" + gg]?.[k]; const J = CHAR_TUNE.job[job + ":" + gg]; if (!J) continue; if (o == null) delete J[k]; else J[k] = o; }
     else for (const gg of both ? ["m", "f"] : [g]) { const o = ORIG[gg]?.[k]; if (o == null) delete CHAR_TUNE[gg][k]; else CHAR_TUNE[gg][k] = o; }
     save(); render(); rebuild();
   });
+  document.querySelectorAll("[name=scope]").forEach(r => r.onchange = () => { scopeJob = r.value === "job" && r.checked; render(); });
   const fj = $("fitJob"); if (fj) fj.onchange = () => { fitJob = fj.value; job = fitJob; $("job").value = job; openFit = true; render(); rebuild(); };
   $("groups").querySelectorAll("[data-slot]").forEach(inp => inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return; const sl = inp.dataset.slot;
@@ -214,18 +228,20 @@ function save() {
   for (const k of Object.keys(GEAR)) { const E = GEAR[k]; if (E.builtin) for (const [id, c] of Object.entries(E.builtin)) if (!c.hide && !c.pos && !c.rot && !c.scale) delete E.builtin[id];
     if (E.bare) for (const b of Object.keys(E.bare)) if (!E.bare[b]) delete E.bare[b];
     if ((!E.add || !E.add.length) && (!E.builtin || !Object.keys(E.builtin).length) && (!E.bare || !Object.keys(E.bare).length)) delete GEAR[k]; }
-  try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: CHAR_TUNE, gear: GEAR })); } catch {}
-  const n = Object.values(GEAR).reduce((a, E) => a + (E.add?.length || 0) + Object.keys(E.builtin || {}).length, 0) + Object.keys(CHAR_TUNE.m).length + Object.keys(CHAR_TUNE.f).length + Object.values(CHAR_TUNE.fit).reduce((a, o) => a + Object.keys(o).length, 0);
+  for (const j of Object.keys(CHAR_TUNE.job)) if (!Object.keys(CHAR_TUNE.job[j]).length) delete CHAR_TUNE.job[j];
+  try { localStorage.setItem(KEY, JSON.stringify({ base: BASE, data: CHAR_TUNE, gear: GEAR, snap: SNAP })); } catch {}
+  const d = diff(), n = countDiff(d); $("count").textContent = n ? `${n} change${n > 1 ? "s" : ""} this session` : "No changes this session"; return;
+  const n0 = Object.values(GEAR).reduce((a, E) => a + (E.add?.length || 0) + Object.keys(E.builtin || {}).length, 0) + Object.keys(CHAR_TUNE.m).length + Object.keys(CHAR_TUNE.f).length + Object.values(CHAR_TUNE.fit).reduce((a, o) => a + Object.keys(o).length, 0);
   $("count").textContent = n ? `${n} setting${n > 1 ? "s" : ""} changed` : "No changes yet";
 }
 // ---------- character ----------
 function rebuild() {
   if (char) scene.remove(char);
   let stash = null;
-  if (showOrig) { stash = JSON.parse(JSON.stringify(CHAR_TUNE)); for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {})); }
+  if (showOrig) { stash = JSON.parse(JSON.stringify(CHAR_TUNE)); for (const k of ["m", "f", "fit", "job"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {})); }
   const L = JOBS[job]?.look || {};
   char = character({ ...L, outfit: job, look: { ...defaultLook(gender), hair }, kid });
-  if (stash) for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = stash[k];
+  if (stash) for (const k of ["m", "f", "fit", "job"]) CHAR_TUNE[k] = stash[k];
   scene.add(char);
   highlight();
 }
@@ -238,9 +254,25 @@ $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].
 $("job").onchange = () => { job = $("job").value; sel = null; rebuild(); renderPieces(); };
 $("orig").onclick = () => { showOrig = !showOrig; $("orig").textContent = showOrig ? "Showing original" : "Showing your version"; $("orig").classList.toggle("on", showOrig); rebuild(); };
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { const [y, p, f] = b.dataset.view.split(","); yaw = +y; pitch = +p; focus = f || "full"; zoom = 1; });
+// what changed since the snapshot: settings (null = put back to normal) and whole outfit-piece entries (null = removed)
+function snapNow() { return SNAP || { tune: JSON.parse(JSON.stringify({ ...ORIG, job: ORIG.job || {} })), gear: JSON.parse(JSON.stringify(GORIG)) }; }
+function diff() {
+  const S = snapNow(), out = { tune: {}, gear: {} };
+  const cmp = (path, a = {}, b = {}) => { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) (out.tune[path] ||= {})[k] = b[k] ?? null; };
+  cmp("m", S.tune.m, CHAR_TUNE.m); cmp("f", S.tune.f, CHAR_TUNE.f);
+  for (const j of new Set([...Object.keys(S.tune.fit || {}), ...Object.keys(CHAR_TUNE.fit)])) cmp("fit:" + j, S.tune.fit?.[j], CHAR_TUNE.fit[j]);
+  for (const j of new Set([...Object.keys(S.tune.job || {}), ...Object.keys(CHAR_TUNE.job)])) cmp("job:" + j, S.tune.job?.[j], CHAR_TUNE.job[j]);
+  for (const k of new Set([...Object.keys(S.gear), ...Object.keys(GEAR)])) if (JSON.stringify(S.gear[k]) !== JSON.stringify(GEAR[k])) out.gear[k] = GEAR[k] ?? null;
+  return out;
+}
+const countDiff = d => Object.values(d.tune).reduce((a, o) => a + Object.keys(o).length, 0) + Object.keys(d.gear).length;
 const text = () => {
   const pics = Object.entries(loaded).flatMap(([j, o]) => Object.entries(o).map(([sl, n]) => `${j}_${sl} = ${n}`));
-  return "Legenda Nusa character studio changes:\n" + JSON.stringify(CHAR_TUNE) + "\nOutfit pieces:\n" + JSON.stringify(GEAR) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
+  return "Legenda Nusa character studio changes" + (SNAP ? " (this session only)" : "") + ":\n" + JSON.stringify(diff()) + (pics.length ? "\nPictures tried (send these files too):\n" + pics.join("\n") : "");
+};
+$("newSession").onclick = () => {
+  if (!confirm("Start a new session? Your current changes stay on screen, but from now on only new changes are counted and copied for Claude. (Copy the current ones first if you haven't sent them.)")) return;
+  SNAP = { tune: JSON.parse(JSON.stringify(CHAR_TUNE)), gear: JSON.parse(JSON.stringify(GEAR)) }; save();
 };
 $("copy").onclick = async () => {
   const t = text();
@@ -248,8 +280,8 @@ $("copy").onclick = async () => {
   setTimeout(() => ($("copy").textContent = "Copy changes for Claude"), 2000);
 };
 $("download").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text()], { type: "text/plain" })); a.download = "character-changes.txt"; a.click(); };
-$("resetAll").onclick = () => { if (!confirm("Undo every change in the studio?")) return; for (const k of ["m", "f", "fit"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {}));
-  for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, JSON.parse(JSON.stringify(GORIG))); sel = null; save(); render(); rebuild(); };
+$("resetAll").onclick = () => { if (!confirm("Undo every change in the studio?")) return; for (const k of ["m", "f", "fit", "job"]) CHAR_TUNE[k] = JSON.parse(JSON.stringify(ORIG[k] || {}));
+  for (const k of Object.keys(GEAR)) delete GEAR[k]; Object.assign(GEAR, JSON.parse(JSON.stringify(GORIG))); sel = null; SNAP = null; save(); render(); rebuild(); };
 // ---------- camera ----------
 const pts = new Map(); let pinch0 = 0, dist0 = 0;
 view.addEventListener("pointerdown", e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = zoom; } });
