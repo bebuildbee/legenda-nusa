@@ -795,14 +795,17 @@ function selectTarget(e) {                         // a fight in progress goes o
   if (!aliveMon(player.target)) player.dest = null;
   sfx("open", { gap: 0.1 });
 }
+// an attack ordered while the stick is held wins: the stick only takes over again once it is moved on
+function holdJoy() { if (joy) { joy.hold = true; joy.hx = joy.x; joy.hy = joy.y; } }
 function setTarget(e) {                            // attack this monster
   standUp(); player.support = null; player.cast = null; player.pendingSkill = null;
-  player.selected = e; player.target = e; player.dest = null;
+  player.selected = e; player.target = e; player.dest = null; holdJoy();
 }
 function attackNearest() {
   if (!P || player.dead || !player.obj) return;
-  if (aliveMon(player.target)) return;                                          // already fighting
-  const sel = aliveMon(player.selected);
+  const sel = aliveMon(player.selected), cur = aliveMon(player.target);
+  if (sel && sel !== cur) return setTarget(sel);                                // attack the monster with the gold ring
+  if (cur) { holdJoy(); return; }                                               // already fighting it
   if (sel) return setTarget(sel);
   const c = targetCandidates();
   if (!c.length) return log("Tidak ada monster di dekatmu. (No monster nearby.)", "sys");
@@ -974,6 +977,7 @@ function touchUp(ev) {
 // called every frame: walk where the stick points, relative to the camera
 function joyTick() {
   if (!joy || player.dead || !player.obj) return;
+  if (joy.hold) { if (Math.hypot(joy.x - joy.hx, joy.y - joy.hy) < 28) return; joy.hold = false; }
   const dx = joy.x - joy.x0, dy = joy.y - joy.y0, len = Math.hypot(dx, dy);
   if (len < 10) { player.dest = null; return; }
   const sx = dx / len, sy = dy / len;
@@ -1835,7 +1839,7 @@ function useSkillOn(id, m) {
   const lv = P.skills[id], sk = SKILLS[id];
   if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
   standUp(); player.dest = null;
-  player.target = m; player.selected = m;
+  player.target = m; player.selected = m; holdJoy();
   player.pendingSkill = { id, lv };
 }
 

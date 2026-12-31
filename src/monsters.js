@@ -566,7 +566,7 @@ const SPEC = {
   cendrawasih: () => bird({ body: "#6a3a1a", belly: "#f2c230", head: "#f2e23a", tailC: "#f2a23a", r: 0.26, tail: 2.2, tailW: 0.25, tailUp: 0.4, fly: true }),
   kuda_sumba: () => horse(),
   kuda_sembrani: () => kudaSembrani(),
-  macan_siliwangi: () => macanSiliwangi(),
+  macan_siliwangi: () => scaled(bigCat({ bulk: 1.32, body: 1.95, neck: 0.6, noBrow: true, pattern: "stripes", fur: "#f4f1ea", belly: "#ffffff", mark: "#141418", eyeColor: "#7ad0ff", angry: true }), 1.08),   // the white tiger: our tiger, white with black stripes
   babirusa: () => { const q = quadruped({ ears: "point", tail: "thin", hooves: true,  body: "#7a6a62", len: 0.75, legH: 0.38, wid: 0.3, head: 0.25, snout: 0.15, legR: 0.07 }); K.addTusks(q, true); K.addTusks(q, false); return q; },
   anoa: () => banteng({ small: true, fur: "#2a2420", belly: "#3a322c", angry: true }),
   kasuari: () => bird({ body: "#1a1a1a", head: "#3f6fbf", crest: "#8a6a45", beakC: "#2a2a2a", r: 0.5, legH: 0.9, neck: 2.6, tail: 0.6, legC: "#5a5a5a" }),
