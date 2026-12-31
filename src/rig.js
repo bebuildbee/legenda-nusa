@@ -7,7 +7,7 @@ import { ANIM_TWEAKS } from "./anim_tweaks.js";
 import { applyOutfitArt, OUTFIT_ART } from "./art_outfits.js";
 import { tune, tuneFor } from "./char_tune.js";
 import { makeHand } from "./hands.js";
-import { applyGear, GEAR_JOINTS } from "./gear.js";
+import { applyGear, applyBase, GEAR_JOINTS } from "./gear.js";
 import { GEAR } from "./gear_data.js";
 import { setSculptGender } from "./anime.js";
 import * as THREE from "./lib/three.min.js";
@@ -36,6 +36,7 @@ export function shieldMesh(kind, color, id) {
   const rim = part(new THREE.TorusGeometry(0.2, 0.018, 6, kind === "round" ? 24 : 6), toon("#e0b04a"), 0, 0, 0, 0); rim.scale.set(1, kind === "round" ? 1 : 1.25, 1); sh.add(rim);
   return sh;
 }
+const BASE_ = (n, m) => { m.userData.base = n; return m; };
 function part(geo, material, x = 0, y = 0, z = 0, outline = 1.07) {
   const m = new THREE.Mesh(geo, material);
   m.position.set(x, y, z);
@@ -91,7 +92,7 @@ export function character(o = {}) {
   const TALL = !tuyul;
   J.hips = grp(0, tuyul ? 0.5 : 1.05 + 0.65 * (TU("legLen") - 1), 0);
   root.add(J.hips);
-  const pelvis = part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : BARE.pants ? skin : pants, 0, 0, 0);
+  const pelvis = BASE_("hips", part(sph(0.17), tuyul ? toon("#ece6d4") : o.robe ? toon(o.robe) : BARE.pants ? skin : pants, 0, 0, 0));
   // the hips continue the waist (no wider than the chest, no bulge behind); under a robe they stay inside it
   pelvis.scale.set((TALL ? (o.robe ? 0.98 : female ? 1.16 : 1.18) : (female ? 1.3 : 1.2)) * TU("hipW"), TALL ? 0.9 : 0.85, TALL ? (o.robe ? 0.8 : 0.84) : 0.95);
   J.hips.add(pelvis);
@@ -118,7 +119,7 @@ export function character(o = {}) {
   }
   const torso = part(torsoGeo, tuyul || BARE.shirt ? skin : (outfit && outfitTorsoMat(outfit, toon)) || shirt, 0, 0, 0, 1.06);
   torso.scale.set(torsoScale * TU("chestW"), torsoScale * torsoY, torsoScale * 0.78 * TU("chestD"));
-  torso.userData.part = "torso";
+  torso.userData.part = "torso"; torso.userData.base = "shirt";
   J.spine.add(torso);
   const top = 0.56 * torsoScale * torsoY;
   if (o.sash && !outfit) {
@@ -164,8 +165,8 @@ export function character(o = {}) {
     sh.rotation.z = side * 0.12;
     const UA = (TALL ? 0.21 : 0.17) * TU("armLen"), FA = (TALL ? 0.19 : 0.15) * TU("armLen"), aw = (TALL ? (female ? 0.058 : 0.066) : 0.052) * TU("armThick");
     const sleeveM = tuyul || o.bareArms ? skin : o.sleeve ? toon(o.sleeve) : shirt;
-    if (!TALL && !o.bareArms) { const puff = part(sph(aw * 1.3, 18, 14), sleeveM, 0, -0.005, 0, 0); puff.scale.set(1, 0.92, 0.95); sh.add(puff); }   // little ones keep a round shoulder
-    sh.add(part(limb(aw * (TALL && !o.bareArms ? 1.28 * TU("sleevePuff") : 1.02), aw * (TALL && !o.bareArms ? 1.2 * TU("sleevePuff") : 0.9), (UA + (TALL ? 0.08 : 0.06)) * (o.bareArms ? 1 : TU("sleeveLen")), TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, TALL ? -0.05 : -0.02, 0, TALL ? 1.04 : 0));   // puffy sleeve, ends past the elbow
+    if (!TALL && !o.bareArms) { const puff = part(sph(aw * 1.3, 18, 14), sleeveM, 0, -0.005, 0, 0); puff.scale.set(1, 0.92, 0.95); puff.userData.base = "sleeves"; sh.add(puff); }   // little ones keep a round shoulder
+    sh.add(BASE_(o.bareArms ? "arms" : "sleeves", part(limb(aw * (TALL && !o.bareArms ? 1.28 * TU("sleevePuff") : 1.02), aw * (TALL && !o.bareArms ? 1.2 * TU("sleevePuff") : 0.9), (UA + (TALL ? 0.08 : 0.06)) * (o.bareArms ? 1 : TU("sleeveLen")), TALL ? 0.16 : 0.05, 0.6), sleeveM, 0, TALL ? -0.05 : -0.02, 0, TALL ? 1.04 : 0)));   // puffy sleeve, ends past the elbow
     const el = grp(0, -(UA + 0.08), 0);
     sh.add(el);
     el.add(part(limb(aw * 0.9, aw * 0.68, FA + 0.03, 0.14, 0.25), skin, 0, 0.03, 0, 1.03));          // forearm with a soft muscle swell
@@ -194,10 +195,11 @@ export function character(o = {}) {
       hand.add(fist);
     }
     // hands at twice their old size (small hands read as stumps from the game camera); the hand group itself keeps its scale so held weapons don't grow
+    fist.userData.base = open.userData.base = GL ? "gloves" : "hands";
     const HK2 = (TALL ? 2 : 1.4) * TU("handSize"); fist.scale.setScalar(HK2); open.scale.setScalar(HK2); fist.position.y = open.position.y = -0.012 * HK2;
     if (GL) {                                         // the glove's cuff: a short flared band over the wrist
       const cm = toon(GL.cuff[0], { kind: GL.cuff[1], side: THREE.DoubleSide });
-      hand.add(part(smoothLathe([[0.062, 0.03], [0.066, 0.0], [0.074, -0.03], [0.072, -0.045]], 20, 8), cm, 0, 0.0, 0, 1.03));
+      hand.add(BASE_("gloves", part(smoothLathe([[0.062, 0.03], [0.066, 0.0], [0.074, -0.03], [0.072, -0.045]], 20, 8), cm, 0, 0.0, 0, 1.03)));
       if (GL.fl) [0, 1].forEach(i => { const st = part(new THREE.TorusGeometry(0.06, 0.006, 6, 18), cm, 0, -0.06 - i * 0.03, 0.005, 0); st.rotation.x = Math.PI / 2; st.scale.set(0.9, 0.7, 1); hand.add(st); });   // straps across the back of a fingerless glove
     }
     hand.userData.fist = fist; hand.userData.open = TALL ? open : null;
@@ -206,7 +208,7 @@ export function character(o = {}) {
   const L = arm(-1), R = arm(1);
   if (TALL && !o.bareArms) {                     // shoulders: one smooth slope from the neck over the top of each arm (no ball joints)
     const yk = part(smoothLathe([[0.075, top + 0.02], [0.16, top - 0.005], [0.235, top - 0.035], [0.29, top - 0.085], [0.305, top - 0.14]], 32, 18), o.sleeve ? toon(o.sleeve, { side: THREE.DoubleSide }) : toon(o.shirt || "#e9e4d8", { side: THREE.DoubleSide }), 0, 0, 0, 1.03);
-    yk.scale.set((female ? 0.85 : 1) * torsoScale * TU("shoulderW"), 1, 0.6 * TU("chestD")); J.spine.add(yk); yk.userData.part = "yoke";
+    yk.scale.set((female ? 0.85 : 1) * torsoScale * TU("shoulderW"), 1, 0.6 * TU("chestD")); J.spine.add(yk); yk.userData.part = "yoke"; yk.userData.base = "shirt";
   }
   J.lSh = L.sh; J.lEl = L.el; J.lHand = L.hand;
   J.armA = -L.el.position.y; J.armB = -L.hand.position.y;
@@ -229,10 +231,10 @@ export function character(o = {}) {
     g.computeVertexNormals();
     const sk = part(g, toon(skirtJob, { side: THREE.DoubleSide }), 0, 0, 0, 0);
     sk.scale.z = 0.88; sk.scale.y = TU("skirtLen");
-    J.hips.add(sk);
+    sk.userData.base = "skirt"; J.hips.add(sk);
     const hem = part(new THREE.TorusGeometry(0.28, 0.012, 5, 32), toon({ thief: "#6e2626", assassin: "#7a1f2a", rogue: "#b8322a", bard: "#e0b04a", monk: "#b8322a" }[outfit] || "#f2efe6"), 0, -0.26, 0, 0);
     hem.rotation.x = Math.PI / 2; hem.scale.set(1, 0.88, 1); hem.position.y = -0.26 * TU("skirtLen");
-    J.hips.add(hem);
+    hem.userData.base = "skirt hem"; J.hips.add(hem);
   }
   const leg = side => {
     const hip = grp(side * (TALL ? 0.1 : 0.095), -0.04, 0);
@@ -242,25 +244,25 @@ export function character(o = {}) {
     const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
-    hip.add(part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), o.thighHigh ? skin : legMat, 0, 0.02, 0, 1.035));
+    hip.add(BASE_(o.thighHigh || bare ? "legs" : "trousers", part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), o.thighHigh ? skin : legMat, 0, 0.02, 0, 1.035)));
     if (o.thighHigh) {                        // stocking from mid-thigh down, a little proud of the leg
-      const st = part(limb(tw * 0.86, tw * 0.8, thighLen * 0.3 + 0.08, 0.02, 0.4), legMat, 0, -thighLen * 0.72, 0, 1.03); st.scale.set(1.04, 1, 1.04); hip.add(st);
+      const st = part(limb(tw * 0.86, tw * 0.8, thighLen * 0.3 + 0.08, 0.02, 0.4), legMat, 0, -thighLen * 0.72, 0, 1.03); st.scale.set(1.04, 1, 1.04); st.userData.base = "stockings"; hip.add(st);
     }
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(part(limb(tw * (baggy ? 0.86 : 0.78), sw * (baggy ? 0.72 : 0.62), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035));
+    kn.add(BASE_(bare ? "legs" : o.thighHigh ? "stockings" : "trousers", part(limb(tw * (baggy ? 0.86 : 0.78), sw * (baggy ? 0.72 : 0.62), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035)));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }
     else {                                   // chunky RO boot: a shaft with a folded flared cuff and a round toe that turns up
       const rb = female ? 0.07 : 0.078;            // neat boots, the shaft to mid-calf
       if (BARE.boots) {                            // bare feet: a rounded foot, no boot
-        const ft = part(bootFoot(rb * 0.78), skin, 0, -0.004, 0.045, 1.03); ft.scale.set(0.95 * TU("footSize"), 0.75, 1.0 * TU("footSize")); foot.add(ft);
+        const ft = part(bootFoot(rb * 0.78), skin, 0, -0.004, 0.045, 1.03); ft.scale.set(0.95 * TU("footSize"), 0.75, 1.0 * TU("footSize")); ft.userData.base = "feet"; foot.add(ft);
         return { hip, kn };
       }
-      foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03)); foot.children[foot.children.length - 1].scale.y = TU("bootHeight");
-      const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(bf);      // round RO toe
-      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); foot.add(sole);
+      foot.add(part(smoothLathe([[rb * 1.22, 0.21], [rb * 1.2, 0.185], [rb * 1.02, 0.165], [rb * 0.98, 0.09], [rb * 0.97, 0.02], [rb * 1.02, -0.04]], 24), toon(o.shoes || "#3b2a20", { kind: "leather", side: THREE.DoubleSide }), 0, 0, 0, 1.03)); foot.children[foot.children.length - 1].scale.y = TU("bootHeight"); foot.children[foot.children.length - 1].userData.base = "boot shafts";
+      const bf = part(bootFoot(rb), o.bootToe ? toon(o.bootToe, { kind: "leather" }) : shoes, 0, -0.004, 0.05, 1.03); bf.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); bf.userData.base = "boot toes"; foot.add(bf);      // round RO toe
+      const sole = part(bootFoot(rb, true), toon("#2a1c14", { kind: "leather" }), 0, -0.016, 0.05, 0); sole.scale.set(1.08 * TU("footSize"), 1.12, 1.02 * TU("footSize")); sole.userData.base = "soles"; foot.add(sole);
     }
     return { hip, kn };
   };
@@ -275,6 +277,8 @@ export function character(o = {}) {
   if (outfit && !tuyul) applyGear(J, outfit, female, builtins, { part, toon }, root);
   // painted outfits (art_outfits.js): the shirt body and the fabrics of sleeves, trousers, boots, gloves and skirt
   if (outfit && OUTFIT_ART[outfit] && !o.robe) applyOutfitArt(root, BARE.shirt ? null : torso, outfit, female, { shirt: o.shirt || "#e9e4d8", pants: o.pants || "#4a5a78", shoes: o.shoes || "#3b2a20", glove: GL?.c, gloveKind: GL?.k, skirt: skirtJob });
+  // the basic clothes (shirt, sleeves, gloves, trousers, boots...) as groups the Character Studio can recolour, pattern, resize or hide
+  if (outfit && !tuyul) applyBase(root, outfit, female, builtins, { part, toon });
 
   // shield on the left forearm, a cape for garments, wings for Sayap Garuda
   if (o.shield) {

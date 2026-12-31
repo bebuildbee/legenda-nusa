@@ -119,7 +119,7 @@ const entry = () => { const E = (GEAR[gkey()] ||= { add: [], builtin: {} }); E.a
 function selObjects() {
   const out = []; if (!char || !sel) return out;
   if (sel.kind === "add") char.traverse(o => { if (o.isMesh && o.userData.gear === sel.i && !o.userData.isOutline) out.push(o); });
-  else { const b = char.userData.builtins?.find(b => b.id === sel.id); if (b) out.push(b.obj); }
+  else { const b = char.userData.builtins?.find(b => b.id === sel.id); if (b) out.push(...(b.objs || [b.obj]).filter(o => o.visible)); }
   return out;
 }
 function highlight() {
@@ -131,6 +131,7 @@ function highlight() {
 const vec3Rows = (pre, label, v, lo, hi, st) => ["X (left / right)", "Y (up / down)", "Z (forward / back)"].map((ax, c) => sliderRow(`${pre}:${c}`, `${label} ${ax}`, lo, hi, v[c], st)).join("");
 function ownColour(id) { const b = char?.userData.builtins?.find(b => b.id === id); let m = null; b?.obj.traverse(q => { if (!m && q.isMesh && q.material?.color) m = q; }); return m ? "#" + m.material.color.getHexString() : "#888888"; }
 function ownName(b) {
+  if (b.base) { const m = b.obj.isMesh ? b.obj : b.obj.getObjectByProperty("isMesh", true); return `<i class="sw" style="background:#${m?.material?.color?.getHexString() || "999"}"></i>${b.base[0].toUpperCase() + b.base.slice(1)}`; }
   const m = b.obj.isMesh ? b.obj : b.obj.children.find(c => c.isMesh) || b.obj;
   const t = (m.geometry?.type || "Group").replace("Geometry", "").replace("Buffer", "");
   const col = m.material?.color ? "#" + m.material.color.getHexString() : "#999";
@@ -164,7 +165,8 @@ function renderPieces() {
       `<label class="inl"><input type="checkbox" data-bare="${k}" ${E.bare?.[k] ? "checked" : ""}> ${l}</label>`).join("")}</div>
     <h4>Add a piece</h4><div class="row"><select id="newType">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("")}</select><button id="addPiece">+ Add piece</button></div>
     <h4>Added pieces</h4>${(E.add || []).map((pc, i) => `<div class="pl ${sel?.kind === "add" && sel.i === i ? "on" : ""}" data-add="${i}"><i class="sw" style="background:${pc.color}"></i>${TYPES[pc.type].label.split(" /")[0]} ${i + 1} <small>${pc.joint}${pc.mirror ? " + mirror" : ""}</small></div>`).join("") || '<p class="help">None yet.</p>'}
-    <h4>The job's own pieces</h4><div class="own">${B.map(b => { const c = E.builtin?.[b.id]; return `<div class="pl ${sel?.kind === "own" && sel.id === b.id ? "on" : ""} ${c?.hide ? "hid" : ""}" data-own="${b.id}">${ownName(b)}${c ? " ●" : ""}</div>`; }).join("") || '<p class="help">This outfit has no extra pieces.</p>'}</div>`;
+    <h4>Basic clothes</h4><div class="own">${B.filter(b => b.base).map(b => { const c = E.builtin?.[b.id]; return `<div class="pl ${sel?.kind === "own" && sel.id === b.id ? "on" : ""} ${c?.hide ? "hid" : ""}" data-own="${b.id}">${ownName(b)}${c ? " ●" : ""}</div>`; }).join("")}</div>
+    <h4>The job's own pieces</h4><div class="own">${B.filter(b => !b.base).map(b => { const c = E.builtin?.[b.id]; return `<div class="pl ${sel?.kind === "own" && sel.id === b.id ? "on" : ""} ${c?.hide ? "hid" : ""}" data-own="${b.id}">${ownName(b)}${c ? " ●" : ""}</div>`; }).join("") || '<p class="help">This outfit has no extra pieces.</p>'}</div>`;
   if (sel?.kind === "add" && E.add?.[sel.i]) {
     const pc = E.add[sel.i];
     h += `<div class="ed"><h4>Editing: ${TYPES[pc.type].label.split(" /")[0]} ${sel.i + 1}</h4>
@@ -176,9 +178,10 @@ function renderPieces() {
       <div class="row"><button id="pDup">Duplicate</button><button id="pDel">Delete</button></div></div>`;
   } else if (sel?.kind === "own") {
     const c = E.builtin?.[sel.id] || {};
-    h += `<div class="ed"><h4>Editing: ${sel.id}</h4><div class="row"><label class="inl"><input type="checkbox" id="oHide" ${c.hide ? "checked" : ""}> hide this piece</label><button id="oReset">Back to normal</button></div>
+    const isBase = sel.id.startsWith("base:");
+    h += `<div class="ed"><h4>Editing: ${isBase ? sel.id.slice(5) : sel.id}</h4><div class="row"><label class="inl"><input type="checkbox" id="oHide" ${c.hide ? "checked" : ""}> hide this piece</label><button id="oReset">Back to normal</button></div>
       ${lookBlock(c, true, ownColour(sel.id))}
-      ${vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002)}${vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
+      ${isBase ? `<p class="help">Both sides change together. Size works on each piece where it sits.</p>` : vec3Rows("opos", "Move", c.pos || [0, 0, 0], -0.5, 0.5, 0.002) + vec3Rows("orot", "Turn", c.rot || [0, 0, 0], -180, 180, 1)}${vec3Rows("oscl", "Size", c.scale || [1, 1, 1], 0.01, 3, 0.01)}</div>`;
   }
   box.innerHTML = h;
   bindRows(box);
@@ -238,7 +241,7 @@ view.addEventListener("click", e => {
     let o = h.object;
     if (o.userData.gear != null) { sel = { kind: "add", i: o.userData.gear }; break; }
     const B = char.userData.builtins || []; let found = null;
-    while (o && !found) { found = B.find(b => b.obj === o); o = o.parent; }
+    while (o && !found) { found = B.find(b => !b.base && b.obj === o) || B.find(b => b.base && b.objs.includes(o)); o = o.parent; }
     if (found) { sel = { kind: "own", id: found.id }; break; }
   }
   highlight(); renderPieces(); const d = $("piecesBox"); if (d) d.open = true;
@@ -296,7 +299,7 @@ $("newSession").onclick = () => {
   if (!confirm("Start a new session? Your current changes stay on screen, but from now on only new changes are counted and copied for Claude. (Copy the current ones first if you haven't sent them.)")) return;
   SNAP = { tune: JSON.parse(JSON.stringify(CHAR_TUNE)), gear: JSON.parse(JSON.stringify(GEAR)) }; save();
 };
-$("copy").onclick = async () => {
+$("copy").onclick = async () => { save();
   const t = text();
   try { await navigator.clipboard.writeText(t); $("copy").textContent = "Copied!"; } catch { $("out").style.display = "block"; $("out").value = t; $("out").select(); $("copy").textContent = "Select and copy below"; }
   setTimeout(() => ($("copy").textContent = "Copy changes for Claude"), 2000);

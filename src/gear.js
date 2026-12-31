@@ -2,7 +2,7 @@
 // resized and reshaped freely: a plate whose top width goes to 0 becomes a triangle whose corners meet in one point.
 import * as THREE from "./lib/three.min.js";
 import { GEAR } from "./gear_data.js";
-import { SOFT, paintShader } from "./paint.js";
+import { SOFT, paintShader, outlineMat } from "./paint.js";
 // patterns: pictures in art/patterns/<name>.webp (from GitHub Pages when played through the laptop server);
 // PATTERN_URLS holds pictures picked in the Character Studio, by name, while it is open
 const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
@@ -110,9 +110,33 @@ export function applyGear(J, job, female, B, h, root) {
     if (c.pos) b.obj.position.copy(b.orig.p).add(new THREE.Vector3(...c.pos));
     if (c.rot) b.obj.rotation.set(b.orig.r.x + c.rot[0] * D2R, b.orig.r.y + c.rot[1] * D2R, b.orig.r.z + c.rot[2] * D2R);
     if (c.scale) b.obj.scale.set(b.orig.s.x * c.scale[0], b.orig.s.y * c.scale[1], b.orig.s.z * c.scale[2]);
-    if (c.color || c.kind || c.pattern) b.obj.traverse(o => { if (o.isMesh && o.material?.type === "MeshToonMaterial") o.material = lookMat(h, c, o.material); });
+    if (c.color || c.kind || c.pattern) relook(b.obj, h, c);
   }
   (E.add || []).forEach((pc, i) => buildPiece(J, pc, i, h));
+}
+function relook(obj, h, c) {
+  obj.traverse(o => {
+    if (!o.isMesh || !o.material || o.material.type === "MeshBasicMaterial") return;
+    o.material = lookMat(h, c, o.material);
+    for (const k of o.children) if (k.isMesh && k.material?.type === "MeshBasicMaterial" && k.material.side === THREE.BackSide) k.material = outlineMat(o.material.map ? { color: new THREE.Color(c.ptint || c.color || "#8a6a40") } : o.material);
+  });
+}
+export const BASE_NAMES = ["shirt", "sleeves", "arms", "gloves", "hands", "hips", "trousers", "legs", "stockings", "skirt", "skirt hem", "boot shafts", "boot toes", "soles", "feet"];
+// basic clothes: every mesh tagged userData.base, grouped by name (both sides together), ids "base:<name>"
+export function applyBase(root, job, female, B, h) {
+  const groups = new Map();
+  root.traverse(o => { const n = o.userData.base; if (n && !o.userData.gear) { if (!groups.has(n)) groups.set(n, []); groups.get(n).push(o); } });
+  const E = GEAR[job + ":" + (female ? "f" : "m")];
+  for (const n of BASE_NAMES) {
+    const objs = groups.get(n); if (!objs) continue;
+    const b = { id: "base:" + n, joint: "base", obj: objs[0], objs, base: n }; B.push(b);
+    const c = E?.builtin?.[b.id]; if (!c) continue;
+    for (const o of objs) {
+      if (c.hide) o.visible = false;
+      if (c.scale) o.scale.set(o.scale.x * c.scale[0], o.scale.y * c.scale[1], o.scale.z * c.scale[2]);
+      if (c.color || c.kind || c.pattern) relook(o, h, c);
+    }
+  }
 }
 export function buildPiece(J, pc, i, h) {
   const make = (joint, flip) => {
