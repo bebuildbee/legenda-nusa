@@ -261,13 +261,13 @@ export function character(o = {}) {
     const baggy = TALL && legMat === pants && !o.slimLegs && !o.robe && !skirtJob, bare = legMat === skin;   // slimLegs: girls in a knight's skirt wear leggings, not trousers
     // thigh and shin are smooth rounded shapes; trousers are loose and tuck into the boots, bare legs get a calf curve
     // RO legs: wide puffy trousers from the waist to the knee, tucked into big boots
-    hip.add(BASE_(o.thighHigh || bare ? "legs" : "trousers", part(limb(tw * (baggy ? 1.1 : 0.98), tw * (baggy ? 0.92 : 0.78), thighLen + 0.11, 0.06, 0.4), o.thighHigh ? skin : legMat, 0, 0.02, 0, 1.035)));
+    hip.add(BASE_(o.thighHigh || bare ? "legs" : "trousers", part(limb(tw * (baggy ? 1.1 : 0.98) * TU("thighTop"), tw * (baggy ? 0.92 : 0.78) * TU("thighBot"), thighLen + 0.11, 0.06, 0.4), o.thighHigh ? skin : legMat, 0, 0.02, 0, 1.035)));
     if (o.thighHigh) {                        // stocking from mid-thigh down, a little proud of the leg
-      const st = part(limb(tw * 0.86, tw * 0.8, thighLen * 0.3 + 0.08, 0.02, 0.4), legMat, 0, -thighLen * 0.72, 0, 1.03); st.scale.set(1.04, 1, 1.04); st.userData.base = "stockings"; hip.add(st);
+      const st = part(limb(tw * 0.86 * (0.4 * TU("thighTop") + 0.6 * TU("thighBot")), tw * 0.8 * TU("thighBot"), thighLen * 0.3 + 0.08, 0.02, 0.4), legMat, 0, -thighLen * 0.72, 0, 1.03); st.scale.set(1.04, 1, 1.04); st.userData.base = "stockings"; hip.add(st);
     }
     const kn = grp(0, -(thighLen + 0.13), 0);
     hip.add(kn);
-    kn.add(BASE_(bare ? "legs" : o.thighHigh ? "stockings" : "trousers", part(limb(tw * (baggy ? 0.86 : 0.78), sw * (baggy ? 0.72 : 0.62), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035)));
+    kn.add(BASE_(bare ? "legs" : o.thighHigh ? "stockings" : "trousers", part(limb(tw * (baggy ? 0.86 : 0.78) * TU("calfTop"), sw * (baggy ? 0.72 : 0.62) * TU("calfBot"), shinLen + 0.08, 0.2, 0.28), legMat, 0, 0.03, 0, 1.035)));
     const foot = grp(0, -(shinLen + 0.12), 0);
     kn.add(foot);
     if (tuyul) { const shoe = part(sph(0.07, 14, 10), skin, 0, -0.005, 0.045); shoe.scale.set(1, 0.62, 1.6); foot.add(shoe); }

@@ -20,7 +20,7 @@ const GROUPS = [
   ["Body", [["headSize", "Head size", 0.6, 1.5], ["neckLen", "Neck length", 0.3, 2.5], ["neckThick", "Neck thickness", 0.5, 1.8], ["shoulderW", "Shoulder width", 0.7, 1.4],
     ["chestW", "Chest / body width", 0.7, 1.4], ["chestD", "Chest / body depth", 0.7, 1.5], ["torsoLen", "Body length", 0.7, 1.4], ["hipW", "Hip width", 0.7, 1.4],
     ["armLen", "Arm length", 0.7, 1.4], ["armThick", "Arm thickness", 0.6, 1.6], ["handSize", "Hand size", 0.5, 1.5], ["legLen", "Leg length", 0.7, 1.4],
-    ["legThick", "Leg thickness", 0.6, 1.6], ["footSize", "Foot size", 0.6, 1.5]]],
+    ["legThick", "Leg thickness", 0.6, 1.6], ["thighTop", "Thigh: top width", 0.4, 2], ["thighBot", "Thigh: bottom width (at the knee)", 0.4, 2], ["calfTop", "Calf: top width (at the knee)", 0.4, 2], ["calfBot", "Calf: bottom width (at the ankle)", 0.4, 2], ["footSize", "Foot size", 0.6, 1.5]]],
   ["Face and hair", [["eyeSize", "Eye size", 0.6, 1.5], ["eyeY", "Eye height", -0.08, 0.08, 0, 0.002], ["eyeGap", "Eye spacing", 0.7, 1.3], ["mouthY", "Mouth height", -0.08, 0.08, 0, 0.002],
     ["earSize", "Ear size", 0, 2], ["earY", "Ear height", -0.08, 0.08, 0, 0.002], ["hairSize", "Hair size", 0.85, 1.25], ["hairY", "Hair up / down", -0.08, 0.08, 0, 0.002], ["hairZ", "Hair forward / back", -0.06, 0.06, 0, 0.002]]],
   ["Face painting", [["eyeW", "Eye width", 0.5, 1.6], ["eyeH", "Eye height (shape)", 0.5, 1.6], ["eyeTilt", "Eye tilt", -0.5, 0.5, 0, 0.005], ["browY", "Brow height", -0.06, 0.06, 0, 0.001],
