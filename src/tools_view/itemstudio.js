@@ -94,9 +94,9 @@ function renderCart() {
   const order = []; const walk = par => parts.filter(q => (q.parent || null) === par).forEach(q => { order.push(q); walk(q.id); });
   walk(null); for (const q of parts) if (!order.includes(q)) order.push(q);
   const typeOpts = Object.entries(PART_TYPES).map(([k, t]) => `<option value="${k}">${t.label}</option>`).join("");
-  let h = `<select id="cartsel">${CARTS.map((c, i) => `<option value="${i}" ${i === sel.cart ? "selected" : ""}>Cart ${i + 1}: ${c.en} (Lv 1-${c.maxLv})</option>`).join("")}</select>
+  let h = `<select id="cartsel">${CARTS.map((c, i) => `<option value="${i}" ${i === sel.cart ? "selected" : ""}>Cart ${i + 1}: ${c.en} (Lv ${c.minLv || 1}-99)</option>`).join("")}</select>
     <div class="grid2"><label><span>Name (Indonesian)</span><input type="text" data-t="name" value="${C.name}"></label><label><span>Name (English)</span><input type="text" data-t="en" value="${C.en}"></label></div>
-    <div class="grid2"><label><span>Highest level that can use it</span><input type="number" min="1" max="99" step="1" value="${C.maxLv}" id="maxlv"></label>
+    <div class="grid2"><label><span>Lowest level that can use it</span><input type="number" min="1" max="99" step="1" value="${C.minLv || 1}" id="maxlv"></label>
       <label><span>Snap: move / turn</span><select id="snap">${[[0.001, 1], [0.01, 5], [0.05, 15], [0.1, 45]].map(([a, b]) => `<option value="${a},${b}" ${a === snapPos ? "selected" : ""}>${a} m / ${b}°</option>`).join("")}</select></label></div>
     <h4>Parts</h4><div class="row"><select id="addtype">${typeOpts}</select><button id="addpart">+ Add part</button></div>
     <div class="own" id="outliner">${order.map(q => `<div class="pl ${q.id === selPart ? "on" : ""} ${q.hidden ? "hid" : ""}" data-part="${q.id}" style="margin-left:${depth(q) * 14}px">
@@ -135,7 +135,7 @@ function renderCart() {
   const Pn = $("panel"), upd = () => { commit(); save(); rebuild(); }, rer = () => { upd(); renderPanel(); };
   $("cartsel").onchange = () => { sel.cart = +$("cartsel").value; selPart = null; renderPanel(); rebuild(); };
   Pn.querySelectorAll("[data-t]").forEach(i => i.onchange = () => { C[i.dataset.t] = i.value; upd(); });
-  $("maxlv").onchange = () => { C.maxLv = Math.max(1, Math.min(99, Math.round(+$("maxlv").value))); upd(); };
+  $("maxlv").onchange = () => { C.minLv = Math.max(1, Math.min(99, Math.round(+$("maxlv").value))); upd(); };
   $("snap").onchange = () => { [snapPos, snapRot] = $("snap").value.split(",").map(Number); renderPanel(); };
   $("addpart").onclick = () => { const t = $("addtype").value, p = Object.fromEntries(PART_TYPES[t].p.map(([k, , d]) => [k, d]));
     const q = { id: uid(t), name: PART_TYPES[t].label.split(" ")[0] + " " + (parts.length + 1), type: t, p, pos: [0, 1.2, 0], rot: [0, 0, 0], scale: [1, 1, 1], mat: { color: "#c9a24a" }, array: { n: 1, pos: [0, 0, 0], rot: [0, 0, 0] }, mirror: false, spin: false, parent: null, hidden: false };

@@ -1808,11 +1808,11 @@ function cartMenu() {
 }
 function changeCart() {
   const cur = cartFor(P.cart, P.baseLv);
-  dialog("Ganti gerobak · Change Cart", "Pilih gerobak. Tiap gerobak untuk level tertentu.\nPick a cart. Each one is for a range of base levels.",
+  dialog("Ganti gerobak · Change Cart", "Pilih gerobak. Gerobak yang lebih bagus terbuka di level lebih tinggi.\nPick a cart. Better carts open at higher base levels.",
     [...CARTS.map((c, i) => {
-      const ok = P.baseLv <= c.maxLv;
-      return [`${i === cur ? "✓ " : ""}${c.name} (${c.en}) · Lv 1-${c.maxLv}${ok ? "" : " ✕"}`, () => {
-        if (!ok) { log(`${c.name} hanya untuk Lv 1-${c.maxLv}. (${c.en} is for levels 1-${c.maxLv} only.)`, "sys"); return; }
+      const ok = P.baseLv >= (c.minLv || 1);
+      return [`${i === cur ? "✓ " : ""}${c.name} (${c.en}) · Lv ${c.minLv || 1}-99${ok ? "" : " ✕"}`, () => {
+        if (!ok) { log(`${c.name} bisa dipakai mulai Lv ${c.minLv}. (${c.en} needs base level ${c.minLv}.)`, "sys"); return; }
         P.cart = i + 1; P.cartOff = false; rebuildPlayerKeepPos(); fx.dust(player.obj.position);
         log(`Gerobak diganti: ${c.name}. (Cart changed: ${c.en}.)`, "sys"); save();
       }];
