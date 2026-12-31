@@ -24,8 +24,16 @@ window.__scene = scene;
 const $ = id => document.getElementById(id);
 let job = "swordsman", gender = "f", anim = "idle", layout = "both", matchH = true;
 let ours = null, vrm = null, vrmH = 1, t = 0;
-const JOB_LIST = ["novice", "swordsman", "mage", "archer", "thief", "acolyte", "merchant"];
-const DEFAULT_WEAPON = { novice: "pisau_lipat", swordsman: "pedang_kayu", mage: "tongkat_kayu", archer: "busur_bambu", thief: "pisau_lipat", acolyte: "tongkat_kayu", merchant: "kapak_kayu" };
+// every job: first jobs, then each line's two second jobs
+const JOB_GROUPS = [["First jobs", ["novice", "swordsman", "mage", "archer", "thief", "acolyte", "merchant"]],
+  ["Pendekar line", ["knight", "hero"]], ["Pawang line", ["wizard", "seer"]], ["Pemanah line", ["hunter", "bard"]],
+  ["Maling line", ["assassin", "rogue"]], ["Pertapa line", ["priest", "monk"]], ["Makelar line", ["blacksmith", "alchemist"]]];
+const EN = { novice: "Novice", swordsman: "Swordsman", mage: "Mage", archer: "Archer", thief: "Thief", acolyte: "Acolyte", merchant: "Merchant",
+  knight: "Knight", hero: "Hero", wizard: "Wizard", seer: "Seer", hunter: "Hunter", bard: "Bard", assassin: "Assassin", rogue: "Rogue",
+  priest: "Priest", monk: "Monk", blacksmith: "Blacksmith", alchemist: "Alchemist" };
+const DEFAULT_WEAPON = { novice: "pisau_lipat", swordsman: "pedang_kayu", mage: "tongkat_sihir", archer: "busur_bambu", thief: "pisau_lipat", acolyte: "tongkat_kayu", merchant: "kapak_kayu",
+  knight: "pedang_kayu", hero: "tombak_bambu", wizard: "tongkat_ranting", seer: "kantong_kain", hunter: "busur_bambu", bard: "kecapi_bambu",
+  assassin: "cakar_besi", rogue: "pisau_lipat", priest: "tongkat_ranting", monk: "lilitan_kain", blacksmith: "palu_tukang", alchemist: "kapak_kayu" };
 const weaponOf = j => { const w = DEFAULT_WEAPON[j]; return ITEMS[w] ? w : Object.keys(ITEMS).find(id => ITEMS[id].type === "weapon" && (ITEMS[id].jobs || []).includes(j)) || null; };
 const styleOf = (j, w) => { const J = JOBS[j] || JOBS.novice, wt = w && ITEMS[w]?.wtype; return (wt && J.styleBy?.[wt]) || J.style || "melee"; };
 
@@ -128,21 +136,22 @@ function curl(side, a) {
 }
 
 // the job's weapon in the VRM's hand: a copy of ours, moved from our hand to hers (same turn, since the arms match)
-let wcopy = null, wsrc = null;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Matrix4();
+const held = { r: { copy: null, src: null }, l: { copy: null, src: null } };
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Matrix4(), _e = new THREE.Vector3();
 function holdWeapon() {
-  const J = ours.userData.rig; let src = null;
-  J.rHand.traverse(o => { if (!src && o.userData.isWeapon) src = o; });     // only while it is in the hand (not put away)
-  curl("right", src ? 1 : 0.15); curl("left", 0.15);
-  if (!src) { if (wcopy) wcopy.visible = false; return; }
-  if (src !== wsrc) { if (wcopy) scene.remove(wcopy); wsrc = src; wcopy = src ? src.clone(true) : null; if (wcopy) { wcopy.matrixAutoUpdate = false; scene.add(wcopy); } }
-  if (!wcopy) return;
-  wcopy.visible = vrm.scene.visible;
-  ours.updateMatrixWorld(true); vrm.scene.updateMatrixWorld(true);
-  J.rHand.getWorldPosition(_a); vrm.humanoid.getRawBoneNode("rightHand").getWorldPosition(_b);
-  // our hand joint sits a little further down the palm than her wrist bone
-  _b.add(_b.clone().sub(vrm.humanoid.getRawBoneNode("rightLowerArm").getWorldPosition(new THREE.Vector3())).multiplyScalar(0.35));
-  wcopy.matrix.copy(_t.makeTranslation(_b.sub(_a))).multiply(src.matrixWorld); wcopy.matrixWorldNeedsUpdate = true;
+  const J = ours.userData.rig; ours.updateMatrixWorld(true); vrm.scene.updateMatrixWorld(true);
+  for (const [k, hand, side] of [["r", J.rHand, "right"], ["l", J.lHand, "left"]]) {
+    const H = held[k]; let src = null;
+    hand.traverse(o => { if (!src && o.userData.isWeapon) src = o; });     // only while it is in the hand (not put away)
+    curl(side, src ? 1 : 0.15);
+    if (!src) { if (H.copy) H.copy.visible = false; continue; }
+    if (src !== H.src) { if (H.copy) scene.remove(H.copy); H.src = src; H.copy = src.clone(true); H.copy.matrixAutoUpdate = false; scene.add(H.copy); }
+    H.copy.visible = vrm.scene.visible;
+    hand.getWorldPosition(_a); vrm.humanoid.getRawBoneNode(side + "Hand").getWorldPosition(_b);
+    // our hand joint sits a little further down the palm than her wrist bone
+    _b.add(_e.copy(_b).sub(vrm.humanoid.getRawBoneNode(side + "LowerArm").getWorldPosition(new THREE.Vector3())).multiplyScalar(0.35));
+    H.copy.matrix.copy(_t.makeTranslation(_b.sub(_a))).multiply(src.matrixWorld); H.copy.matrixWorldNeedsUpdate = true;
+  }
 }
 
 // ---------- layout + camera ----------
@@ -197,7 +206,7 @@ function seg(id, list, get, set) {
 seg("anim", [["idle", "Idle"], ["walk", "Walk"], ["stance", "Fight stance"], ["attack", "Attack"]], () => anim, v => (anim = v));
 seg("layout", [["both", "Side by side"], ["ours", "Ours"], ["vrm", "VRM"]], () => layout, v => { layout = v; place(); });
 seg("gender", [["m", "Male"], ["f", "Female"]], () => gender, v => { gender = v; buildOurs(); });
-$("job").innerHTML = JOB_LIST.map(j => `<option value="${j}">${JOBS[j]?.nameEn || JOBS[j]?.name || j}</option>`).join("");
+$("job").innerHTML = JOB_GROUPS.map(([g, js]) => `<optgroup label="${g}">` + js.map(j => `<option value="${j}">${JOBS[j]?.name || j} (${EN[j]})</option>`).join("") + "</optgroup>").join("");
 $("job").value = job; $("job").onchange = e => { job = e.target.value; buildOurs(); };
 $("match").checked = matchH; $("match").onchange = e => { matchH = e.target.checked; if (vrm) fitVrm(); };
 $("file").onchange = e => { const f = e.target.files[0]; if (f) loadVrm(URL.createObjectURL(f)); };
