@@ -318,7 +318,13 @@ export function character(o = {}) {
   });
   // weapon in hand
   if (o.weapon) {
-    const put = h => { const w = weaponMesh(o.weapon); w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w; };
+    // axes are built with the blade on the far side; turn them about the handle so the edge faces away from the holder
+    const AXE = /kapak/.test(String(o.weaponKind || "") + " " + String(o.weapon));
+    const put = h => {
+      let w = weaponMesh(o.weapon);
+      if (AXE) { const g = new THREE.Group(); g.userData = w.userData; w.userData = {}; w.rotation.z = Math.PI; g.add(w); w = g; }
+      w.position.set(0, -0.03, 0.02); w.userData.isWeapon = true; h.add(w); return w;
+    };
     const wk0 = o.weaponKind || o.weapon;
     // out of a fight, one-handed weapons are put away too: sheathed at the hip, hung on the belt or slung on the back
     const stow = (w, hand, spec) => {
