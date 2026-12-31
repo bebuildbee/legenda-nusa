@@ -215,7 +215,7 @@ function bonusSources() {
   const wt = wIt && (wIt.wtype || { pedang: "Pedang", pedang_besar: "Pedang", pedang_kayu: "Pedang", pisau_dapur: "Belati", keris: "Belati", pisau_kembar: "Belati", golok_besar: "Golok Besar" }[wIt.mesh || baseOf(P.equip.weapon)]);
   for (const [sid, lv] of Object.entries(P.skills)) {
     const S = SKILLS[sid];
-    if (!lv || !S?.passive || !S.bonus) continue;
+    if (!lv || !(S?.passive || (S?.toggle === "cart" && !P.cartOff && JOBS[P.job]?.look?.cart)) || !S.bonus) continue;
     if (S.weapon && !S.weapon.includes(wt)) continue;
     out.push(S.bonus(lv, { riding: !!P.riding }));
   }
@@ -656,7 +656,7 @@ const player = { obj: null, dest: null, target: null, atkTimer: 0, anim: 0, sitt
 
 const SELF = { type: "self", get obj() { return player.obj; }, get height() { return player.height; } };
 // what other players need to draw you
-const appearance = () => ({ mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
+const appearance = () => ({ cartOff: !!P.cartOff, mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
 // seat: height of the saddle top; z: shift so the saddle sits under the rider's hips
 const MOUNTS = { kuda_sembrani: { make: kudaSembrani, scale: 1.15, seat: 1.3, z: -0.04 }, macan_siliwangi: { make: macanSiliwangi, scale: 1.35, seat: 1.1, z: -0.08 } };
 function charFromApp(app) {
@@ -681,7 +681,7 @@ function charFromApp(app) {
                           cape: garment && garment !== "sayap_garuda" ? CAPE[garment] || "#6a4a3a" : null, garment: garment !== "sayap_garuda" ? garment : null, wings: garment === "sayap_garuda",
                           sash: L.sash, mask: L.mask, weapon: eq.weapon && WEAPON_ART[baseOf(eq.weapon)] && !OWN_MESH.has(baseOf(eq.weapon)) ? "art:" + baseOf(eq.weapon) : wItem?.mesh || (eq.weapon && baseOf(eq.weapon)), weaponKind: wItem?.mesh, hand: wItem?.hand || "right",
                           scale: job === "novice" ? 0.9 : 1 });       // Pengangguran (Novice) characters are 10% smaller
-  if (L.cart) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
+  if (L.cart && !app.cartOff) { const c = M.cart(); c.position.set(0, 0, -1.5); obj.add(c); obj.userData.cart = c; }
   if (app.mount) {                                        // Tunggang Arwah (Spirit Ride): the character floats in the air (rig.js)
     obj.userData.spirit = true;
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 32), new THREE.MeshBasicMaterial({ color: "#5ab8ff", transparent: true, opacity: 0.3, depthWrite: false }));
@@ -1311,7 +1311,7 @@ function doAttack(m) {
       startAction("strum", Math.max(dur, 0.5), [[0.4, () => fx.projectile(handPos(), m, "note", 16, () => playerHit(m, 1))]]);
       break;
     case "hammer":                                     // Juragan: big overhead smash
-      startAction("hammer", Math.max(dur, 0.6), [[0.62, () => { if (playerHit(m, 1.2)) { shake(0.18); fx.dust(m.obj.position); } }]]);
+      startAction("hammer", Math.max(dur, 0.6), [[0.62, () => { if (playerHit(m, 1.2)) { shake(0.09); fx.dust(m.obj.position); } }]]);
       break;
     case "cards":                                      // Peramal: throw a card
       startAction("cardthrow", Math.max(dur, 0.45), [[0.35, () => fx.projectile(handPos(), m, "card", 22, () => playerHit(m, 1))]]);
@@ -1345,12 +1345,12 @@ function doAttack(m) {
     case "great": {                                    // great sword: overhead cleave, then a wide sweep
       const step = player.combo++ % 2;
       startAction(step ? "greatsweep" : "greatslash", Math.max(dur, 0.6), [[step ? 0.42 : 0.47, () => {
-        if (playerHit(m, step ? 1.05 : 1.15)) { fx.slashArc(player.obj, step ? -1 : 1, "#ffe9b0", 1.7); shake(0.12); }
+        if (playerHit(m, step ? 1.05 : 1.15)) { fx.slashArc(player.obj, step ? -1 : 1, "#ffe9b0", 1.7); shake(0.06); }
       }]]);
       break;
     }
     case "heavy":                                      // Saudagar: heavy two-handed swing
-      startAction("heavy", Math.max(dur, 0.55), [[0.62, () => { if (playerHit(m, 1.1)) shake(0.15); }]]);
+      startAction("heavy", Math.max(dur, 0.55), [[0.62, () => { if (playerHit(m, 1.1)) shake(0.075); }]]);
       break;
     default:                                           // Pengangguran
       startAction("swing", dur, [[0.5, () => playerHit(m, 1)]]);
@@ -1684,6 +1684,8 @@ function useSkill(id) {
   const sk = SKILLS[id];
   if (!lv) { log(`Belum mempelajari ${sk.name}. (Skill not learned: use skill points in Alt+S.)`, "sys"); return; }
   if (sk.passive) return;
+  if (sk.toggle === "cart") return toggleCart();
+  if (id === "lemparan_gerobak" && P.cartOff) { log("Butuh gerobak: pakai Penguasaan Gerobak dulu. (You need your cart: use Pushcart first.)", "sys"); return; }
   if (sk.kind && !sk.target) return genericSelf(id, lv);
   if (!sk.target && id !== "aid") return doSelfSkill(id, lv);
   if (sk.target === "ally") {
@@ -1795,6 +1797,14 @@ function hurtMonster(m, dmg, crit) {
   } else killMonster(m);
 }
 
+// Penguasaan Gerobak (Pushcart): bring the cart out or put it away (no SP)
+function toggleCart() {
+  if (!JOBS[P.job]?.look?.cart) { log("Hanya Makelar yang punya gerobak. (Only the Merchant line has a cart.)", "sys"); return; }
+  P.cartOff = !P.cartOff;
+  rebuildPlayerKeepPos(); fx.dust(player.obj.position);
+  log(P.cartOff ? "Gerobak disimpan. (Cart put away.)" : "Gerobak dipakai. (Cart out.)", "sys");
+  updateHud(); renderOpenWindows(); renderHotbar(); save();
+}
 function useSkillOn(id, m) {
   const lv = P.skills[id], sk = SKILLS[id];
   if (P.sp < sk.sp(lv)) return log("SP tidak cukup. (Not enough SP.)", "sys");
