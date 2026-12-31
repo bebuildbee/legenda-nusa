@@ -1750,7 +1750,8 @@ function applySupport(id, lv, t) {
         if (NET.on && t.netId) NET.send({ t: "mheal", id: t.netId, amt: heal });
       } else {                                                  // NPC
         floatText(headPos(t), "+" + heal, "heal"); fx.sparkles(t.obj, "#6dff8a");
-        log(`${t.name}: Wah, segar! Terima kasih, ${P.name}. (Thank you!)`, "npc");
+        if (t.sick) trialHealNpc(t);                            // a sick villager for the Priest trial
+        else log(`${t.name}: Wah, segar! Terima kasih, ${P.name}. (Thank you!)`, "npc");
       }
     } else {   // Berkah
       const dur = 60 + lv * 20;
