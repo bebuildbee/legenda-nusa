@@ -63,7 +63,7 @@ function torsoMat(job, gender, box, xf = new THREE.Matrix4()) {
     sh.vertexShader = "varying vec3 vLP; varying vec3 vLN; uniform mat4 uXf;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vLP = (uXf * vec4(position, 1.0)).xyz; vLN = mat3(uXf) * normal;");
     sh.fragmentShader = "varying vec3 vLP; varying vec3 vLN; uniform sampler2D tF, tB, tS; uniform vec3 uMin, uSize, uMain;\n" +
       sh.fragmentShader.replace("#include <map_fragment>", `
-        vec2 q = (vLP.xy - uMin.xy) / uSize.xy;
+        vec2 q = (vLP.xy - uMin.xy) / uSize.xy; q.x = 1.0 - q.x;   // the body is mirrored (see rig.js): flip back so the painting reads the right way
         vec3 cloth = texture2D(tS, vec2(vLP.x * 4.0 + vLP.z * 2.0, vLP.y * 4.0)).rgb;   // past the painting's edge (shoulder tops): the shirt cloth
         // the body curves away near the neck and shoulders, so the top of the painting (collar, neckerchief) is
         // stretched further down the front, where it can be seen, instead of being squeezed onto the shoulder slope

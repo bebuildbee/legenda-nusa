@@ -367,6 +367,10 @@ export function character(o = {}) {
   // drawn heads from the player's sheets replace the modelled head on people (not on tuyul or when asked not to)
   // drawn heads (headsprite.js) are switched off for now: the modelled head is used
   if (false && TALL && !o.modelHead && o.hat !== "kerudung") attachSpriteHead(root, J, female, head3D);                                   // creases between parts (under plates, at the belt, the armpits, the neck)
+  // the body is built with its "right" limbs on the wearer's left: mirror it so the right hand (which holds the weapon) is really on the right
+  const mirror = new THREE.Group(); mirror.scale.x = -1; mirror.userData.mirror = true;
+  for (const c of [...root.children]) mirror.add(c);
+  root.add(mirror);
   return root;
 }
 

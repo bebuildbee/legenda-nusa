@@ -225,6 +225,18 @@ $("pasteuse").onclick = () => {
   selKey = keys().findIndex(q => q.k === 0); k = 0; playing = false; save(); syncK(); renderTimeline(); renderJoints(); renderSliders();
   $("pasteinfo").textContent = `The first frame of ${clip.slice(clip.indexOf(":") + 1)} is now the pasted pose of ${pk}.`;
 };
+// copy the pose of the key before this moment (or after, with "next") into a key here
+function copyNeighbour(dir) {
+  if (isStance()) return;
+  const here = selKey >= 0 && keys()[selKey] ? keys()[selKey].k : Math.round(k * 1000) / 1000;
+  const src = dir < 0 ? [...keys()].filter(q => q.k < here - 0.0005).pop() : keys().find(q => q.k > here + 0.0005);
+  if (!src) { $("keyinfo").textContent = dir < 0 ? "There is no key before this one to copy." : "There is no key after this one to copy."; return; }
+  let K = keys().find(q => Math.abs(q.k - here) < 0.0005);
+  if (!K) { K = { k: here, j: {} }; keys().push(K); keys().sort((a, b) => a.k - b.k); }
+  K.j = JSON.parse(JSON.stringify(src.j)); selKey = keys().indexOf(K); k = K.k; playing = false;
+  save(); syncK(); renderTimeline(); renderJoints(); renderSliders(); renderKeyInfo();
+}
+$("copyprev").onclick = () => copyNeighbour(-1); $("copynext").onclick = () => copyNeighbour(1);
 $("keyl").onclick = () => moveKey(-1); $("keyr").onclick = () => moveKey(1);
 $("addkey").onclick = () => { const kk = Math.round(k * 100) / 100; let i = keys().findIndex(q => Math.abs(q.k - kk) < 0.005); if (i < 0) { keys().push({ k: kk, j: {} }); keys().sort((a, b) => a.k - b.k); i = keys().findIndex(q => q.k === kk); } selKey = i; save(); renderTimeline(); renderSliders(); renderJoints(); };
 $("delkey").onclick = () => { if (selKey < 0) return; keys().splice(selKey, 1); selKey = -1; save(); renderTimeline(); renderSliders(); renderJoints(); };

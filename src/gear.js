@@ -32,7 +32,7 @@ function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty 
     // wrapped on the surface: Z turns the pattern flat on the cloth; X and Y tip it away like a sheet seen at an angle
     // (it squeezes, and past 90 degrees it shows mirrored, as if seen from behind)
     const cs = a => { const c = Math.cos(a * Math.PI / 180); return Math.sign(c || 1) * Math.max(0.08, Math.abs(c)); };
-    if (!pTex.has(tk)) { const t = loadPattern(url, name); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep / cs(ty), rep / cs(tx)); t.offset.set(ox * t.repeat.x, oy * t.repeat.y); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
+    if (!pTex.has(tk)) { const t = loadPattern(url, name); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(-rep / cs(ty), rep / cs(tx)); t.offset.set(ox * t.repeat.x, oy * t.repeat.y); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
     const m = new THREE.MeshToonMaterial({ color: tint || "#ffffff", map: pTex.get(tk), gradientMap: SOFT, side });
     m.userData.kind = kind === "cloth" ? undefined : kind; m.onBeforeCompile = paintShader; m.customProgramCacheKey = () => "paint";
     if (p3) {        // projected from 3D: the pattern is laid on from three sides of the piece, turned on all three axes
@@ -44,7 +44,7 @@ function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty 
           .replace("#include <begin_vertex>", "#include <begin_vertex>\nvP3 = uR3 * position;\nvN3 = uR3 * normal;");
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uRep3;\nvarying vec3 vP3;\nvarying vec3 vN3;")
           .replace("#include <map_fragment>", `vec3 bw3 = pow(abs(normalize(vN3)), vec3(4.0)); bw3 /= (bw3.x + bw3.y + bw3.z);
-            vec3 p3 = vP3 * uRep3;
+            vec3 p3 = vP3 * uRep3; p3.x = -p3.x;
             vec4 tc3 = texture2D(map, p3.zy) * bw3.x + texture2D(map, p3.xz) * bw3.y + texture2D(map, p3.xy) * bw3.z;
             diffuseColor *= tc3;`);
       };
