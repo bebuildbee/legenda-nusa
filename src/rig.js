@@ -1028,6 +1028,7 @@ export function animateRig(obj, dt, s) {
   const J = obj.userData.rig, A = obj.userData.anim;
   if (!J) return;
   A.t += dt; TWJOB = s.job || s.sitStyle || s.idleStyle || null; LEGTW = false;
+  if (obj.userData.cart && s.moving) obj.userData.cart.traverse(o => { if (o.userData.spin) o.rotation.x += dt * 6 * (s.speed || 1); });   // cart wheels roll while walking
   if (A.foot0 === undefined && J.lFoot) { obj.updateMatrixWorld(true); A.foot0 = feetY(J); }
   A.walkT = (A.walkT || 0) + dt * (s.moving ? 9 * (s.speed || 1) : 0);
   // pick the base layer
