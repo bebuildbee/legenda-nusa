@@ -14,6 +14,7 @@ export const GEAR = {
       }
     }
   },
+  "swordsman:m": {"add": [], "builtin": {"hips#0": {"scale": [0.8, 1, 0.7], "pos": [0, 0.074, 0], "pattern": "batik_jawa"}, "lEl#0": {"pos": [0, -0.04, 0]}, "rEl#0": {"pos": [0, -0.04, 0]}, "lEl#1": {"pos": [0, -0.04, 0]}, "rEl#1": {"pos": [0, -0.04, 0]}, "lKn#1": {"scale": [1, 0.45, 1]}, "rKn#1": {"scale": [1, 0.45, 1]}, "lKn#0": {"scale": [1, 0.65, 0.75], "pos": [0, 0, 0.032]}, "rKn#0": {"scale": [1, 0.65, 0.75], "pos": [0, 0, 0.032]}, "lKn#2": {"rot": [-90, 0, 0], "pos": [0, 0, -0.084], "scale": [1.4, 1.4, 1]}, "rKn#2": {"pos": [0, 0, -0.084], "rot": [-90, 0, 0], "scale": [1.4, 1.4, 1]}, "base:boot shafts": {"scale": [1, 1.58, 1], "color": "#b8c0c8", "kind": "metal"}, "base:boot toes": {"scale": [1, 1.54, 1.1], "color": "#b8c0c8", "kind": "metal"}, "spine#0": {"pattern": "batik_jawa"}, "base:shirt": {"color": "#46566c", "pattern": "batik_jawa"}, "base:sleeves": {"color": "#000000"}, "base:trousers": {"color": "#000000"}}, "bare": {}},
   "mage:m": {
     "add": [
       {
