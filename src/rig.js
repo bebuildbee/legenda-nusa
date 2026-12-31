@@ -657,6 +657,8 @@ function idle(t) {
 }
 // each job line stands its own way when relaxed
 const IDLE_KINDS = new Set(["novice", "warrior", "mage", "pray", "squat", "lean", "sprawl"]);
+const P_IDLE = IDLE_KINDS;
+export const IDLE_LOOP = 4;          // seconds: one loop of an idle as edited in the Animation Studio
 function jobIdle(t, kind) {
   // Ragnarok idles: standing upright, legs straight, feet planted close together with the toes turned out,
   // arms hanging at the sides (held a little off the body by the puffy clothes), loose fists at hip height.
@@ -953,9 +955,14 @@ export function tweakAt(key, k) {
   const L = ANIM_TWEAKS[key]; if (!L || !L.length) return null;
   if (key.startsWith("stance:")) return L[0].j;
   const K = [...L].sort((a, b) => a.k - b.k);
+  if (key.startsWith("idle:")) {        // idles loop: after the last key the pose eases back round to the first
+    const f = K[0], l = K[K.length - 1];
+    K.unshift({ k: l.k - 1, j: l.j }); K.push({ k: f.k + 1, j: f.j });
+  }
   if (K[0].k > 0) K.unshift({ k: 0, j: {} });
   if (K[K.length - 1].k < 1) K.push({ k: 1, j: {} });
   let i = 0; while (i < K.length - 2 && k > K[i + 1].k) i++;
+  while (i > 0 && k < K[i].k) i--;
   const a = K[i], b = K[i + 1], t = b.k > a.k ? ease01(Math.min(1, Math.max(0, (k - a.k) / (b.k - a.k)))) : 0, out = {};
   for (const n of new Set([...Object.keys(a.j), ...Object.keys(b.j)])) {
     const va = a.j[n], vb = b.j[n];
@@ -996,7 +1003,11 @@ export function animateRig(obj, dt, s) {
   }
   else if (s.moving) target = walk(A.walkT, Math.min(1.2, s.speed || 1));
   else if (s.combat) { target = { ...combatIdle(s.style, A.t) }; addTweak(target, tweakAt("stance:" + s.style, 0)); }
-  else { const k = s.idleStyle || s.sitStyle; target = jobIdle(A.t, SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null)); if (s.pose) target = { ...target, ...s.pose }; }
+  else {
+    const k = s.idleStyle || s.sitStyle, kind = SIT_STYLE[k] || (IDLE_KINDS.has(k) ? k : null);
+    target = jobIdle(A.t, kind); if (s.pose) target = { ...target, ...s.pose };
+    target = { ...target }; addTweak(target, tweakAt("idle:" + (P_IDLE.has(kind) ? kind : "novice"), (A.t % IDLE_LOOP) / IDLE_LOOP));
+  }
   target = { ...target };
   // two-handed weapon while running into a fight: keep it raised in both hands
   const inHand = !J.back || ((s.combat || !!s.action) && !s.dead);

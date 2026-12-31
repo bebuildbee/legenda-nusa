@@ -8,6 +8,22 @@ import { SOFT, paintShader, outlineMat } from "./paint.js";
 const BASE = /github\.io$|^localhost$|^127\./.test(location.hostname) ? "" : "https://bebuildbee.github.io/legenda-nusa/";
 export const PATTERN_URLS = {};
 const pLoader = new THREE.TextureLoader(), pTex = new Map(), pMat = new Map();
+// load a pattern picture; if it can't be fetched, try the other copy (this site / GitHub Pages), and if that fails too
+// the piece falls back to its plain colour instead of showing black
+const PAGES = "https://bebuildbee.github.io/legenda-nusa/";
+function loadPattern(url, name) {
+  const t = new THREE.Texture(), img = new Image(); img.crossOrigin = "anonymous";
+  const alt = url.startsWith(PAGES) ? `art/patterns/${name}.webp` : url.startsWith("blob:") ? null : PAGES + `art/patterns/${name}.webp`;
+  let tried = false;
+  img.onload = () => { t.image = img; t.needsUpdate = true; };
+  img.onerror = () => {
+    if (!tried && alt) { tried = true; console.warn("pattern: retrying", name, "from", alt); img.src = alt; return; }
+    console.warn("pattern: could not load", name);
+    for (const m of pMat.values()) if (m.map === t) { m.map = null; m.needsUpdate = true; }
+  };
+  img.src = url;
+  return t;
+}
 function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty = 0, ox = 0, oy = 0) {
   const key = [name, kind, side, rep, tint, rot, tx, ty, ox, oy, p3 ? p3.join(",") : "", PATTERN_URLS[name] || ""].join("|");
   if (!pMat.has(key)) {
@@ -16,7 +32,7 @@ function patternMat(name, kind, side, rep, tint, rot = 0, p3 = null, tx = 0, ty 
     // wrapped on the surface: Z turns the pattern flat on the cloth; X and Y tip it away like a sheet seen at an angle
     // (it squeezes, and past 90 degrees it shows mirrored, as if seen from behind)
     const cs = a => { const c = Math.cos(a * Math.PI / 180); return Math.sign(c || 1) * Math.max(0.08, Math.abs(c)); };
-    if (!pTex.has(tk)) { const t = pLoader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep / cs(ty), rep / cs(tx)); t.offset.set(ox * t.repeat.x, oy * t.repeat.y); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
+    if (!pTex.has(tk)) { const t = loadPattern(url, name); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep / cs(ty), rep / cs(tx)); t.offset.set(ox * t.repeat.x, oy * t.repeat.y); t.center.set(0.5, 0.5); t.rotation = rot * Math.PI / 180; t.anisotropy = 4; pTex.set(tk, t); }
     const m = new THREE.MeshToonMaterial({ color: tint || "#ffffff", map: pTex.get(tk), gradientMap: SOFT, side });
     m.userData.kind = kind === "cloth" ? undefined : kind; m.onBeforeCompile = paintShader; m.customProgramCacheKey = () => "paint";
     if (p3) {        // projected from 3D: the pattern is laid on from three sides of the piece, turned on all three axes

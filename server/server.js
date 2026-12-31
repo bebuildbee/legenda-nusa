@@ -64,7 +64,7 @@ const server = http.createServer((req, res) => {
   }
   // painted art (weapon textures and later icons): only plain file names inside the art folder
   // a picture missing from this laptop's copy (not updated yet) is loaded from the GitHub Pages copy instead
-  if (/^\/art\/(hats|music)\/[a-z0-9_-]+\.(webp|json|mp3)$/.test(url)) { res.writeHead(302, { Location: "https://bebuildbee.github.io/legenda-nusa" + url }); return res.end(); }
+  if (/^\/art\/(hats|music|patterns|outfits)\/[a-z0-9_-]+\.(webp|json|mp3)$/.test(url)) { res.writeHead(302, { Location: "https://bebuildbee.github.io/legenda-nusa" + url }); return res.end(); }
   const art = url.match(/^\/art\/(weapons|icons|brand|skills|heads)\/([a-z0-9_-]+)\.png$/);
   if (art) {
     const f = path.join(path.dirname(GAME_PAGE || DIR), "art", art[1], art[2] + ".png");

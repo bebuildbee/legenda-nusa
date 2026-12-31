@@ -1,7 +1,7 @@
 // Animation Studio: pick an attack or skill animation (or a fighting stance), scrub or play it on a character,
 // add keyframes and bend joints, then copy the changes for Claude.
 import * as THREE from "../lib/three.min.js";
-import { character, defaultLook, animateRig, ACTIONS, JOINTS } from "../rig.js";
+import { character, defaultLook, animateRig, ACTIONS, JOINTS, IDLE_LOOP } from "../rig.js";
 import { ANIM_TWEAKS } from "../anim_tweaks.js";
 import { ART } from "../art_weapons.js";
 import { ITEMS, JOBS } from "../data.js";
@@ -27,12 +27,16 @@ const NAMES = { hips: "Hips (whole body)", spine: "Upper body", neck: "Neck", he
 const AX = ["X: bend forward / back", "Y: twist", "Z: sideways"];
 const STYLES = ["melee", "magic", "bow", "twin", "staff", "heavy", "claw", "great", "spear", "knight", "lute", "hammer", "cards", "fist", "brawler"];
 const styleOf = (job, w) => { const J = JOBS[job] || JOBS.novice, wt = w && ITEMS[w]?.wtype; return (wt && J.styleBy?.[wt]) || J.style; };
-const CLIPS = [...Object.keys(ACTIONS).filter(a => a !== "hit").map(a => "action:" + a), ...STYLES.map(s => "stance:" + s)];
+const IDLES = { novice: "Novice (and anyone without their own)", warrior: "Pendekar / Ksatria (firm, arms wide)", lean: "Pemburu (elbows bent)", mage: "Pawang (one foot forward)",
+                sprawl: "Makelar (sturdy)", squat: "Maling (knees soft, ready)", pray: "Acolyte (calm, head bowed)" };
+const IDLE_JOB = { novice: "novice", warrior: "swordsman", lean: "archer", mage: "mage", sprawl: "merchant", squat: "thief", pray: "acolyte" };
+const CLIPS = [...Object.keys(IDLES).map(i => "idle:" + i), ...Object.keys(ACTIONS).filter(a => a !== "hit").map(a => "action:" + a), ...STYLES.map(s => "stance:" + s)];
 const WEAPONS = Object.keys(ITEMS).filter(id => ITEMS[id].type === "weapon").sort((a, b) => (ITEMS[a].wtypeEn || ITEMS[a].wtype || "").localeCompare(ITEMS[b].wtypeEn || ITEMS[b].wtype || "") || ITEMS[a].name.localeCompare(ITEMS[b].name));
 let clip = "action:draw", job = "archer", weapon = "busur_bambu", styleSel = "", gender = "m";
-let k = 0, playing = false, dur = 0.8, selKey = -1, joint = "rSh", showOrig = false, char = null;
+let prevDur = 0.8, k = 0, playing = false, dur = 0.8, selKey = -1, joint = "rSh", showOrig = false, char = null;
 let yaw = 0.6, pitch = 0.2, dist = 5.2;
 const isStance = () => clip.startsWith("stance:");
+const isIdle = () => clip.startsWith("idle:");
 const keys = () => (ANIM_TWEAKS[clip] ||= []);
 // ---------- character ----------
 function rebuild() {
@@ -45,7 +49,8 @@ function rebuild() {
 const style = () => styleSel || (isStance() ? clip.slice(7) : styleOf(job, weapon));
 // ---------- ui ----------
 function fillSelects() {
-  $("clip").innerHTML = `<optgroup label="Attacks and skills">${CLIPS.filter(c => c.startsWith("action:")).map(c => `<option value="${c}">${c.slice(7)}</option>`).join("")}</optgroup>
+  $("clip").innerHTML = `<optgroup label="Standing idle (loops every ${IDLE_LOOP} s)">${CLIPS.filter(c => c.startsWith("idle:")).map(c => `<option value="${c}">idle: ${IDLES[c.slice(5)]}</option>`).join("")}</optgroup>
+    <optgroup label="Attacks and skills">${CLIPS.filter(c => c.startsWith("action:")).map(c => `<option value="${c}">${c.slice(7)}</option>`).join("")}</optgroup>
     <optgroup label="Fighting stances">${CLIPS.filter(c => c.startsWith("stance:")).map(c => `<option value="${c}">stance: ${c.slice(7)}</option>`).join("")}</optgroup>`;
   $("clip").value = clip;
   $("job").innerHTML = Object.keys(JOBS).map(j => `<option value="${j}">${JOBS[j].name || j}</option>`).join(""); $("job").value = job;
@@ -82,7 +87,12 @@ function renderTimeline() {
 }
 function syncK() { $("k").value = k; $("kv").textContent = (k * 100).toFixed(0) + "%"; if (!playing) { const i = keys().findIndex(q => Math.abs(q.k - k) < 0.005); if (i !== selKey) { selKey = i; renderSliders(); renderJoints(); renderTimeline(); } } }
 function renderCount() { const n = Object.keys(ANIM_TWEAKS).length; $("count").textContent = n ? `${n} animation${n > 1 ? "s" : ""} changed` : "No changes yet"; }
-function pickClip(c) { clip = c; selKey = -1; k = isStance() ? 0 : 0.5; if (isStance()) selKey = keys().length ? 0 : -1; syncK(); renderTimeline(); renderJoints(); renderSliders(); }
+function pickClip(c) {
+  if (c.startsWith("idle:") && !clip.startsWith("idle:")) { prevDur = dur; }
+  if (c.startsWith("idle:")) { dur = IDLE_LOOP; job = IDLE_JOB[c.slice(5)]; weapon = ""; const was = clip; clip = c; fillSelects(); clip = was; rebuild(); }
+  else if (clip.startsWith("idle:")) dur = prevDur;
+  $("dur").value = dur; $("durv").textContent = dur.toFixed(2) + " s"; $("dur").disabled = c.startsWith("idle:");
+  clip = c; selKey = -1; k = isStance() ? 0 : 0.5; if (isStance()) selKey = keys().length ? 0 : -1; syncK(); renderTimeline(); renderJoints(); renderSliders(); }
 $("clip").onchange = () => pickClip($("clip").value);
 $("job").onchange = () => { job = $("job").value; fillSelects(); rebuild(); };
 $("weapon").onchange = () => { weapon = $("weapon").value; fillSelects(); rebuild(); };
@@ -124,7 +134,8 @@ function loop(now) {
   if (playing && !isStance()) { k += dt / dur; if (k >= 1) k = 0; $("k").value = k; $("kv").textContent = (k * 100).toFixed(0) + "%"; }
   if (char) {
     const saved = showOrig ? ANIM_TWEAKS[clip] : null; if (showOrig) delete ANIM_TWEAKS[clip];
-    if (isStance()) animateRig(char, dt, { combat: true, style: style() });
+    if (isIdle()) { char.userData.anim.t = k * IDLE_LOOP - 1; animateRig(char, 1, { idleStyle: clip.slice(5) }); }
+    else if (isStance()) animateRig(char, dt, { combat: true, style: style() });
     else animateRig(char, 1, { combat: true, style: style(), action: { name: clip.slice(7), k } });
     if (saved) ANIM_TWEAKS[clip] = saved;
   }
