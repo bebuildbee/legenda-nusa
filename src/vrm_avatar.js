@@ -5,6 +5,7 @@ import * as THREE from "./lib/three.min.js";
 import { GLTFLoader } from "./lib/vrm/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "./lib/vrm/three-vrm.module.js";
 import { COLORS18 } from "./anime.js";
+import { SKINS } from "./rig.js";
 
 export const VRMX = { on: false, list: null, base: "", token: "" };
 // our job ids -> the names of the VRoid files
@@ -83,6 +84,40 @@ function paint(list, idx, outline) {
   }
 }
 
+// skin: the creator's skin swatch. Each skin texture's own average tone is measured once, and the material colour
+// becomes (swatch / that tone), so every VRoid body lands on the same swatch whatever skin it was exported with.
+export const isSkinMat = m => /_SKIN/i.test(m?.name || "");
+const _cv = typeof document !== "undefined" ? document.createElement("canvas") : null;
+function texTone(tex) {
+  if (tex.userData.tone) return tex.userData.tone;
+  let tone = new THREE.Color(1, 1, 1);
+  try {
+    const img = tex.image, W = 64, H = 64; _cv.width = W; _cv.height = H;
+    const g = _cv.getContext("2d", { willReadFrequently: true }); g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, px = [];
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) px.push([d[i], d[i + 1], d[i + 2], d[i] + d[i + 1] + d[i + 2]]);
+    px.sort((a, b) => a[3] - b[3]);
+    const mid = px.slice(Math.floor(px.length * 0.35), Math.ceil(px.length * 0.85));     // skip shadows, lines and highlights
+    if (mid.length) { const a = [0, 0, 0]; for (const q of mid) for (let k = 0; k < 3; k++) a[k] += q[k];
+      tone = new THREE.Color().setRGB(a[0] / mid.length / 255, a[1] / mid.length / 255, a[2] / mid.length / 255, THREE.SRGBColorSpace); }
+  } catch {}
+  return (tex.userData.tone = tone);
+}
+export function paintSkin(list, idx) {
+  if (idx == null || !SKINS[idx]) return;
+  const want = new THREE.Color(SKINS[idx]);
+  for (const m of list) {
+    const u = m.userData;
+    if (!u.skin0) u.skin0 = { c: m.color?.clone(), s: m.shadeColorFactor?.clone(), o: m.outlineColorFactor?.clone() };
+    const tone = m.map ? texTone(m.map) : new THREE.Color(1, 1, 1);
+    const f = new THREE.Color(Math.min(1.8, want.r / Math.max(0.05, tone.r)), Math.min(1.8, want.g / Math.max(0.05, tone.g)), Math.min(1.8, want.b / Math.max(0.05, tone.b)));
+    if (u.skin0.c) m.color.copy(f);                                                  // texture x f = the swatch
+    if (u.skin0.s) m.shadeColorFactor.copy(u.skin0.s).multiply(f);
+    if (u.skin0.o) m.outlineColorFactor.copy(u.skin0.o).multiply(f);
+    m.uniformsNeedUpdate = true;
+  }
+}
+
 // ---------- our rig -> VRM bones ----------
 const J_OF = { hips: "hips", spine: "spine", neck: "neck", head: "head",
   lClav: "leftShoulder", lSh: "leftUpperArm", lEl: "leftLowerArm", lHand: "leftHand",
@@ -151,6 +186,7 @@ class Avatar {
     paint([...mats(this.vrm, isHairMat), ...mats(this.hair, isHairMat)], hc, true);
     paint(mats(this.vrm, m => /Brow/i.test(m?.name || "")), hc);
     paint(mats(this.vrm, m => /EyeIris|Iris/i.test(m?.name || "")), ec);
+    paintSkin(mats(this.vrm, isSkinMat), look?.skin);
   }
   update(dt) {
     const obj = this.obj, J = obj.userData.rig, H = this.vrm.humanoid;
