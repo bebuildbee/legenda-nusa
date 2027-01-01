@@ -11,6 +11,7 @@ let seed = 1;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + rnd() * (b - a);
 export const reseed = s => (seed = Math.max(1, Math.floor(s * 9973) % 2147483646));
+export const getSeed = () => seed, setSeed = v => (seed = v);
 
 const col = new THREE.Color();
 // collects parts (geometry + colour [+ colour function]) and merges them into one geometry
@@ -81,13 +82,13 @@ export function tree(s = 1, o = {}) {
   for (let i = 0; i < 4; i++) {                 // trunk in 4 tapered, slightly bent segments
     const r0 = (0.36 - i * 0.06) * s, r1 = (0.3 - i * 0.06) * s, seg = h / 4;
     const nx = x + lean * seg * 0.4, nz = z + leanZ * seg * 0.4;
-    const cyl = new THREE.CylinderGeometry(r1, r0, seg * 1.05, 9, 2);
+    const cyl = new THREE.CylinderGeometry(r1, r0, seg * 1.05, o.lo ? 6 : 9, o.lo ? 1 : 2);
     const dir = new THREE.Vector3(nx - x, seg, nz - z).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     b.add(cyl, i % 2 ? bark : barkDark, new THREE.Matrix4().compose(new THREE.Vector3((x + nx) / 2, y + seg / 2, (z + nz) / 2), q, new THREE.Vector3(1, 1, 1)), jitter(0.25));
     x = nx; z = nz; y += seg;
   }
-  for (let i = 0; i < (o.stilts ? 8 : 5); i++) {  // roots (mangroves stand on arching stilt roots)
+  for (let i = 0; i < (o.lo ? 0 : o.stilts ? 8 : 5); i++) {  // roots (none on the light far version) (mangroves stand on arching stilt roots)
     const a = (i / (o.stilts ? 8 : 5)) * Math.PI * 2 + rr(0, 0.5);
     if (o.stilts) b.add(new THREE.TorusGeometry(0.6 * s, 0.05 * s, 5, 10, Math.PI), barkDark, M4(Math.cos(a) * 0.5 * s, 0, Math.sin(a) * 0.5 * s, 0, -a, 0));
     else b.add(new THREE.ConeGeometry(0.16 * s, 0.9 * s, 5), barkDark, M4(Math.cos(a) * 0.32 * s, 0.12 * s, Math.sin(a) * 0.32 * s, Math.sin(a) * 1.25, 0, -Math.cos(a) * 1.25));
@@ -99,7 +100,7 @@ export function tree(s = 1, o = {}) {
     const ex = x + Math.cos(a) * len, ez = z + Math.sin(a) * len, ey = by + len * 0.7;
     const dir = new THREE.Vector3(ex - x, ey - by, ez - z);
     const L = dir.length(); dir.normalize();
-    b.add(new THREE.CylinderGeometry(0.07 * s, 0.13 * s, L, 6),
+    b.add(new THREE.CylinderGeometry(0.07 * s, 0.13 * s, L, o.lo ? 4 : 6),
       bark, new THREE.Matrix4().compose(new THREE.Vector3((x + ex) / 2, (by + ey) / 2, (z + ez) / 2),
         new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), new THREE.Vector3(1, 1, 1)));
     crowns.push([ex, ey + 0.2 * s, ez, rr(0.85, 1.1)]);
@@ -109,9 +110,9 @@ export function tree(s = 1, o = {}) {
   if (o.dead) { const g0 = new THREE.Group(); g0.add(b.mesh()); { const _o = g0; _o.userData.block = true; return _o; } }
   if (o.flowers) crowns.forEach(([cx, cy, cz, r]) => { for (let k = 0; k < 6; k++) b.add(new THREE.IcosahedronGeometry(0.12 * s, 0), o.flowers, M4(cx + rr(-1, 1) * r * s, cy + rr(0, 0.8) * r * s, cz + rr(-1, 1) * r * s)); });
   crowns.forEach(([cx, cy, cz, r], i) => {
-    const leaf = lumpy(r * s, 2, 0.16);
+    const leaf = lumpy(r * s, o.lo ? 1 : 2, 0.16);
     b.add(leaf, greens[i % greens.length], M4(cx, cy + (o.flat ? 0.4 * s : 0), cz, 0, rr(0, 6), 0, o.flat ? 1.5 : 1, o.flat ? 0.4 : rr(0.8, 0.95), o.flat ? 1.5 : 1), jitter(0.22, 0.25));
-    for (let k = 0; k < 3; k++)                 // small leaf clumps break up the silhouette
+    for (let k = 0; k < (o.lo ? 0 : 3); k++)     // small leaf clumps break up the silhouette
       b.add(lumpy(r * s * 0.45, 1, 0.2), greens[(i + k + 1) % greens.length],
         M4(cx + rr(-1, 1) * r * s, cy + rr(-0.4, 0.6) * r * s, cz + rr(-1, 1) * r * s), jitter(0.25, 0.25));
   });
@@ -141,9 +142,9 @@ function frondGeometry(len, droop) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   return g;
 }
-export function palm(h = 5) {
+export function palm(h = 5, lo = false) {
   const trunk = new Builder(), leaves = new Builder();
-  const segs = 10;
+  const segs = lo ? 5 : 10;
   let x = 0, y = 0;
   const bend = rr(0.04, 0.09), dirA = rr(0, Math.PI * 2);
   for (let i = 0; i < segs; i++) {
@@ -153,14 +154,14 @@ export function palm(h = 5) {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(dirA) * (x + nx) / 2, y + sh / 2, Math.sin(dirA) * (x + nx) / 2),
       new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir), new THREE.Vector3(1, 1, 1));
     trunk.add(new THREE.CylinderGeometry(r * 0.92, r * 1.08, sh * 1.02, 8), i % 2 ? "#8a6a45" : "#7a5c3a", m, jitter(0.15));
-    trunk.add(new THREE.TorusGeometry(r * 1.02, 0.035, 4, 10), "#5e4630", M4(Math.cos(dirA) * x, y + 0.02, Math.sin(dirA) * x, Math.PI / 2));
+    if (!lo) trunk.add(new THREE.TorusGeometry(r * 1.02, 0.035, 4, 10), "#5e4630", M4(Math.cos(dirA) * x, y + 0.02, Math.sin(dirA) * x, Math.PI / 2));
     x = nx; y += sh;
   }
   const tx = Math.cos(dirA) * x, tz = Math.sin(dirA) * x;
   trunk.add(lumpy(0.28, 1, 0.1), "#6b5a2a", M4(tx, y, tz));
   for (let i = 0; i < 4; i++) {
     const a = i * 1.7 + rr(0, 0.4);
-    trunk.add(new THREE.SphereGeometry(0.15, 8, 6), "#5a4a20", M4(tx + Math.cos(a) * 0.2, y - 0.2, tz + Math.sin(a) * 0.2), jitter(0.2, 0.2));
+    trunk.add(new THREE.SphereGeometry(0.15, lo ? 5 : 8, lo ? 4 : 6), "#5a4a20", M4(tx + Math.cos(a) * 0.2, y - 0.2, tz + Math.sin(a) * 0.2), jitter(0.2, 0.2));
   }
   const greens = ["#3f8f3a", "#4f9e3f", "#357a30"];
   const nF = 9;

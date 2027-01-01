@@ -328,12 +328,77 @@ function freeSpot(area, free, r) {
 // (rocks, bushes, stumps, lamps, gravestones) is walked through by players and monsters alike,
 // so nothing gets stuck on it; those still count when placing things on the map (pass: true).
 function addObstacle(obj, x, z, r, rotY = 0) {
+  if (obj.build) return addPiece(obj, x, z, rotY || ((x * 12.9898 + z * 78.233) % 6.283), false, r);
   obj.position.set(x, 0, z);
   obj.rotation.y = rotY;
   if (!obj.userData.block) { obj.userData.detail = "props"; obj.visible = DETAIL.props; }
   world.add(obj);
   if (r) obstacles.push({ x, z, r, pass: !obj.userData.block });
   return obj;
+}
+
+// ---------- shared models: trees, palms, rocks, bamboo and border shops ----------
+// maps.js hands over "pieces" ({ key, build, s, sy }) instead of finished models. A few variants of each key are
+// built once and kept between maps, and every copy on the map is drawn through one BatchedMesh per material
+// (one draw call each, still culled per copy). Settings can switch this off to compare (every copy its own model).
+const PIECE_KEY = "ln-pieces";
+let PIECES_ON = (() => { try { return localStorage.getItem(PIECE_KEY) !== "off"; } catch { return true; } })();
+const PIECE_VARIANTS = new Map();
+let pieceQueue = [];
+const strHash = t => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 1000003; return h; };
+function pieceVariants(piece, lo) {
+  const k = piece.key + (lo ? ":lo" : ""), n = piece.key.startsWith("toko") ? 1 : lo ? 3 : 4;
+  let v = PIECE_VARIANTS.get(k);
+  if (!v) {
+    const keep = E.getSeed(); v = [];
+    for (let i = 0; i < n; i++) { E.reseed(strHash(k) + i * 131); const o = piece.build(lo); o.updateMatrixWorld(true); v.push(o); }
+    E.setSeed(keep); PIECE_VARIANTS.set(k, v);
+  }
+  return v;
+}
+function addPiece(piece, x, z, rot = 0, lo = false, r = 0, solid = null) {
+  let o;
+  if (!PIECES_ON) {                                          // the old way: a model of its own for every copy
+    o = piece.build(false); o.scale.set(piece.s, piece.s * (piece.sy || 1), piece.s);
+    if (solid) addSolid(o, x, z, solid[0], solid[1], rot);
+    else { addObstacle(o, x, z, r, rot); }
+    return o;
+  }
+  const v = pieceVariants(piece, lo);
+  o = v[Math.abs(Math.floor(x * 7.31 + z * 3.17)) % v.length];
+  pieceQueue.push({ o, x, z, rot, s: piece.s, sy: piece.sy || 1 });
+  if (solid) addSolid(new THREE.Object3D(), x, z, solid[0], solid[1], rot);
+  else if (r) obstacles.push({ x, z, r, pass: !o.userData.block });
+  return o;
+}
+const _pm = new THREE.Matrix4(), _pq = new THREE.Quaternion(), _pe = new THREE.Euler(), _pv = new THREE.Vector3(), _ps = new THREE.Vector3();
+function flushPieces() {
+  if (!pieceQueue.length) return;
+  const groups = new Map();
+  for (const it of pieceQueue) {
+    _pm.compose(_pv.set(it.x, 0, it.z), _pq.setFromEuler(_pe.set(0, it.rot, 0)), _ps.set(it.s, it.s * it.sy, it.s));
+    const block = !!it.o.userData.block;
+    it.o.traverse(m => {
+      if (!m.isMesh) return;
+      const key = m.material.uuid + (block ? "b" : "p") + (m.castShadow ? "s" : "");
+      let g = groups.get(key);
+      if (!g) groups.set(key, g = { mat: m.material, block, cast: m.castShadow, items: [] });
+      g.items.push({ geo: m.geometry, m: _pm.clone().multiply(m.matrixWorld) });
+    });
+  }
+  for (const g of groups.values()) {
+    const geos = [...new Set(g.items.map(i => i.geo))];
+    let verts = 0, idx = 0;
+    for (const ge of geos) { verts += ge.attributes.position.count; idx += ge.index ? ge.index.count : 0; }
+    const bm = new THREE.BatchedMesh(g.items.length, verts, idx, g.mat);
+    const ids = new Map(geos.map(ge => [ge, bm.addGeometry(ge)]));
+    for (const it of g.items) bm.setMatrixAt(bm.addInstance(ids.get(it.geo)), it.m);
+    bm.castShadow = g.cast; bm.receiveShadow = true; bm.raycast = () => {};
+    bm.userData.batched = true;
+    if (!g.block) { bm.userData.detail = "props"; bm.visible = DETAIL.props; }
+    world.add(bm);
+  }
+  pieceQueue = [];
 }
 
 // ---------- map building helpers handed to maps.js ----------
@@ -357,6 +422,8 @@ const MA = {
   patch: (mesh, x = 0, z = 0, rot = 0) => { mesh.position.x = x; mesh.position.z = z; mesh.rotation.z = rot; world.add(mesh); },
   add: o => world.add(o),
   obstacle: (o, x, z, r, rot = 0) => addObstacle(o, x, z, r, rot),
+  borderPiece: (piece, x, z, rot, lo) => addPiece(piece, x, z, rot, lo, 0),
+  solidPiece: (piece, x, z, w, d, rot = 0) => addPiece(piece, x, z, rot, false, 0, [w, d]),
   solid: addSolid,
   fence: addFence,
   freeSpot,
@@ -584,13 +651,26 @@ function moveBlocked(x, z, r) {                  // for walking: only fences, tr
   return obstacles.some(o => !o.pass && (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2);
 }
 
+// FPS and draw-call counter (Settings): to compare the same map before and after a change
+const STATS_KEY = "ln-stats";
+const STATS = { on: (() => { try { return localStorage.getItem(STATS_KEY) === "on"; } catch { return false; } })(), t: 0, n: 0, el: null };
+function statsFrame(dt) {
+  STATS.t += dt; STATS.n++;
+  if (STATS.t < 0.5) return;
+  if (!STATS.el) { STATS.el = document.createElement("div"); STATS.el.id = "statsBox";
+    STATS.el.style.cssText = "position:fixed;left:6px;bottom:6px;z-index:60;background:#000a;color:#8f8;font:11px/1.35 monospace;padding:4px 7px;border-radius:6px;pointer-events:none;white-space:pre";
+    document.body.appendChild(STATS.el); }
+  const info = renderer.info.render;
+  STATS.el.textContent = `${Math.round(STATS.n / STATS.t)} fps · ${(1000 * STATS.t / STATS.n).toFixed(1)} ms\n${info.calls} draw calls · ${(info.triangles / 1000).toFixed(0)}k tris\nshared models: ${PIECES_ON ? "on" : "off"}`;
+  STATS.t = 0; STATS.n = 0;
+}
 let lastMusicMap = null, stepT = 0, bossMusicT = 0;
 function loadMap(id, pos) {
   player.selected = null; selRing = null; fightRing = null;
   entities.forEach(e => e.label.remove());
   entities = [];
   obstacles = [];
-  scene.remove(world);
+  scene.remove(world); world.traverse(o => { if (o.userData.batched) o.dispose(); });
   fx.clear();
   // the map's effects were cleared: give every active buff its glow back
   for (const [id, b] of Object.entries(player.buffs || {})) if (b && typeof b === "object") b.fx = glowFor(id) ? fx.aura(() => player.obj, id === "berkah" ? undefined : SKILLS[id]?.color || "#ffd86b") : null;
@@ -606,7 +686,9 @@ function loadMap(id, pos) {
   const m = MAPS[id];
   rng = seeded(id);
   GAME = null; NAV = null;
+  pieceQueue = [];
   m.build();
+  flushPieces();
   if (LIFE_TOWNS.includes(id)) townLife(id);          // storytellers on their routes, the kids' game
   rng = Math.random;
   scene.background.set(m.sky);
@@ -2705,6 +2787,7 @@ function frame(now) {
   }
 
   renderer.render(scene, camera);
+  if (STATS.on) statsFrame(dt);
   updateLabels();
   drawMinimap(realDt);
   phoneButtonsTick();
@@ -4118,7 +4201,7 @@ let previewRot = 0.4, creatingNew = !existing;
   player.obj.visible = false;
   player.label.style.display = "none";
   mapId = "kota";
-  MAPS.kota.build();
+  pieceQueue = []; MAPS.kota.build(); flushPieces();
   entities.forEach(e => (e.label.style.display = "none"));
   P = null;
   buildPreview();
@@ -4867,12 +4950,17 @@ function renderSettings() {
     [["cover", bi("Rumput, bunga dan kerikil", "Grass, flowers and pebbles"), bi("ribuan helai rumput, paling berat", "thousands of grass tufts, the heaviest")],
      ["props", bi("Semak, batu, tunggul, lumut, lampu", "Bushes, rocks, stumps, moss, lamps"), bi("hiasan kecil di tanah", "small things standing on the ground")]].map(([k, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="checkbox" data-detail="${k}" ${DETAIL[k] ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
+    `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="pieceTog" ${PIECES_ON ? "checked" : ""}><span class="nm">${bi("Model pohon & batu bersama", "Shared tree & rock models")}<small>${bi("lebih cepat; matikan untuk membandingkan", "faster; switch off to compare")}</small></span></label>` +
+    `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="statsTog" ${STATS.on ? "checked" : ""}><span class="nm">${bi("Tampilkan FPS", "Show FPS")}<small>${bi("FPS dan jumlah draw call di pojok kiri bawah", "FPS and draw calls, bottom left")}</small></span></label>` +
     `<div class="sep"></div><p><b>${bi("Tombol Serang & Ganti", "Attack & Switch buttons")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Serang", "Attack button size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Ganti target", "Switch target button size", " (", ")")} <small id="tgtSizeV">${BTN.tgt.cfg.size || 100}%</small></span><input type="range" id="tgtSize" min="60" max="180" step="5" value="${BTN.tgt.cfg.size || 100}"></label>` +
     `<div class="list-row" style="gap:6px"><button id="atkMove">✥ ${bi("Atur posisi", "Move", " (", ")")}</button><button id="atkReset">↺ ${bi("Kembalikan", "Reset", " (", ")")}</button></div>` +
     `<div class="sep"></div><button id="logoutBtn2">⏻ Keluar akun · Log out</button>`;
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
+  $("pieceTog").onchange = e => { PIECES_ON = e.target.checked; try { localStorage.setItem(PIECE_KEY, PIECES_ON ? "on" : "off"); } catch {}
+    if (P && player.obj) { const p = player.obj.position; loadMap(mapId, MAPS[mapId]?.dungeon ? null : [p.x, p.z]); } };
+  $("statsTog").onchange = e => { STATS.on = e.target.checked; try { localStorage.setItem(STATS_KEY, STATS.on ? "on" : "off"); } catch {} if (!STATS.on && STATS.el) { STATS.el.remove(); STATS.el = null; } };
   w.querySelectorAll("[data-detail]").forEach(c => c.onchange = () => { DETAIL[c.dataset.detail] = c.checked; try { localStorage.setItem(DETAIL_KEY, JSON.stringify(DETAIL)); } catch {} applyDetail(); });
   w.querySelectorAll("input[name=gfx]").forEach(r => r.onchange = () => {
     gfxChoice = r.value; try { localStorage.setItem(GFX_KEY, r.value); localStorage.removeItem(GFX_KEY + "-auto"); } catch {}
@@ -5079,7 +5167,7 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { pick, ray, get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; } };
+if (location.search.includes("debug")) window.__ln = { pick, ray, get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; }, renderer, setPieces: v => (PIECES_ON = v), pieceCache: PIECE_VARIANTS };
 
 // ---------- new version notice: GitHub Pages carries version.json; 2 minutes after an update is uploaded, a button at the top offers a reload
 (() => {

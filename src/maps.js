@@ -19,6 +19,12 @@ const pick = (ids, n, xr, zr) => ids.map(id => [id, MONSTERS[id]?.boss || MONSTE
 export function createMaps(A) {
   const rand = (a, b) => A.rand(a, b);
   const R = Math.PI;
+  // shared models (main.js addPiece): trees, palms, rocks and bamboo drawn from a few variants, in batches.
+  // Each helper calls rand() exactly like the E./B. call it replaces, so the rest of the map stays where it was.
+  const TP = (a, b, o = {}) => { const base = (a + b) / 2, s = rand(a, b); return { key: "tree:" + JSON.stringify(o) + ":" + base.toFixed(2), s: s / base, build: lo => E.tree(base, { ...o, lo }) }; };
+  const PP = (a, b) => { const base = (a + b) / 2, s = rand(a, b); return { key: "palm:" + base.toFixed(2), s: s / base, build: lo => E.palm(base, lo) }; };
+  const RP = (a, b, moss = true) => { const base = (a + b) / 2, s = rand(a, b); return { key: "rock:" + moss + ":" + base.toFixed(2), s: s / base, build: () => E.rock(base, moss) }; };
+  const BP = (n, a, b) => { const base = (a + b) / 2, s = rand(a, b); return { key: "bamboo:" + n + ":" + base.toFixed(2), s: s / base, build: () => B.bambooClump(n, base) }; };
   const scatter = (n, free, r, make, rad = 0.9, area = A.area()) => { for (let i = 0; i < n; i++) { const [x, z] = A.freeSpot(area, free, r); A.obstacle(make(), x, z, rad); } };
 
   // ---------------------------------------------------------------- town
@@ -72,10 +78,10 @@ export function createMaps(A) {
     for (let i = 0; i < 34; i++) {
       const a = (i / 34) * R * 2, rr = 41 + Math.sin(i * 3.1) * 1.5, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
       if (Math.abs(z) < 6 || Math.abs(x) < 6) continue;
-      A.obstacle(i % 3 ? E.palm(rand(4.5, 6)) : E.tree(rand(1.1, 1.4)), x, z, 0.8);
+      A.obstacle(i % 3 ? PP(4.5, 6) : TP(1.1, 1.4), x, z, 0.8);
     }
     A.fence(-27, -11, 8, 0); A.fence(27, -11.5, 6, 0); A.fence(-27, 12, 9, 0); A.fence(40, 15, 9, R / 2);
-    for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.6, 1.1)), ...A.freeSpot({ x: 40, z: 40 }, townFree, 1.2), 0.7);
+    for (let i = 0; i < 6; i++) A.obstacle(RP(0.6, 1.1), ...A.freeSpot({ x: 40, z: 40 }, townFree, 1.2), 0.7);
     A.townNPCs();
     townExits("kota");
     // the north road ends at the Ghoib Gate, whose master sends you to the other cities
@@ -173,8 +179,8 @@ export function createMaps(A) {
     sawah:  { ground: "grass", path: "dirt", sky: "#a7dcf2", border: "trees", light: { fog: [34, 82] },
               decor(free, k) {
                 for (let i = 0; i < 26; i++) { const [x, z] = A.freeSpot({ x: BX - 6, z: BZ - 6 }, free, 5); A.patch(E.texturedPatch(8, 8, "paddy", 4, 0.022), x, z); }
-                scatter(16, free, 1.5, () => (A.rand(0, 1) < 0.6 ? E.palm(rand(4.5, 6.5)) : E.tree(rand(1, 1.4))), 0.8);
-                scatter(8, free, 1.2, () => E.rock(rand(0.7, 1.3)), 0.7);
+                scatter(16, free, 1.5, () => (A.rand(0, 1) < 0.6 ? PP(4.5, 6.5) : TP(1, 1.4)), 0.8);
+                scatter(8, free, 1.2, () => RP(0.7, 1.3), 0.7);
                 scatter(2, free, 2.5, () => M.gubuk(), 1.8);
                 if (k === 2) {                                   // the far village
                   A.solid(B.joglo(6, 5, "#efe2c4", "#9c4a2a"), 16, -16, 6, 5, 0); A.solid(B.limasan(6, 4.6, "#e8d8b8", "#7a3c22"), -16, 16, 6, 6.5, R);
@@ -194,49 +200,52 @@ export function createMaps(A) {
               }, cover: { bush: 10, stump: 0, moss: 0, grass: 400 } },
     hutan:  { ground: "forest", path: "dirt", sky: "#b8dcc8", border: "forest", light: { hemi: 1.0, sun: 1.6, fog: [28, 70] },
               decor(free, k) {
-                scatter(k === 2 ? 24 : 34, free, 1.6, () => B.bambooClump(5 + Math.floor(rand(0, 5)), rand(6, 9)), 1.0);
-                scatter(k === 2 ? 22 : 12, free, 1.8, () => E.tree(rand(1.1, 1.6), k === 2 ? { greens: ["#2a5a2e", "#2f6a34", "#245028"] } : {}));
-                scatter(10, free, 1.2, () => E.rock(rand(0.7, 1.4)), 0.8);
+                scatter(k === 2 ? 24 : 34, free, 1.6, () => BP(5 + Math.floor(rand(0, 5)), 6, 9), 1.0);
+                scatter(k === 2 ? 22 : 12, free, 1.8, () => TP(1.1, 1.6, k === 2 ? { greens: ["#2a5a2e", "#2f6a34", "#245028"] } : {}));
+                scatter(10, free, 1.2, () => RP(0.7, 1.4), 0.8);
               }, cover: { bush: 28, stump: 10, moss: 26, grass: 2400 } },
     pantai: { ground: "sand", path: "dirt", sky: "#9fd8f4", border: "coast", light: { fog: [38, 90] },
               decor(free, k) {
                 A.patch(E.texturedPatch(BX * 2 + 40, 26, "grass", 7, 0.018), 0, -BZ - 4);
-                scatter(22, free, 1.5, () => E.palm(rand(5, 7)), 0.8);
-                scatter(k ? 18 : 8, free, 1.4, () => E.rock(rand(0.8, 1.8), false), 0.9);
+                scatter(22, free, 1.5, () => PP(5, 7), 0.8);
+                scatter(k ? 18 : 8, free, 1.4, () => RP(0.8, 1.8, false), 0.9);
                 if (!k) { A.solid(B.boat(), 10, 26, 4.6, 1.2, 0.3); A.solid(B.boat(), 24, 24, 4.6, 1.2, -0.2); A.obstacle(M.gubuk(), -12, 10, 1.8, 0.2); }
               }, cover: { bush: 10, stump: 2, moss: 4, grass: 900 } },
     rawa:   { ground: "mud", path: "dirt", sky: "#a8c0a8", border: "mangrove", light: { hemi: 0.95, sun: 1.5, fog: [28, 72] },
               decor(free, k) {
                 const river = []; for (let x = -BX - 20; x <= BX + 20; x += 2) river.push([x, 12 + Math.sin(x * 0.08) * 5]);
                 A.add(E.pathRibbon(river, 8, "water", 6, 0.03));
-                scatter(22, free, 1.8, () => E.tree(rand(1.0, 1.4), { stilts: true, greens: ["#2f6a34", "#3a7a3a", "#4a8a40"], bark: "#5a4a3a" }), 1.0);
+                scatter(22, free, 1.8, () => TP(1.0, 1.4, { stilts: true, greens: ["#2f6a34", "#3a7a3a", "#4a8a40"], bark: "#5a4a3a" }), 1.0);
                 scatter(28, free, 0.8, () => B.reeds(), 0.4);
-                scatter(6, free, 1.2, () => E.rock(rand(0.6, 1.2)), 0.7);
+                scatter(6, free, 1.2, () => RP(0.6, 1.2), 0.7);
               }, free: (x, z) => Math.abs(z - (12 + Math.sin(x * 0.08) * 5)) > 5.5, cover: { bush: 20, stump: 6, moss: 26, grass: 2000 } },
     hujan:  { ground: "forest", path: "dirt", sky: "#98b8a0", border: "jungle", light: { hemi: 0.9, sun: 1.3, fog: [24, 64] },
               decor(free, k) {
-                scatter(18, free, 2.4, () => E.tree(rand(1.4, 1.8), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#2f7a34", "#1a4a24"] }), 1.5);
-                scatter(14, free, 1.6, () => E.tree(rand(1.0, 1.3), { greens: ["#2a6a30", "#3a7a3a"] }), 0.9);
+                scatter(18, free, 2.4, () => TP(1.4, 1.8, { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#2f7a34", "#1a4a24"] }), 1.5);
+                scatter(14, free, 1.6, () => TP(1.0, 1.3, { greens: ["#2a6a30", "#3a7a3a"] }), 0.9);
                 scatter(28, free, 1.0, () => B.fern(), 0.5);
               }, cover: { bush: 36, stump: 8, moss: 36, grass: 2200 } },
     savana: { ground: "savanna", path: "dirt", sky: "#c8dcf0", border: "cliff", light: { hemi: 1.2, sun: 2.3, fog: [40, 95] },
               decor(free, k) {
-                scatter(16, free, 2.0, () => E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }), 0.9);
-                scatter(14, free, 1.4, () => E.rock(rand(0.8, 1.8), false), 0.9);
+                scatter(16, free, 2.0, () => TP(1.1, 1.5, { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }), 0.9);
+                scatter(14, free, 1.4, () => RP(0.8, 1.8, false), 0.9);
                 if (!k) for (const [x, z] of [[20, -20], [28, -14]]) A.solid(B.lumbung(), x, z, 2.6, 2.2, rand(0, 3));
               }, cover: { bush: 10, stump: 4, moss: 0, grass: 1400 } },
     merapi: { ground: "ash", path: "dirt", sky: "#c9b8a8", border: "lava", light: { hemi: 0.95, sun: 1.7, fog: [32, 80] },
               decor(free, k) {
                 if (k) { const v = B.volcano(); v.position.set(10, -2, -110); A.add(v); A.smoke(10, 32, -110); }
                 scatter(22, free, 1.6, () => B.lavaRock(rand(0.8, 1.8)), 1.0);
-                scatter(12, free, 1.6, () => E.tree(rand(0.9, 1.2), A.rand(0, 1) < 0.5 ? { dead: true, bark: "#3a3028" } : {}), 0.8);
+                scatter(12, free, 1.6, () => TP(0.9, 1.2, A.rand(0, 1) < 0.5 ? { dead: true, bark: "#3a3028" } : {}), 0.8);
               }, cover: { bush: 6, stump: 4, moss: 4, grass: 700 } },
   };
 
   // what is around the edge of a field, so it never looks like a square cut out of the world
   function border(style, gaps) {
+    // The border is drawn from a few shared variants of each kind, repeated (A.borderPiece -> one batched draw
+    // per material in main.js), instead of hundreds of unique models. The far rings use a lighter version.
+    // rand() is still called exactly as before, so everything placed after the border stays where it was.
     const gapAt = (x, z) => gaps.some(([gx, gz]) => Math.hypot(x - gx, z - gz) < 6.5);
-    const ring = (off, step, make) => {
+    const ring = (off, step, make, lo = false) => {
       const pts = [];
       for (let x = -BX - off; x <= BX + off; x += step) pts.push([x, -BZ - off], [x, BZ + off]);
       for (let z = -BZ - off + step; z < BZ + off; z += step) pts.push([-BX - off, z], [BX + off, z]);
@@ -244,31 +253,37 @@ export function createMaps(A) {
         const jx = x + rand(-1, 1), jz = z + rand(-1, 1);
         const ex = Math.sign(jx) * Math.min(Math.abs(jx), BX + off), ez = Math.sign(jz) * Math.min(Math.abs(jz), BZ + off);
         if (gapAt(Math.max(-BX, Math.min(BX, ex)), Math.max(-BZ, Math.min(BZ, ez)))) return;
-        A.obstacle(make(), jx, jz, 0, rand(0, 6));
+        const piece = make();
+        A.borderPiece(piece, jx, jz, rand(0, 6), lo);
       });
     };
-    const cliff = c => () => { const r = E.rock(rand(2.6, 4.2), false); r.scale.y *= rand(1.4, 2.2); return r; };
+    // pieces: which shared model (key, how to build it at its base size) and how much to scale this copy
+    const P = (key, base, s, build, sy = 1) => ({ key, s: s / base, sy, build });
+    const cliff = () => () => { const s = rand(2.6, 4.2), sy = rand(1.4, 2.2); return P("rock", 3.4, s, lo => E.rock(3.4, false), sy); };
+    const lavaP = (a, b, c, d) => () => { const s = rand(a, b), sy = rand(c, d); return P("lava", 3, s, lo => B.lavaRock(3), sy); };
     if (style === "trees" || style === "forest" || style === "jungle" || style === "mangrove") {
       const big = style === "jungle" ? 1.7 : style === "forest" ? 1.4 : 1.25;
       const opt = style === "jungle" ? { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] } : style === "mangrove" ? { stilts: true, greens: ["#2f6a34", "#3a7a3a"], bark: "#5a4a3a" } : {};
-      ring(2.5, 3.2, () => (style === "trees" && A.rand(0, 1) < 0.35 ? E.palm(rand(5, 7)) : E.tree(rand(big, big + 0.4), opt)));
-      ring(6.5, 4.2, () => (style === "forest" && A.rand(0, 1) < 0.5 ? B.bambooClump(8, rand(8, 11)) : E.tree(rand(big + 0.2, big + 0.6), opt)));
-      ring(11, 5, () => E.tree(rand(big + 0.3, big + 0.8), opt));
+      const treeP = (a, b) => { const base = (a + b) / 2, s = rand(a, b); return P("tree:" + style + ":" + base.toFixed(2), base, s, lo => E.tree(base, { ...opt, lo })); };
+      ring(2.5, 3.2, () => (style === "trees" && A.rand(0, 1) < 0.35 ? P("palm:6", 6, rand(5, 7), lo => E.palm(6, lo)) : treeP(big, big + 0.4)));
+      ring(6.5, 4.2, () => (style === "forest" && A.rand(0, 1) < 0.5 ? P("bamboo", 9.5, rand(8, 11), lo => B.bambooClump(8, 9.5)) : treeP(big + 0.2, big + 0.6)), true);
+      ring(11, 5, () => treeP(big + 0.3, big + 0.8), true);
       if (style === "mangrove") for (const [x, z, w, d] of [[0, -BZ - 14, BX * 2 + 60, 24], [0, BZ + 14, BX * 2 + 60, 24], [-BX - 14, 0, 24, BZ * 2 + 4], [BX + 14, 0, 24, BZ * 2 + 4]])
         A.patch(E.texturedPatch(w, d, "water", 6, 0.03), x, z);
     } else if (style === "buildings") {
       const colors = ["#2f7fbf", "#d6453a", "#3b9a4f", "#f2a23a", "#7a3fa0", "#8a8a8a"];
-      for (let x = -BX - 2; x <= BX + 2; x += 6.5) for (const sz of [-1, 1]) if (!gapAt(x, sz * BZ)) A.solid(B.toko(colors[Math.abs(Math.round(x)) % 6]), x, sz * (BZ + 3.5), 5, 4, sz > 0 ? R : 0);
-      for (let z = -BZ + 4; z <= BZ - 4; z += 6.5) for (const sx of [-1, 1]) if (!gapAt(sx * BX, z)) A.solid(B.toko(colors[Math.abs(Math.round(z)) % 6]), sx * (BX + 3.5), z, 5, 4, sx > 0 ? -R / 2 : R / 2);
-      ring(9, 6, () => E.tree(rand(1.2, 1.5)));
+      const shop = c => P("toko:" + c, 1, 1, lo => B.toko(c));
+      for (let x = -BX - 2; x <= BX + 2; x += 6.5) for (const sz of [-1, 1]) if (!gapAt(x, sz * BZ)) A.solidPiece(shop(colors[Math.abs(Math.round(x)) % 6]), x, sz * (BZ + 3.5), 5, 4, sz > 0 ? R : 0);
+      for (let z = -BZ + 4; z <= BZ - 4; z += 6.5) for (const sx of [-1, 1]) if (!gapAt(sx * BX, z)) A.solidPiece(shop(colors[Math.abs(Math.round(z)) % 6]), sx * (BX + 3.5), z, 5, 4, sx > 0 ? -R / 2 : R / 2);
+      ring(9, 6, () => { const s = rand(1.2, 1.5); return P("tree:town:1.35", 1.35, s, lo => E.tree(1.35, { lo })); }, true);
     } else if (style === "coast") {
       A.sea(0, BZ + 30, BX * 2 + 120, 64);                              // the open sea to the south
-      ring(3, 3.4, () => (A.rand(0, 1) < 0.5 ? E.palm(rand(5.5, 7.5)) : cliff()()));
-      ring(8, 4.5, cliff());
+      ring(3, 3.4, () => (A.rand(0, 1) < 0.5 ? P("palm:6.5", 6.5, rand(5.5, 7.5), lo => E.palm(6.5, lo)) : cliff()()));
+      ring(8, 4.5, cliff(), true);
     } else {                                                            // rock cliffs (savanna, volcano)
-      ring(3, 3.2, style === "lava" ? () => { const r = B.lavaRock(rand(2.2, 3.4)); r.scale.y *= rand(1.5, 2.4); return r; } : cliff());
-      ring(7.5, 4, style === "lava" ? () => { const r = B.lavaRock(rand(2.8, 4)); r.scale.y *= rand(2, 3); return r; } : cliff());
-      ring(12, 5, cliff());
+      ring(3, 3.2, style === "lava" ? lavaP(2.2, 3.4, 1.5, 2.4) : cliff());
+      ring(7.5, 4, style === "lava" ? lavaP(2.8, 4, 2, 3) : cliff(), true);
+      ring(12, 5, cliff(), true);
     }
   }
 
@@ -395,8 +410,8 @@ export function createMaps(A) {
         scatter(14, keep, 1.2, () => B.furniture(Math.floor(rand(0, 4))), 0.7, area);
       } else if (theme === "grave") {
         scatter(40, keep, 0.9, () => B.nisan(Math.floor(rand(0, 3))), 0.5, area);
-        scatter(8, keep, 2, () => E.tree(rand(1.0, 1.3), { flowers: "#f4f1ea", greens: ["#3a5a2e", "#2e4a26"], bark: "#4a3a2e" }), 0.9, area);
-        scatter(6, keep, 1.5, () => E.tree(rand(1.0, 1.3), { dead: true, bark: "#2e2a26" }), 0.7, area);
+        scatter(8, keep, 2, () => TP(1.0, 1.3, { flowers: "#f4f1ea", greens: ["#3a5a2e", "#2e4a26"], bark: "#4a3a2e" }), 0.9, area);
+        scatter(6, keep, 1.5, () => TP(1.0, 1.3, { dead: true, bark: "#2e2a26" }), 0.7, area);
       } else if (theme === "temple") {
         for (let i = 0; i < 4; i++) for (const s of [-1, 1]) A.obstacle(B.templePillar(rand(4, 5.5)), s * 8, -half + 6 + i * ((half * 2 - 12) / 3), 0.8);
         scatter(6, (x, z) => keep(x, z) && Math.abs(x) > 11, 1.6, () => (A.rand(0, 1) < 0.5 ? B.stupa(rand(0.9, 1.3)) : B.brokenStatue()), 1.1, area);
@@ -408,11 +423,11 @@ export function createMaps(A) {
         for (let i = 0; i < 4; i++) { const [x, z] = A.freeSpot(area, keep, 4); A.add(A.pool(x, z, rand(3, 5), "#2a7fa0")); A.obstacleCircle(x, z, 2.5); }
         scatter(20, keep, 1.5, () => B.stalagmite(rand(0.8, 1.6)), 0.9, area);
       } else if (theme === "jungle") {
-        scatter(16, keep, 2.6, () => E.tree(rand(1.3, 1.6), { tall: 1.2, greens: ["#1a3a1e", "#1f4a24", "#24502a"] }), 1.4, area);
+        scatter(16, keep, 2.6, () => TP(1.3, 1.6, { tall: 1.2, greens: ["#1a3a1e", "#1f4a24", "#24502a"] }), 1.4, area);
         scatter(24, keep, 1.0, () => B.fern(), 0.5, area);
       } else if (theme === "valley") {
-        scatter(18, keep, 1.6, () => E.rock(rand(1.0, 2.0)), 1.0, area);
-        scatter(10, keep, 1.8, () => E.tree(rand(1.0, 1.4), { greens: ["#2e4a36", "#3a5a40"] }), 0.9, area);
+        scatter(18, keep, 1.6, () => RP(1.0, 2.0), 1.0, area);
+        scatter(10, keep, 1.8, () => TP(1.0, 1.4, { greens: ["#2e4a36", "#3a5a40"] }), 0.9, area);
       } else if (theme === "crater") {
         for (let i = 0; i < 5; i++) { const [x, z] = A.freeSpot(area, keep, 4); A.add(A.pool(x, z, rand(2.5, 4.5), null, "lava")); A.obstacleCircle(x, z, 2.2); }
         scatter(20, keep, 1.5, () => B.lavaRock(rand(0.8, 1.6)), 1.0, area);
@@ -623,7 +638,7 @@ export function createMaps(A) {
       cover: { bush: 18, stump: 2, moss: 6, grass: 2400 }, trees: 6,
       lanes: [Array.from({ length: 17 }, (_, i) => [Math.cos(i / 16 * R * 2 + 0.4) * 25, Math.sin(i / 16 * R * 2 + 0.4) * 25]),
               [[-25, 6], [-33, 10], [-36, 24]], [[25, -6], [34, -12], [37, -26]], [[8, 25], [14, 33], [26, 36]]],
-      tree: i => (i % 4 ? E.tree(rand(1.2, 1.5)) : E.palm(rand(5, 6.5))),
+      tree: i => (i % 4 ? TP(1.2, 1.5) : PP(5, 6.5)),
       house: i => [H(() => B.joglo(6, 5, "#f4efe2", "#5a3a2e"), 6.6, 5.6), H(() => B.limasan(5.6, 4.4, "#efe6d2", "#6a3a26"), 6, 6.6), H(() => B.toko("#2e5a3a", "#f4efe2"), 5.4, 4.4), H(() => B.joglo(5, 4.4, "#e8dcc0", "#7a3c22"), 5.6, 5)][i % 4],
       center: () => A.obstacle(B.benchTree(), 0, 0, 2.6),
       landmarks: (land, site) => {
@@ -639,7 +654,7 @@ export function createMaps(A) {
       canals: [[[-46, -20], [-30, -25], [-14, -21], [4, -27], [22, -22], [46, -27]]],
       lanes: [[[-38, 33], [-20, 30], [-6, 34]], [[6, 34], [20, 30], [38, 33]],
               [[-15, -9], [-27, -5], [-35, -14], [-33, -36]], [[15, 9], [27, 15], [33, 27]], [[12, -14], [20, -32], [34, -36]], [[-14, 14], [-28, 18], [-30, 28]]],
-      tree: i => (i % 5 ? E.palm(rand(5, 7.5)) : E.rock(rand(1.2, 1.8), false)),
+      tree: i => (i % 5 ? PP(5, 7.5) : RP(1.2, 1.8, false)),
       house: i => [H(() => B.rumahPanggung(6, 4.4), 7.2, 6.2), H(() => B.rumahPanggung(5.4, 4.2, "#c9a26a", "#5a3a2e"), 6.6, 6), H(() => B.toko("#2f7fbf"), 5.4, 4.4), H(() => B.rumahPanggung(6, 4.4, "#d8c8a0", "#2f6a8a"), 7.2, 6.2)][i % 4],
       prop: () => B.fishRack(),
       center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
@@ -653,7 +668,7 @@ export function createMaps(A) {
       cover: { bush: 26, stump: 6, moss: 16, grass: 3000 }, trees: 18, laneW: 3,
       canals: [[[22, -15], [30, -4], [22, 8], [33, 20], [46, 27]]], canalW: 3,
       lanes: [[[-15, -12], [-24, -5], [-34, -12], [-30, -27], [-17, -34], [-5, -30]], [[12, 14], [22, 9], [32, 17], [29, 32], [15, 34]], [[-12, 16], [-23, 22], [-17, 35]], [[10, -15], [14, -30], [4, -38]]],
-      tree: i => E.tree(rand(1.3, 1.7), { tall: 1.15, greens: ["#2f6a34", "#3a7a3a", "#2a5a2e"] }),
+      tree: i => TP(1.3, 1.7, { tall: 1.15, greens: ["#2f6a34", "#3a7a3a", "#2a5a2e"] }),
       house: i => [H(() => B.rumahGadang(7, 4.4), 7.6, 5), H(() => B.rumahGadang(6, 4.2, "#2a221e"), 6.6, 4.8), H(() => B.lumbung(), 2.8, 2.4), H(() => B.rumahGadang(8, 4.6), 8.6, 5.2)][i % 4],
       center: () => A.obstacle(M.tugu(), 0, 0, 3.4),
       landmarks: () => {
@@ -665,7 +680,7 @@ export function createMaps(A) {
       cover: { bush: 32, stump: 8, moss: 30, grass: 2400 }, trees: 24, laneW: 3, bank: "dirt",
       canals: [[[-30, -46], [-34, -30], [-27, -14], [-35, 4], [-26, 22], [-36, 40], [-30, 46]]],
       lanes: [[[-13, -14], [-18, -24], [-6, -33], [10, -31], [19, -21], [14, -13]], [[-14, 14], [-22, 18], [-22, 32]], [[16, 15], [26, 28], [12, 36]], [[17, -8], [30, -16], [34, -30]]],
-      tree: i => E.tree(rand(1.5, 1.9), { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] }),
+      tree: i => TP(1.5, 1.9, { tall: 1.3, greens: ["#1f5a2a", "#2a6a30", "#1a4a24"] }),
       house: i => [H(() => B.betang(10, 4.4), 11, 7), H(() => B.rumahPanggung(5, 4, "#8a6a44", "#5a4632"), 6.2, 5.8), H(() => B.lumbung(), 2.8, 2.4), H(() => B.betang(8, 4.2), 9, 6.8)][i % 4],
       prop: () => B.totem(rand(3, 4.2)),
       center: () => A.obstacle(B.totem(5), 0, 0, 0.8),
@@ -676,7 +691,7 @@ export function createMaps(A) {
       under: () => { A.patch(E.texturedPatch(100, 26, "water", 6, 0.03), 0, 58); },
       canals: [[[-46, 14], [-32, 12], [-19, 16]], [[19, -14], [32, -10], [46, -13]], [[-46, -30], [-30, -34], [-12, -38]]],
       lanes: [[[-14, -16], [-24, -10], [-34, -2], [-36, 26]], [[14, 16], [26, 22], [34, 32], [22, 38]], [[14, -16], [22, -30], [36, -34]], [[-14, 16], [-20, 30], [-8, 36]], [[-14, -16], [-20, -26], [-34, -26]]],
-      tree: i => (i % 3 ? E.palm(rand(5, 6.5)) : E.tree(rand(1.1, 1.3), { flowers: "#f8f0e0", greens: ["#3f7f34", "#4c8f3c"] })),
+      tree: i => (i % 3 ? PP(5, 6.5) : TP(1.1, 1.3, { flowers: "#f8f0e0", greens: ["#3f7f34", "#4c8f3c"] })),
       house: i => [H(() => B.bale(4), 4.8, 4.8), H(() => B.limasan(5, 4.2, "#d8c0a0", "#2e2620"), 5.6, 6.2), H(() => B.meru(3), 2.4, 2.4), H(() => B.bale(4.5), 5.3, 5.3)][i % 4],
       prop: () => B.penjor(6),
       center: () => A.obstacle(B.meru(5), 0, 0, 1.6),
@@ -689,10 +704,10 @@ export function createMaps(A) {
       cover: { bush: 8, stump: 4, moss: 0, grass: 1600 }, trees: 14,
       under: () => { A.patch(E.texturedPatch(26, 100, "water", 6, 0.03), -58, 0); },
       lanes: [[[-14, -14], [-26, -10], [-32, -26], [-20, -36]], [[14, 14], [30, 10], [36, 26]], [[-14, 14], [-30, 24], [-26, 36]], [[14, -14], [24, -28], [12, -36]]],
-      tree: i => (i % 3 ? E.tree(rand(1.1, 1.5), { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }) : E.rock(rand(1.4, 2.2), false)),
+      tree: i => (i % 3 ? TP(1.1, 1.5, { flat: true, greens: ["#6a8a3a", "#7a9a40", "#5a7a34"] }) : RP(1.4, 2.2, false)),
       house: i => [H(() => B.umaSumba(5), 6, 6), H(() => B.megalith(), 3, 2), H(() => B.umaSumba(4.4), 5.4, 5.4), H(() => B.lumbung(), 2.8, 2.4)][i % 4],
       center: () => A.obstacle(B.megalith(), 0, 0, 1.8),
-      landmarks: () => { for (let i = 0; i < 6; i++) A.obstacle(E.rock(rand(0.8, 1.5), false), ...A.freeSpot({ x: 38, z: 38 }, (x, z) => Math.hypot(x, z) > 18, 1.4), 0.8); } },
+      landmarks: () => { for (let i = 0; i < 6; i++) A.obstacle(RP(0.8, 1.5, false), ...A.freeSpot({ x: 38, z: 38 }, (x, z) => Math.hypot(x, z) > 18, 1.4), 0.8); } },
   };
   const CITY_MAPS = {};
   for (const [id, cfg] of Object.entries(CITY_CFG))
