@@ -50,6 +50,7 @@ import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
+import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName } from "./vrm_avatar.js";
 import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
 // items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
@@ -157,7 +158,7 @@ function applyGfx(level) {
   return prevAA !== G.aa;
 }
 // outlines are a second copy of every mesh: on Low they are switched off
-function setOutlines(root) { root.traverse(o => { if (o.userData.noFlash && o.material?.side === THREE.BackSide) o.visible = G.outlines; }); }
+function setOutlines(root) { root.traverse(o => { if (o.userData.noFlash && !o.userData.vrmHidden && o.material?.side === THREE.BackSide) o.visible = G.outlines; }); }
 // phones: iOS sometimes keeps a stale, shorter viewport after rotating or after the toolbars hide,
 // which leaves a black strip at the bottom. Re-measure on every viewport change and keep checking.
 function viewH() {
@@ -693,6 +694,7 @@ function charFromApp(app) {
     mob.traverse(o => { o.userData.mountPart = true; });
     obj.add(mob); obj.userData.mount = { obj: mob, seat: MT.seat * k };
   }
+  attachVrm(obj, app);                                    // the VRoid character, for accounts that have them (vrm_avatar.js)
   return obj;
 }
 function buildPlayerModel() {
@@ -3851,6 +3853,7 @@ function setupLogin() {
     NET.on = true; NET.id = msg.id; NET.name = msg.name;
     if (msg.token) setSession({ user: msg.name, token: msg.token, host: host() });
     box.style.display = "none";
+    if (msg.vrm) vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer }).then(ok => { if (ok) vrmReady(); });
     if (msg.save && msg.save.name) {
       msg.save.name = msg.name; msg.save.run = null;
       return begin(msg.save);
@@ -3920,6 +3923,12 @@ async function autoReconnect() {
   bar.remove(); reconnecting = false;
 }
 let onlineNew = false;
+// the VRM list arrived after login: show the VRoid characters on everyone already on screen
+function vrmReady() {
+  if (P && player.obj && !document.body.classList.contains("titling")) rebuildPlayerKeepPos();
+  for (const e of entities) if (e.type === "pc" && e.obj) attachVrm(e.obj, e.app || {});
+  if ($("creator")?.style.display === "block") { renderCreator($("creator"), previewLook, buildPreview); buildPreview(); }
+}
 
 // =====================================================================
 // character customisation (title screen and Salon Mbak Ayu)
@@ -3930,10 +3939,14 @@ function renderCreator(box, look, onChange) {
   migrateEye(look);
   if (look.eyeColor == null) { look.eyeColor = 2; look.eyePal = 2; }
   const row = (label, inner) => `<div class="cr-row"><span>${label}</span>${inner}</div>`;
+  // VRoid characters: their own hairstyles (hair_m_* / hair_f_*), kept in look.vhair; the modelled hair stays for everyone else
+  const vh = VRMX.on ? vrmHairs(look.gender === "f" ? "f" : "m") : [];
+  if (vh.length && !vh.includes(look.vhair)) look.vhair = vrmDefaultHair(look.gender === "f" ? "f" : "m");
   const pick = (key, list, en) => `<div class="cr-pick"><button data-prev="${key}">‹</button><b>${getLang() === "en" ? en[look[key]] : getLang() === "id" ? list[look[key]] : `${list[look[key]]}<br><small class="muted">${en[look[key]]}</small>`}</b><button data-next="${key}">›</button></div>`;
   box.innerHTML =
     row("Jenis kelamin (Gender)", `<div class="cr-pick cr-seg"><button data-g="m" class="${look.gender === "m" ? "on" : ""}">Laki-laki (Male)</button><button data-g="f" class="${look.gender === "f" ? "on" : ""}">Perempuan (Female)</button></div>`) +
-    row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN)) +
+    (vh.length ? row("Gaya rambut<br><small class='muted'>Hairstyle</small>", `<div class="cr-pick"><button data-vh="-1">‹</button><b>${String(vh.indexOf(look.vhair) + 1).padStart(2, "0")} · ${vrmHairName(look.vhair)}</b><button data-vh="1">›</button></div>`)
+      : row("Rambut<br><small class='muted'>Hair</small>", pick("hair", HAIR_STYLES, HAIR_STYLES_EN))) +
     row("Warna rambut<br><small class='muted'>Hair color</small>", `<div class="swatches sw18">${HAIR_COLORS.map((c, i) => `<button class="sw ${look.hairColor === i ? "on" : ""}" data-hc="${i}" title="${cName(i)}" style="background:linear-gradient(160deg, ${c} 0 55%, #0004)"></button>`).join("")}</div>`) +
     row("Wajah<br><small class='muted'>Face</small>", pick("face", FACES, FACES_EN)) +
     row("Mata<br><small class='muted'>Eyes</small>", `<div class="cr-pick"><button data-prev="eye">‹</button><b>${String(look.eye + 1).padStart(2, "0")} · ${EYE_NAMES[look.gender === "f" ? "f" : "m"][look.eye]}</b><button data-next="eye">›</button></div>`) +
@@ -3945,6 +3958,7 @@ function renderCreator(box, look, onChange) {
   box.querySelectorAll("[data-prev]").forEach(b => b.onclick = () => { const k = b.dataset.prev; look[k] = (look[k] - 1 + counts[k]) % counts[k]; changed(); });
   box.querySelectorAll("[data-next]").forEach(b => b.onclick = () => { const k = b.dataset.next; look[k] = (look[k] + 1) % counts[k]; changed(); });
   box.querySelectorAll("[data-hc]").forEach(b => b.onclick = () => { look.hairColor = +b.dataset.hc; changed(); });
+  box.querySelectorAll("[data-vh]").forEach(b => b.onclick = () => { look.vhair = vh[(vh.indexOf(look.vhair) + +b.dataset.vh + vh.length) % vh.length]; changed(); });
   box.querySelectorAll("[data-sk]").forEach(b => b.onclick = () => { look.skin = +b.dataset.sk; changed(); });
   box.querySelectorAll("[data-ec]").forEach(b => b.onclick = () => { look.eyeColor = +b.dataset.ec; look.eyePal = 2; changed(); });
 }
@@ -4091,6 +4105,7 @@ function buildPreview() {
   const w = existing && !creatingNew ? existing.equip?.weapon : "pisau_dapur";
   preview = character({ outfit: job, look: previewLook, shirt: L.shirt, pants: L.pants, hat: L.hat, hatColor: L.hatColor, robe: L.robe, sash: L.sash,
                         mask: L.mask, weapon: w, hand: w ? ITEMS[w].hand || "right" : "right" });
+  attachVrm(preview, { job, look: previewLook });
   preview.position.set(0, 0, 18);
   preview.rotation.y = previewRot;
   scene.add(preview);

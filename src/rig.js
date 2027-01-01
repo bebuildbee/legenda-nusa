@@ -1024,6 +1024,11 @@ function addTweak(target, tw) {
   }
 }
 export function animateRig(obj, dt, s) {
+  const r = animateRigCore(obj, dt, s);
+  obj.userData.afterAnim?.(dt);          // a VRM character following this rig (vrm_avatar.js)
+  return r;
+}
+function animateRigCore(obj, dt, s) {
   if (obj.userData.rig) handShapes(obj.userData.rig, s || {});
   const J = obj.userData.rig, A = obj.userData.anim;
   if (!J) return;

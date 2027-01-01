@@ -45,9 +45,48 @@ function latestPage(done) {
   req.on("error", () => finish(null)); req.setTimeout(6000, () => { req.destroy(); finish(null); });
 }
 
+// ------------------------------------------------------------------ private VRM characters
+// The .vrm files live only on this laptop, in server/private/vrm (never in the public GitHub repo).
+// Only logged-in accounts listed in server/private/vrm-players.txt get them (one username per line, or * for everyone).
+const PRIVATE = path.join(DIR, "private"), VRM_DIR = path.join(PRIVATE, "vrm"), VRM_PLAYERS = path.join(PRIVATE, "vrm-players.txt");
+fs.mkdirSync(VRM_DIR, { recursive: true });
+if (!fs.existsSync(VRM_PLAYERS)) fs.writeFileSync(VRM_PLAYERS, "# Usernames that see the VRM characters, one per line. Put * on a line to show them to everyone.\n");
+function vrmAllowed(name) {
+  let lines = [];
+  try { lines = fs.readFileSync(VRM_PLAYERS, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")); } catch {}
+  return lines.includes("*") || lines.map(key).includes(key(name || ""));
+}
+function vrmList() {
+  let names = [];
+  try { names = fs.readdirSync(VRM_DIR).filter(f => /^[a-z0-9_]+\.vrm$/.test(f)); } catch {}
+  return names.map(f => { const st = fs.statSync(path.join(VRM_DIR, f)); return { name: f.slice(0, -4), size: st.size, v: Math.round(st.mtimeMs) }; });
+}
+function accountByToken(t) {
+  if (!t || t.length < 20) return null;
+  for (const a of Object.values(accounts)) if (a.tokens?.includes(t)) return a;
+  return null;
+}
+const ALLOW_ORIGIN = o => (o === "https://bebuildbee.github.io" || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || "")) ? o : null;
+function serveVrm(req, res, url) {
+  const origin = ALLOW_ORIGIN(req.headers.origin), cors = origin ? { "Access-Control-Allow-Origin": origin, "Vary": "Origin" } : {};
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, { ...cors, "Access-Control-Allow-Headers": "Authorization, ngrok-skip-browser-warning", "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" });
+    return res.end();
+  }
+  const a = accountByToken(String(req.headers.authorization || "").replace(/^Bearer /, ""));
+  if (!a || !vrmAllowed(a.name)) { res.writeHead(403, cors); return res.end("Not allowed"); }
+  if (url === "/vrm/list") { res.writeHead(200, { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify(vrmList())); }
+  const m = url.match(/^\/vrm\/([a-z0-9_]+)\.vrm$/);
+  const f = m && path.join(VRM_DIR, m[1] + ".vrm");
+  if (!f || !fs.existsSync(f)) { res.writeHead(404, cors); return res.end("Not found"); }
+  res.writeHead(200, { ...cors, "Content-Type": "application/octet-stream", "Content-Length": fs.statSync(f).size, "Cache-Control": "private, no-store" });
+  fs.createReadStream(f).pipe(res);
+}
+
 // ------------------------------------------------------------------ http: the game page + health check
 const server = http.createServer((req, res) => {
   const url = req.url.split("?")[0];
+  if (url.startsWith("/vrm/")) return serveVrm(req, res, url);
   if (url === "/" || url === "/index.html") {
     // the newest game page from GitHub Pages (so game updates reach players without updating this laptop); this folder's copy if GitHub can't be reached
     return latestPage(page => {
@@ -64,7 +103,7 @@ const server = http.createServer((req, res) => {
   }
   // painted art (weapon textures and later icons): only plain file names inside the art folder
   // a picture missing from this laptop's copy (not updated yet) is loaded from the GitHub Pages copy instead
-  if (/^\/art\/(hats|music|patterns|outfits)\/[a-z0-9_-]+\.(webp|json|mp3)$/.test(url)) { res.writeHead(302, { Location: "https://bebuildbee.github.io/legenda-nusa" + url }); return res.end(); }
+  if (/^\/art\/(hats|music)\/[a-z0-9_-]+\.(webp|json|mp3)$/.test(url)) { res.writeHead(302, { Location: "https://bebuildbee.github.io/legenda-nusa" + url }); return res.end(); }
   const art = url.match(/^\/art\/(weapons|icons|brand|skills|heads)\/([a-z0-9_-]+)\.png$/);
   if (art) {
     const f = path.join(path.dirname(GAME_PAGE || DIR), "art", art[1], art[2] + ".png");
@@ -631,7 +670,7 @@ function auth(c, msg) {
   let token = msg.t === "resume" ? String(msg.token) : crypto.randomBytes(24).toString("hex");
   if (msg.t !== "resume") { accounts[k].tokens = [...(accounts[k].tokens || []), token].slice(-5); saveAccounts(); }
   c.token = token;
-  send(c, { t: "auth", ok: true, name: c.name, id: c.id, token, save: readJSON(saveFile(c.name), null) });
+  send(c, { t: "auth", ok: true, name: c.name, id: c.id, token, vrm: vrmAllowed(c.name), save: readJSON(saveFile(c.name), null) });
   if (c.partyId) partyUpdate(c.partyId);
 }
 

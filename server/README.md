@@ -15,18 +15,33 @@ monsters, loot, other players, chat, parties and dungeon runs. It also serves th
      (or download ngrok for Windows from https://ngrok.com/download and put `ngrok.exe` in this `server` folder).
    - In the ngrok dashboard open **Your Authtoken**, copy the command it shows
      (`ngrok config add-authtoken ...`) and run it once in PowerShell.
-   - In the dashboard open **Domains** and claim your free static domain (looks like `something.ngrok-free.dev`).
+   - In the dashboard open **Domains** and claim your free static domain (looks like `something.ngrok-free.app`).
    - Paste that domain into `server\ngrok-domain.txt` and save.
 
 ## Every time you want to host
 
 1. Double-click `start-server.bat` (keep the window open).
 2. Double-click `start-ngrok.bat` (keep this window open too).
-3. Share `https://hexagram-tarmac-attempt.ngrok-free.dev` with players. They register with a username and password and play.
+3. Share `https://your-domain.ngrok-free.app` with players. They register with a username and password and play.
    The first time, ngrok shows a "You are about to visit" page: click **Visit Site**.
 
 You can also play on the laptop itself at http://localhost:8080 .
 Players on the same Wi-Fi can use `http://<your laptop IP>:8080` (Windows may ask to allow Node.js through the firewall).
+
+## Private VRM characters (VRoid)
+
+The VRoid characters are never uploaded to GitHub. They live only on this laptop and only the accounts you list can see them.
+
+1. Put the `.vrm` files in `server\private\vrm` (the folder appears after the server has started once).
+   Bodies are named like `pendekar_f_body.vrm`, hairstyles like `hair_f_short.vrm`.
+2. Open `server\private\vrm-players.txt` with Notepad and add your username on its own line. Save.
+   Put `*` on a line instead when every player should see them.
+3. Log in again in the game. Listed accounts see everyone as VRoid characters (Novice and the first jobs;
+   second jobs and costumes still use the old models), and get the VRoid hairstyles in character creation and at Salon Mbak Ayu.
+   Everyone else keeps seeing the old models and never receives the files.
+
+Changes to the list or the folder work right away (log in again); no restart needed.
+When you update the server from a new ZIP, the `private` folder is kept as long as you don't delete it.
 
 ## Good to know
 
