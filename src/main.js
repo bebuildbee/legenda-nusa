@@ -1008,6 +1008,9 @@ function onPress(ev) {
   if (p.point) { player.target = null; player.dest = p.point.clone(); mouseDown = true; holdTimer = 0; }
 }
 const PITCH_MIN = 0.3, PITCH_MAX = 1.45;
+const CAM_MAX = 40;
+// closest zoom: the whole character fills the screen height. Looking down from above needs a little more room.
+const camMin = () => 3.6 + 2.2 * clamp((cam.pitch - 0.3) / 1.15, 0, 1);
 // ---------- phones: left half = analog stick, right half = turn the camera, a quick tap = click ----------
 const touches = new Map();
 let pinch = null, joy = null;
@@ -1044,7 +1047,7 @@ function touchMove(t, ev) {
     cam.pitch = clamp(t.pitch + (t.y - t.y0) * 0.007, PITCH_MIN, PITCH_MAX);
   } else if (t.mode === "pinch" && pinch) {
     const a = touches.get(pinch.a), b = touches.get(pinch.b);
-    if (a && b) cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 12, 40);
+    if (a && b) cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), camMin(), CAM_MAX);
   }
 }
 function touchUp(ev) {
@@ -1106,7 +1109,7 @@ addEventListener("pointermove", ev => {
   if (ev.pointerType !== "touch" || mouseDown) lastMouse = ev;
 });
 let lastMouse = null;
-canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist + Math.sign(ev.deltaY) * 2, 12, 40); ev.preventDefault(); }, { passive: false });
+canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist * (ev.deltaY > 0 ? 1.12 : 1 / 1.12), camMin(), CAM_MAX); ev.preventDefault(); }, { passive: false });   // zoom steps shrink as you get closer
 
 addEventListener("keydown", ev => {
   if (!P || document.activeElement?.tagName === "INPUT") return;
@@ -2770,6 +2773,7 @@ function frame(now) {
 
   // ---------- camera follows player ----------
   const target = me.position;
+  if (cam.dist < camMin()) cam.dist += (camMin() - cam.dist) * Math.min(1, realDt * 10);
   camera.position.set(
     target.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist,
     target.y + Math.sin(cam.pitch) * cam.dist,
