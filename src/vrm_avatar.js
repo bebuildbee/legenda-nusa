@@ -8,7 +8,12 @@ import { COLORS18 } from "./anime.js";
 
 export const VRMX = { on: false, list: null, base: "", token: "" };
 // our job ids -> the names of the VRoid files
-const BODY_OF = { novice: "novice", swordsman: "pendekar", mage: "pawang", archer: "pemanah", thief: "maling", acolyte: "acolyte", merchant: "makelar" };
+const BODY_OF = { novice: "novice", swordsman: "pendekar", mage: "pawang", archer: "pemanah", thief: "maling", acolyte: "acolyte", merchant: "makelar",
+  knight: "ksatria", hero: "jawara", assassin: "jagal", rogue: "penyamun", alchemist: "apoteker",
+  hunter: "pemburu", bard: "pengelana", blacksmith: "juragan", wizard: "penyihir", seer: "peramal", priest: "tabib", monk: "pesilat" };
+// a 2nd job whose VRoid file isn't made yet wears its 1st job's
+const FIRST_OF = { knight: "swordsman", hero: "swordsman", assassin: "thief", rogue: "thief", hunter: "archer", bard: "archer",
+  blacksmith: "merchant", alchemist: "merchant", wizard: "mage", seer: "mage", priest: "acolyte", monk: "acolyte" };
 const has = n => !!VRMX.list?.some(f => f.name === n);
 const ver = n => VRMX.list?.find(f => f.name === n)?.v || 0;
 export const vrmHairs = g => (VRMX.list || []).map(f => f.name).filter(n => n.startsWith(`hair_${g}_`)).sort();
@@ -16,8 +21,9 @@ export const vrmDefaultHair = g => has(`hair_${g}_short`) ? `hair_${g}_short` : 
 export const vrmHairName = n => n.replace(/^hair_[mf]_/, "").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 export function vrmBodyFor(app) {
   if (!VRMX.on || app?.costume?.body) return null;              // costumes are still our own models
-  const g = app?.look?.gender === "f" ? "f" : "m", b = BODY_OF[app?.job || "novice"];
-  return b && has(`${b}_${g}_body`) ? `${b}_${g}_body` : null;
+  const g = app?.look?.gender === "f" ? "f" : "m", job = app?.job || "novice";
+  for (const j of [job, FIRST_OF[job]]) { const b = BODY_OF[j]; if (b && has(`${b}_${g}_body`)) return `${b}_${g}_body`; }
+  return null;
 }
 
 // ---------- files: fetched with the login token, kept in this browser's cache between visits ----------
