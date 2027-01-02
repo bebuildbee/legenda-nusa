@@ -143,6 +143,9 @@ export const JOBS = {
 
 // second jobs join the table (tier 2), with their skills
 for (const [id, J] of Object.entries(JOBS2)) JOBS[id] = { ...J, tier: 2 };
+// a 2nd job can use everything its 1st job can (the old starter gear, e.g. the Archer's Bamboo Bow for the Hunter)
+for (const it of Object.values(ITEMS)) if (Array.isArray(it.jobs))
+  for (const [id, J] of Object.entries(JOBS2)) if (it.jobs.includes(J.from) && !it.jobs.includes(id)) it.jobs.push(id);
 for (const [id, J] of Object.entries(JOBS)) { if (!J.tier) J.tier = id === "novice" ? 0 : 1; if (JOB1_BONUS[id]) J.bonus = JOB1_BONUS[id]; if (STYLE_BY_1[id]) J.styleBy = STYLE_BY_1[id]; }
 Object.assign(SKILLS, SKILLS2, SKILLS3);
 const DESC_ID = {

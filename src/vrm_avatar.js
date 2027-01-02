@@ -311,7 +311,7 @@ class Avatar {
       const a = this.acts[key];
       if (key.startsWith("walk")) {
         const hipsW = this.vrm.restHips.y * this.vrm.scene.scale.y * (obj.scale.y || 1);
-        a.setEffectiveTimeScale(THREE.MathUtils.clamp((this.vel || 0) / (a.meta.stride * hipsW), 0.6, 2.2));
+        a.setEffectiveTimeScale(THREE.MathUtils.clamp((this.vel || 0) / (a.meta.stride * hipsW), 0.6, 2.2) * (this.isNpc ? 1 : 0.75));   // players: 25% calmer steps, same speed
       } else if (key.startsWith("atk")) a.setEffectiveTimeScale(key === "atk_instrument" ? 1.1 : THREE.MathUtils.clamp(a.meta.dur / 1.05, 1.35, 2.6));   // long Mixamo moves sped up so the blow lands with the hit
       else a.setEffectiveTimeScale(1);
     }
