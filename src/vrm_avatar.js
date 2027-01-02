@@ -152,8 +152,28 @@ const VCHILD = { leftShoulder: "leftUpperArm", leftUpperArm: "leftLowerArm", lef
 const SAME_AS = { lHand: "lEl", rHand: "rEl" };
 const FINGERS = ["Index", "Middle", "Ring", "Little"], SEGS = ["Proximal", "Intermediate", "Distal"];
 const _m = new THREE.Matrix4(), _inv4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _d = new THREE.Quaternion(), _iq = new THREE.Quaternion();
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _e = new THREE.Vector3(), _t = new THREE.Matrix4();
+const _grip = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _e = new THREE.Vector3(), _t = new THREE.Matrix4();
 const OUR_HEIGHT = 1.95;          // our characters' height inside their own (scaled) group, see rig.js
+
+// ---------- Mixamo clips (anim_mixamo.vrm, private like the bodies): idle, walk, fighting stances and attacks ----------
+let animPack = null, animData = null;
+function loadAnims() {
+  if (animPack || !has("anim_mixamo")) return animPack;
+  animPack = fetchBuf("anim_mixamo").then(buf => {
+    const n = new DataView(buf).getUint32(4, true);
+    const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), base = 8 + n;
+    for (const c of Object.values(meta.clips)) {
+      c.Q = new Int16Array(buf, base + c.q[0], c.q[1] / 2); c.P = new Float32Array(buf.slice(base + c.p[0], base + c.p[0] + c.p[1]));
+    }
+    return (animData = meta);
+  }).catch(e => { console.warn("anims", e); return null; });
+  return animPack;
+}
+// the basic attack poses of our rig (skills have their own and keep our animations until they get clips)
+const BASIC = new Set(["punch3", "clawswipe", "spearthrust", "knightslash", "shieldbash", "strum", "hammer", "cardthrow", "punch", "hook", "kick",
+  "slash1", "slash2", "stab", "thrust", "draw", "doublestab", "overhead", "greatslash", "greatsweep", "heavy", "swing"]);
+const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife" };
+const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"] };
 
 // a copy of a weapon without its userData: some (katar, knuckles) point back at the character, which clone() can't copy
 function cloneBare(src) {
@@ -164,7 +184,9 @@ class Avatar {
   constructor(obj, vrm, hair, look, kid) {
     this.obj = obj; this.vrm = vrm; this.hair = hair; this.w = {}; this.held = { r: {}, l: {} };
     if (kid) this.kidK = 0.95;
-    this.sizeK = !kid && look?.gender !== "f" ? 1.15 : 1;     // grown men 15% bigger than the women                  // the grown-up body a bit smaller, and its head (with the hair) bigger: a child's proportions
+    this.sizeK = !kid && look?.gender !== "f" ? 1.15 : 1;     // grown men 15% bigger than the women
+    this.female = look?.gender === "f"; this.cw = 0; this.combo = 0; this.lastAtk = -9; this.time = 0;
+    const pk = loadAnims(); if (pk) pk.then(d => { if (d) this.initClips(d); });                  // the grown-up body a bit smaller, and its head (with the hair) bigger: a child's proportions
     this.root = new THREE.Group(); this.root.name = "vrm"; obj.add(this.root); this.root.add(vrm.scene);
     vrm.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(isHairMat)) o.visible = !hair; });   // a body file that still has its own hair
     this.measure();
@@ -174,6 +196,58 @@ class Avatar {
     // our own model stays (animations, clicks) but is not drawn
     const mirror = obj.children.find(c => c.userData.mirror);
     mirror?.traverse(o => { if (o.isMesh || o.isSprite) { o.visible = false; o.userData.vrmHidden = true; } });
+  }
+  initClips(d) {
+    const H = this.vrm.humanoid, hh = this.vrm.restHips.y;           // hips height in the VRM's own units
+    this.mixer = new THREE.AnimationMixer(this.vrm.scene); this.acts = {}; this.clipNodes = new Set();
+    for (const [key, c] of Object.entries(d.clips)) {
+      const times = new Float32Array(c.n); for (let i = 0; i < c.n; i++) times[i] = i / d.fps;
+      const tracks = [];
+      c.bones.forEach((b, k) => {
+        const node = H.getNormalizedBoneNode(b); if (!node) return;
+        this.clipNodes.add(node);
+        const v = new Float32Array(c.n * 4); for (let i = 0; i < v.length; i++) v[i] = c.Q[k * c.n * 4 + i] / 32767;
+        tracks.push(new THREE.QuaternionKeyframeTrack(node.name + ".quaternion", times, v));
+        if (b === "hips") { const p = new Float32Array(c.P.length); for (let i = 0; i < p.length; i++) p[i] = c.P[i] * hh; tracks.push(new THREE.VectorKeyframeTrack(node.name + ".position", times, p)); }
+      });
+      const a = this.mixer.clipAction(new THREE.AnimationClip(key, c.dur, tracks));
+      if (!c.loop) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      a.meta = c; this.acts[key] = a;
+    }
+    this.hipsNode = H.getNormalizedBoneNode("hips");
+  }
+  play(key, fade = 0.22, restart = false) {
+    const a = this.acts[key]; if (!a) return;
+    if (this.cur === a && !restart) return;
+    a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play();
+    if (this.cur && this.cur !== a) this.cur.crossFadeTo(a, fade, false); else a.fadeIn(fade);
+    this.cur = a;
+  }
+  // which clip fits what the character is doing now (null: our own rig animates it)
+  pickClip(s, dt) {
+    if (!this.acts) return null;
+    const cat = this.obj.userData.wcat || "unarmed", act = s?.action;
+    this.time += dt;
+    if (s?.dead) return "death";
+    if (s?.sit) return null;
+    if (act && !BASIC.has(act.name)) { this.atk = null; return null; }            // a skill: our animation for now
+    if (act) {
+      const fresh = act.name !== this.lastName || act.k < (this.lastK ?? 1) - 0.05;
+      this.lastName = act.name; this.lastK = act.k;
+      if (fresh) {
+        const list = ATTACKS[cat];
+        if (!list) { this.atk = null; return null; }
+        if (this.time - this.lastAtk > 2.5) this.combo = 0;
+        this.atk = list[this.combo++ % list.length]; this.lastAtk = this.time; this.atkNew = true;
+      }
+      return this.atk;
+    }
+    this.lastName = null; this.lastK = null;
+    if (this.atk && this.cur?.meta === this.acts[this.atk]?.meta && this.cur.isRunning() && !s?.moving) return this.atk;   // let the blow finish
+    this.atk = null;
+    if (s?.moving) return this.female ? "walk_f" : "walk_m";
+    if (s?.combat && STANCE[cat]) return STANCE[cat];
+    return this.female ? "idle_f" : "idle_m";
   }
   local(o, out) { return out.setFromMatrixPosition(o.matrixWorld).applyMatrix4(_inv4); }
   rot(o, out) { _m.copy(_inv4).multiply(o.matrixWorld).decompose(_p, out, _s); return out; }
@@ -199,6 +273,9 @@ class Avatar {
       this.base[j] = rest.dir[jj] && VCHILD[J_OF[jj]] ? new THREE.Quaternion().setFromUnitVectors(pos(VCHILD[J_OF[jj]]).sub(pos(J_OF[jj])).normalize(), rest.dir[jj]) : new THREE.Quaternion();
     }
     v.restHips = H.getNormalizedBoneNode("hips").position.clone();
+    // X = inverse(our hand's rest turn) x base: the VRM hand's turn = our hand's turn x X (both in the character's space)
+    this.handX = {};
+    for (const hk of ["rHand", "lHand"]) if (rest.q[hk] && this.base[hk]) this.handX[hk] = rest.q[hk].clone().invert().multiply(this.base[hk]);
   }
   fitHair() {
     const v = this.vrm, h = this.hair;
@@ -218,8 +295,32 @@ class Avatar {
     paintSkin(mats(this.vrm, isSkinMat), look?.skin);
   }
   update(dt) {
-    const obj = this.obj, J = obj.userData.rig, H = this.vrm.humanoid;
+    const obj = this.obj, J = obj.userData.rig, H = this.vrm.humanoid, s = obj.userData.animS;
     obj.updateMatrixWorld(true); _inv4.copy(obj.matrixWorld).invert();
+    // our speed over the ground, for the walk clip's pace
+    const px = obj.position.x, pz = obj.position.z;
+    if (this.px != null && dt > 0) this.vel = (this.vel || 0) * 0.8 + 0.2 * Math.hypot(px - this.px, pz - this.pz) / dt;
+    this.px = px; this.pz = pz;
+    const key = this.pickClip(s, dt);
+    if (key && this.acts?.[key]) {
+      const restart = this.atkNew && key === this.atk; this.atkNew = false;
+      this.play(key, key === "death" ? 0.3 : restart ? 0.12 : 0.25, restart);
+      const a = this.acts[key];
+      if (key.startsWith("walk")) {
+        const hipsW = this.vrm.restHips.y * this.vrm.scene.scale.y * (obj.scale.y || 1);
+        a.setEffectiveTimeScale(THREE.MathUtils.clamp((this.vel || 0) / (a.meta.stride * hipsW), 0.6, 2.2));
+      } else if (key.startsWith("atk")) a.setEffectiveTimeScale(1.35);
+      else a.setEffectiveTimeScale(1);
+    }
+    const want = key && this.acts?.[key] ? 1 : 0;
+    this.cw += (want - this.cw) * Math.min(1, dt * 9); if (Math.abs(want - this.cw) < 0.01) this.cw = want;
+    if (this.cw > 0) {
+      this.mixer.update(dt);
+      this.clipQ ||= new Map(); for (const n of this.clipNodes) (this.clipQ.get(n) || this.clipQ.set(n, new THREE.Quaternion()).get(n)).copy(n.quaternion);
+      (this.clipHips ||= new THREE.Vector3()).copy(this.hipsNode.position);
+    }
+    if (this.cw >= 1) { this.finish(dt, true); return; }
+    if (this.cw > 0) for (const n of this.clipNodes) n.quaternion.identity();
     for (const k in J_OF) {
       const node = H.getNormalizedBoneNode(J_OF[k]); if (!node || !J[k] || !this.rest.q[k]) continue;
       this.rot(J[k], _q); _d.copy(_q).multiply(_iq.copy(this.rest.q[k]).invert());
@@ -229,6 +330,15 @@ class Avatar {
     }
     const hp = this.local(J.hips, _a).sub(this.rest.hips), sc = this.vrm.restHips.y / this.rest.hipsY;
     H.getNormalizedBoneNode("hips").position.copy(this.vrm.restHips).addScaledVector(hp, sc);
+    if (this.cw > 0) {                                   // fading between our rig and a clip
+      for (const n of this.clipNodes) n.quaternion.slerp(this.clipQ.get(n), this.cw);
+      this.hipsNode.position.lerp(this.clipHips, this.cw);
+    }
+    this.finish(dt, this.cw > 0.5);
+  }
+  finish(dt, clipHands) {
+    const H = this.vrm.humanoid;
+    this.clipHands = clipHands;
     this.vrm.update(dt);
     if (this.hair) {
       const B = this.hair.humanoid;
@@ -250,7 +360,7 @@ class Avatar {
     for (const [k, hand, side] of [["r", J.rHand, "right"], ["l", J.lHand, "left"]]) {
       const H = this.held[k]; let src = null;
       hand?.traverse(o => { if (!src && o.userData.isWeapon) src = o; });
-      this.curl(side, src ? 1 : 0.15);
+      if (src || !this.clipHands) this.curl(side, src ? 1 : 0.15);
       if (!src) { if (H.copy) H.copy.visible = false; continue; }
       if (src !== H.src) {
         if (H.copy) this.root.remove(H.copy);
@@ -258,9 +368,23 @@ class Avatar {
         H.copy.traverse(o => { o.visible = true; o.raycast = () => {}; delete o.userData.vrmHidden; }); this.root.add(H.copy);
       }
       H.copy.visible = true;
-      hand.getWorldPosition(_a); this.vrm.humanoid.getRawBoneNode(side + "Hand").getWorldPosition(_b);
+      this.vrm.humanoid.getRawBoneNode(side + "Hand").getWorldPosition(_b);
       _b.add(_e.copy(_b).sub(this.vrm.humanoid.getRawBoneNode(side + "LowerArm").getWorldPosition(_p)).multiplyScalar(0.35));
-      H.copy.matrix.copy(rootInv).multiply(_t.makeTranslation(_b.sub(_a))).multiply(src.matrixWorld); H.copy.matrixWorldNeedsUpdate = true;
+      // the weapon keeps its grip in our hand, put on the VRM hand with the VRM hand's turn
+      // (our hand's turn = the VRM hand's turn x the constant offset between the two rigs at rest)
+      const hk = k === "r" ? "rHand" : "lHand", X = this.handX?.[hk];
+      if (X) {
+        _grip.copy(hand.matrixWorld).invert().multiply(src.matrixWorld);                       // weapon in our hand's frame
+        hand.matrixWorld.decompose(_p, _q, _s);
+        this.vrm.humanoid.getNormalizedBoneNode(side + "Hand").getWorldQuaternion(_d);
+        _d.multiply(_iq.copy(X).invert());
+        _t.compose(_b, _d, _s).multiply(_grip);
+        H.copy.matrix.copy(rootInv).multiply(_t);
+      } else {
+        hand.getWorldPosition(_a);
+        H.copy.matrix.copy(rootInv).multiply(_t.makeTranslation(_b.sub(_a))).multiply(src.matrixWorld);
+      }
+      H.copy.matrixWorldNeedsUpdate = true;
     }
   }
 }
@@ -374,7 +498,7 @@ export function npcVrmTick(entities, at, dt) {
 // bodies, their outfits and every hairstyle (NPCs pick from them). onProgress(0..1)
 export async function vrmPreload(app, onProgress) {
   if (!VRMX.on) return;
-  const names = new Set((VRMX.list || []).map(f => f.name).filter(n => /^npc_\d+_[mf]_body$|^npc_outfits$|^hair_[mf]_/.test(n)));
+  const names = new Set((VRMX.list || []).map(f => f.name).filter(n => /^npc_\d+_[mf]_body$|^npc_outfits$|^anim_mixamo$|^hair_[mf]_/.test(n)));
   const b = vrmBodyFor(app); if (b) names.add(b);
   const list = [...names], size = n => VRMX.list.find(f => f.name === n)?.size || 1, total = list.reduce((a, n) => a + size(n), 0);
   const tick = setInterval(() => onProgress?.(Math.min(1, list.reduce((a, n) => a + Math.min(size(n), got.get(n) || 0), 0) / total)), 200);

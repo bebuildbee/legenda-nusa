@@ -1025,6 +1025,7 @@ function addTweak(target, tw) {
 }
 export function animateRig(obj, dt, s) {
   const r = animateRigCore(obj, dt, s);
+  obj.userData.animS = s;                 // what the character is doing, for the VRM's own clips (vrm_avatar.js)
   obj.userData.afterAnim?.(dt);          // a VRM character following this rig (vrm_avatar.js)
   return r;
 }
