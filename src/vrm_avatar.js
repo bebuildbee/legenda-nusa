@@ -163,7 +163,8 @@ function cloneBare(src) {
 class Avatar {
   constructor(obj, vrm, hair, look, kid) {
     this.obj = obj; this.vrm = vrm; this.hair = hair; this.w = {}; this.held = { r: {}, l: {} };
-    if (kid) this.kidK = 0.95;                  // the grown-up body a bit smaller, and its head (with the hair) bigger: a child's proportions
+    if (kid) this.kidK = 0.95;
+    this.sizeK = !kid && look?.gender !== "f" ? 1.15 : 1;     // grown men 15% bigger than the women                  // the grown-up body a bit smaller, and its head (with the hair) bigger: a child's proportions
     this.root = new THREE.Group(); this.root.name = "vrm"; obj.add(this.root); this.root.add(vrm.scene);
     vrm.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(isHairMat)) o.visible = !hair; });   // a body file that still has its own hair
     this.measure();
@@ -188,7 +189,7 @@ class Avatar {
     for (const k in CHILD) if (J[k] && J[CHILD[k]]) rest.dir[k] = this.local(J[CHILD[k]], new THREE.Vector3()).sub(this.local(J[k], new THREE.Vector3())).normalize();
     // the VRM at our height, and the turn from each of its T-pose bones to our rest direction
     const v = this.vrm, H = v.humanoid; H.resetNormalizedPose(); v.scene.scale.setScalar(1); v.update(0); v.scene.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(v.scene), k = (this.kidK ? this.obj.userData.height * this.kidK : OUR_HEIGHT) / (box.max.y - box.min.y);   // kids: their own (small) height
+    const box = new THREE.Box3().setFromObject(v.scene), k = (this.kidK ? this.obj.userData.height * this.kidK : OUR_HEIGHT * this.sizeK) / (box.max.y - box.min.y);   // kids: their own (small) height
     v.scene.scale.setScalar(k); v.scene.updateMatrixWorld(true);
     const pos = n => H.getNormalizedBoneNode(n).getWorldPosition(new THREE.Vector3());
     this.base = {};
@@ -337,7 +338,7 @@ function npcAttach(e) {
   const pick = npcBodyFor(e); if (!pick) { e.vrmSkip = true; return; }
   const L = e.look || {}, g = L.look?.gender === "f" ? "f" : "m", hairs = vrmHairs(g);
   const hairName = hairs.length ? hairs[hash(e.id + "hair") % hairs.length] : null;
-  const look = { hairColor: L.look?.hairColor ?? 0, eyeColor: [1, 2, 2, 3, 0][hash(e.id + "eye") % 5], skin: L.skin };
+  const look = { gender: g, hairColor: L.look?.hairColor ?? 0, eyeColor: [1, 2, 2, 3, 0][hash(e.id + "eye") % 5], skin: L.skin };
   const req = {}; e.obj.userData.vrmReq = req; npcBusy++; npcOn.add(e);
   Promise.all([loadVrm(pick.body), hairName ? loadVrm(hairName) : null]).then(async ([v, h]) => {
     await dressNpc(e, v, pick);
