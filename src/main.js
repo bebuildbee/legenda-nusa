@@ -50,7 +50,7 @@ import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
-import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick } from "./vrm_avatar.js";
+import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick, vrmPreload, vrmSettled } from "./vrm_avatar.js";
 import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
 // items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
@@ -690,6 +690,7 @@ function loadMap(id, pos) {
   m.build();
   flushPieces();
   if (LIFE_TOWNS.includes(id)) townLife(id);          // storytellers on their routes, the kids' game
+  coverUntilVrm();
   rng = Math.random;
   scene.background.set(m.sky);
   scene.fog.color.set(m.sky);
@@ -3941,11 +3942,17 @@ function setupLogin() {
     NET.on = true; NET.id = msg.id; NET.name = msg.name;
     if (msg.token) setSession({ user: msg.name, token: msg.token, host: host() });
     box.style.display = "none";
-    if (msg.vrm) vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer }).then(ok => { if (ok) vrmReady(); });
     if (msg.save && msg.save.name) {
       msg.save.name = msg.name; msg.save.run = null;
-      return begin(msg.save);
+      if (!msg.vrm) return begin(msg.save);
+      // VRoid characters: download them first (with a progress bar), so the world opens with everyone already on their VRoid body
+      vrmCover("Memuat karakter · Loading characters", 0);
+      vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer })
+        .then(ok => ok ? vrmPreload({ job: msg.save.job, look: msg.save.look }, k => vrmCover("Memuat karakter · Loading characters", k)) : null)
+        .catch(() => null).then(() => begin(msg.save));
+      return;
     }
+    if (msg.vrm) vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer }).then(ok => { if (ok) vrmReady(); });
     // new account: make the character (the name is the username)
     onlineNew = true;
     $("offlineBox").style.display = "block";
@@ -4012,6 +4019,33 @@ async function autoReconnect() {
 }
 let onlineNew = false;
 // the VRM list arrived after login: show the VRoid characters on everyone already on screen
+// a screen over the game while VRoid characters download or put their bodies on
+let coverEl = null, coverWait = 0;
+function vrmCover(text, k) {
+  if (!coverEl) {
+    coverEl = document.createElement("div"); coverEl.id = "vrmCover";
+    coverEl.style.cssText = "position:fixed;inset:0;z-index:9000;background:#15120f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#efe3c8;font:600 16px system-ui,sans-serif;transition:opacity .4s";
+    coverEl.innerHTML = '<div class="t"></div><div style="width:min(360px,70vw);height:8px;border-radius:4px;background:#3a3128;overflow:hidden"><div class="b" style="height:100%;width:0;background:#d9a441;transition:width .2s"></div></div>';
+    document.body.appendChild(coverEl);
+  }
+  coverEl.style.display = "flex"; coverEl.style.opacity = "1";
+  coverEl.querySelector(".t").textContent = text;
+  coverEl.querySelector(".b").style.width = Math.round((k || 0) * 100) + "%";
+}
+function vrmUncover() { if (!coverEl) return; coverEl.style.opacity = "0"; setTimeout(() => { if (coverEl.style.opacity === "0") coverEl.style.display = "none"; }, 450); }
+// after a map loads: keep the screen covered until the nearby characters wear their VRoid bodies (at most 45 s)
+function coverUntilVrm(maxS = 45) {
+  if (!VRMX.on) return vrmUncover();
+  const my = ++coverWait, t0 = performance.now();
+  const check = () => {
+    if (my !== coverWait) return;
+    const dt = (performance.now() - t0) / 1000;
+    if ((dt > 0.9 && vrmSettled(player.obj)) || dt > maxS) return vrmUncover();
+    if (dt > 0.25) vrmCover("Menyiapkan karakter · Dressing the characters", Math.min(0.95, dt / 12));
+    setTimeout(check, 200);
+  };
+  check();
+}
 function vrmReady() {
   if (P && player.obj && !document.body.classList.contains("titling")) rebuildPlayerKeepPos();
   for (const e of entities) if (e.type === "pc" && e.obj) attachVrm(e.obj, e.app || {});

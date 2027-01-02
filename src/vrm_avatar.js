@@ -42,16 +42,22 @@ export async function vrmConfigure({ host, token, allowed, sameOrigin }) {
   return VRMX.on;
 }
 const bufs = new Map();
+const got = new Map();                      // bytes received so far per file (for the loading bar)
 function fetchBuf(name) {
   const key = `${name}@${ver(name)}`;
   if (bufs.has(key)) return bufs.get(key);
   const p = (async () => {
     const cacheKey = `https://ln-vrm.local/${name}.vrm?v=${ver(name)}`;          // a made-up address: only a label for the cache
     let cache = null;
-    try { cache = await caches.open("ln-vrm"); const hit = await cache.match(cacheKey); if (hit) return await hit.arrayBuffer(); } catch {}
+    try { cache = await caches.open("ln-vrm"); const hit = await cache.match(cacheKey); if (hit) { const b = await hit.arrayBuffer(); got.set(name, b.byteLength); return b; } } catch {}
     const r = await fetch(`${VRMX.base}/vrm/${name}.vrm`, { headers: headers(), cache: "no-store" });
     if (!r.ok) throw new Error(`${name}: ${r.status}`);
-    const buf = await r.arrayBuffer();
+    let buf;
+    if (r.body?.getReader) {
+      const rd = r.body.getReader(), parts = []; let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; got.set(name, n); }
+      const u = new Uint8Array(n); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } buf = u.buffer;
+    } else buf = await r.arrayBuffer();
     try {
       if (cache) {
         for (const k of await cache.keys()) if (k.url.startsWith(`https://ln-vrm.local/${name}.vrm?`)) await cache.delete(k);   // older versions of this file
@@ -150,12 +156,14 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _e = new THREE.Vector3
 const OUR_HEIGHT = 1.95;          // our characters' height inside their own (scaled) group, see rig.js
 
 class Avatar {
-  constructor(obj, vrm, hair, look) {
+  constructor(obj, vrm, hair, look, kid) {
     this.obj = obj; this.vrm = vrm; this.hair = hair; this.w = {}; this.held = { r: {}, l: {} };
+    if (kid) this.kidK = 0.95;                  // the grown-up body a bit smaller, and its head (with the hair) bigger: a child's proportions
     this.root = new THREE.Group(); this.root.name = "vrm"; obj.add(this.root); this.root.add(vrm.scene);
     vrm.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(isHairMat)) o.visible = !hair; });   // a body file that still has its own hair
     this.measure();
     if (hair) { this.root.add(hair.scene); this.fitHair(); }
+    if (kid) for (const m of [vrm, hair]) { const h = m?.humanoid.getRawBoneNode("head"); if (h) h.scale.setScalar(1.3); }
     this.tint(look);
     // our own model stays (animations, clicks) but is not drawn
     const mirror = obj.children.find(c => c.userData.mirror);
@@ -175,7 +183,7 @@ class Avatar {
     for (const k in CHILD) if (J[k] && J[CHILD[k]]) rest.dir[k] = this.local(J[CHILD[k]], new THREE.Vector3()).sub(this.local(J[k], new THREE.Vector3())).normalize();
     // the VRM at our height, and the turn from each of its T-pose bones to our rest direction
     const v = this.vrm, H = v.humanoid; H.resetNormalizedPose(); v.scene.scale.setScalar(1); v.update(0); v.scene.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(v.scene), k = OUR_HEIGHT / (box.max.y - box.min.y);
+    const box = new THREE.Box3().setFromObject(v.scene), k = (this.kidK ? this.obj.userData.height * this.kidK : OUR_HEIGHT) / (box.max.y - box.min.y);   // kids: their own (small) height
     v.scene.scale.setScalar(k); v.scene.updateMatrixWorld(true);
     const pos = n => H.getNormalizedBoneNode(n).getWorldPosition(new THREE.Vector3());
     this.base = {};
@@ -273,7 +281,7 @@ export function attachVrm(obj, app) {
 // (painted textures packed in npc_outfits.vrm), skin, hairstyle and hair colour, all picked from its id.
 // Only the nearest few NPCs wear a VRoid body at a time; the rest keep our own models.
 // =====================================================================
-const NPC_MAX = 10, NPC_NEAR = 32, NPC_FAR = 42;
+const NPC_MAX = 16, NPC_NEAR = 45, NPC_FAR = 55;
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 let outfits = null;                       // { meta, buf }
 function loadOutfits() {
@@ -298,7 +306,7 @@ function outfitTex(O, garment, i, like) {
   O.tex.set(key, p); return p;
 }
 function npcBodyFor(e) {
-  const L = e.look || {}; if (L.kid || L.tuyul) return null;
+  const L = e.look || {}; if (L.tuyul) return null;
   const g = L.look?.gender === "f" ? "f" : "m";
   const job = L.outfit && BODY_OF[L.outfit] && has(`${BODY_OF[L.outfit]}_${g}_body`) ? `${BODY_OF[L.outfit]}_${g}_body` : null;   // guild masters wear their job
   if (job) return { body: job, own: true };
@@ -318,21 +326,21 @@ async function dressNpc(e, v, pick) {
     m.map = t; if (m.shadeMultiplyTexture) m.shadeMultiplyTexture = t; m.needsUpdate = true;
   }
 }
-const npcOn = new Set(); let npcBusy = false, npcT = 0;
+const npcOn = new Set(); let npcBusy = 0, npcT = 0, npcWant = new Set();
 if (typeof window !== "undefined") window.__npcVrm = () => [...npcOn].map(e => [e.id, e.obj.userData.vrmAv ? "on" : "loading"]);
 function npcAttach(e) {
   const pick = npcBodyFor(e); if (!pick) { e.vrmSkip = true; return; }
   const L = e.look || {}, g = L.look?.gender === "f" ? "f" : "m", hairs = vrmHairs(g);
   const hairName = hairs.length ? hairs[hash(e.id + "hair") % hairs.length] : null;
   const look = { hairColor: L.look?.hairColor ?? 0, eyeColor: [1, 2, 2, 3, 0][hash(e.id + "eye") % 5], skin: L.skin };
-  const req = {}; e.obj.userData.vrmReq = req; npcBusy = true; npcOn.add(e);
+  const req = {}; e.obj.userData.vrmReq = req; npcBusy++; npcOn.add(e);
   Promise.all([loadVrm(pick.body), hairName ? loadVrm(hairName) : null]).then(async ([v, h]) => {
     await dressNpc(e, v, pick);
     if (e.obj.userData.vrmReq !== req || !npcOn.has(e)) { disposeVrm(v); if (h) disposeVrm(h); return; }
-    const av = new Avatar(e.obj, v, h, look);
+    const av = new Avatar(e.obj, v, h, look, !!(e.look || {}).kid);
     e.obj.userData.vrmAv = av; e.obj.userData.afterAnim = dt => av.update(dt); av.update(0);
   }).catch(err => { console.warn("NPC VRM", err); e.vrmSkip = true; npcOn.delete(e); })
-    .finally(() => { npcBusy = false; });
+    .finally(() => { npcBusy--; npcT = 0; });
 }
 function disposeVrm(v) { v?.scene.traverse(o => { if (o.isMesh) { o.geometry?.dispose(); for (const m of [].concat(o.material)) m.dispose?.(); } }); }
 function npcDetach(e) {
@@ -350,7 +358,26 @@ export function npcVrmTick(entities, at, dt) {
   const d = e => Math.hypot(e.obj.position.x - at.x, e.obj.position.z - at.z);
   const cand = entities.filter(e => e.type === "npc" && !e.vrmSkip && e.obj?.userData?.rig).map(e => [d(e), e]).sort((a, b) => a[0] - b[0]);
   const want = new Set(cand.filter(([dd]) => dd < NPC_NEAR).slice(0, NPC_MAX).map(([, e]) => e));
+  npcWant = want;
   for (const [dd, e] of cand) if (npcOn.has(e) && !want.has(e) && (dd > NPC_FAR || npcOn.size > NPC_MAX)) npcDetach(e);
-  if (npcBusy) return;
-  for (const e of want) if (!npcOn.has(e) && npcOn.size < NPC_MAX) { npcAttach(e); break; }     // one at a time: no hitch
+  if (npcBusy >= 2) return;
+  for (const e of want) if (!npcOn.has(e) && npcOn.size < NPC_MAX) { npcAttach(e); npcT = 0.05; break; }     // at most two loading at once: no hitch
+}
+
+// everything the opening scene needs, downloaded before the world is shown: the player's body and hair, the townsfolk
+// bodies, their outfits and every hairstyle (NPCs pick from them). onProgress(0..1)
+export async function vrmPreload(app, onProgress) {
+  if (!VRMX.on) return;
+  const names = new Set((VRMX.list || []).map(f => f.name).filter(n => /^npc_\d+_[mf]_body$|^npc_outfits$|^hair_[mf]_/.test(n)));
+  const b = vrmBodyFor(app); if (b) names.add(b);
+  const list = [...names], size = n => VRMX.list.find(f => f.name === n)?.size || 1, total = list.reduce((a, n) => a + size(n), 0);
+  const tick = setInterval(() => onProgress?.(Math.min(1, list.reduce((a, n) => a + Math.min(size(n), got.get(n) || 0), 0) / total)), 200);
+  try { await Promise.all(list.map(n => fetchBuf(n).catch(() => null))); } finally { clearInterval(tick); onProgress?.(1); }
+}
+// true once the player (if it wears one) and every NPC that should wear a VRoid body have theirs on
+export function vrmSettled(playerObj) {
+  if (!VRMX.on) return true;
+  if (playerObj?.userData?.vrmReq && !playerObj.userData.vrmAv) return false;
+  for (const e of npcWant) if (!e.obj?.userData?.vrmAv && !e.vrmSkip) return false;
+  return true;
 }
