@@ -22,7 +22,8 @@ export function connect(host) {
   return new Promise((resolve, reject) => {
     host = host.trim().replace(/^https?:\/\//, "").replace(/^wss?:\/\//, "").replace(/\/.*$/, "");
     if (!host) return reject(new Error("Isi alamat server dulu. (Enter the server address.)"));
-    const secure = location.protocol === "https:" || !/^(localhost|127\.|192\.168\.|10\.)/.test(host);
+    // the page's own server (e.g. http://your-ip:8080) speaks the page's protocol; other hosts (ngrok) use TLS unless on the home network
+    const secure = host === location.host ? location.protocol === "https:" : location.protocol === "https:" || !/^(localhost|127\.|192\.168\.|10\.)/.test(host);
     let ws;
     try { ws = new WebSocket(`${secure ? "wss" : "ws"}://${host}/ws`); } catch (e) { return reject(e); }
     const timer = setTimeout(() => { ws.close(); reject(new Error("Server tidak menjawab. (The server did not answer.)")); }, 8000);

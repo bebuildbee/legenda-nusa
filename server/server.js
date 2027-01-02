@@ -415,6 +415,9 @@ function cancelTrade(c, text) {
 }
 
 // ------------------------------------------------------------------ messages
+const CLOSE_WHY = { 1000: "normal", 1001: "page closed or reloaded", 1005: "no reason", 1006: "connection dropped (network, or the browser tab crashed)", 1009: "message too big", 1011: "server error" };
+// keep connections warm through home routers, and drop ones that stopped answering
+setInterval(() => { for (const c of clients.values()) { if (!c.alive) { log(`${c.name || "?"} stopped answering, closing`); try { c.ws.terminate(); } catch {} continue; } c.alive = false; try { c.ws.ping(); } catch {} } }, 25000);
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 2 * 1024 * 1024 });
 wss.on("connection", (ws, req) => {
   const c = { id: nextId++, ws, name: null, key: null, inst: null, x: 0, z: 0, ry: 0, mv: 0, app: null, dead: false, hp: 1, maxHp: 1, ip: req.socket.remoteAddress, tries: 0 };
@@ -424,7 +427,11 @@ wss.on("connection", (ws, req) => {
     try { msg = JSON.parse(raw); } catch { return; }
     try { handle(c, msg); } catch (e) { log("error handling", msg?.t, e.message); }
   });
-  ws.on("close", () => {
+  c.born = Date.now(); c.alive = true;
+  ws.on("pong", () => { c.alive = true; });
+  ws.on("error", e => log(`connection error (${c.name || "?"}): ${e.message}`));
+  ws.on("close", (code, why) => {
+    if (c.name) log(`${c.name} connection closed: code ${code}${why?.length ? " " + why : ""} after ${Math.round((Date.now() - c.born) / 1000)}s (${CLOSE_WHY[code] || "?"})`);
     cancelTrade(c, `${c.name || "?"} keluar. (left)`);
     clients.delete(c.id);
     if (c.key && byName.get(c.key) === c) {
