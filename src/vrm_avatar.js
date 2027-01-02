@@ -433,8 +433,10 @@ class Avatar {
 }
 
 // put the VRM character on one of our characters (when the files are there); safe to call again after a change
-export function attachVrm(obj, app) {
+export function attachVrm(obj, app, remote) {
   const body = vrmBodyFor(app); if (!body || !obj?.userData?.rig) return false;
+  // Very Low graphics: other players wear a VRoid body only while they are among the nearest few (pcVrmTick)
+  if (remote && Q.pcMax < 99) { obj.userData.vrmApp = app; obj.userData.vrmDeferred = true; return true; }
   const g = app.look?.gender === "f" ? "f" : "m";
   const hairName = app.look?.vhair && has(app.look.vhair) && app.look.vhair.startsWith(`hair_${g}_`) ? app.look.vhair : vrmDefaultHair(g);
   const req = {}; obj.userData.vrmReq = req;
@@ -456,7 +458,7 @@ export function attachVrm(obj, app) {
 // =====================================================================
 const NPC_NEAR = 45, NPC_FAR = 55;
 // set by the game's graphics quality (main.js GFX): NPC count, player outlines, hair/cloth physics radius
-const Q = { npcMax: 8, pcOutline: true, springR: 10, tex: 0 };     // tex: largest texture size (0 = as made)
+const Q = { npcMax: 8, pcOutline: true, springR: 10, tex: 0, pcMax: 99 };     // tex: largest texture size (0 = as made)
 let viewAt = null;                                   // the local player's position (for the physics radius)
 export function vrmQuality(q) { if (q) Object.assign(Q, q); }
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -540,6 +542,27 @@ export function npcVrmTick(entities, at, dt) {
   for (const [dd, e] of cand) if (npcOn.has(e) && !want.has(e) && (dd > NPC_FAR || npcOn.size > Q.npcMax)) npcDetach(e);
   if (npcBusy >= 2) return;
   for (const e of want) if (!npcOn.has(e) && npcOn.size < Q.npcMax) { npcAttach(e); npcT = 0.05; break; }     // at most two loading at once: no hitch
+}
+
+// Very Low graphics: the nearest Q.pcMax other players wear their VRoid body, the rest keep our own models
+const pcOn = new Set(); let pcT = 0;
+function objDetach(obj) {
+  const u = obj.userData; u.vrmReq = null;
+  const av = u.vrmAv; if (!av) return;
+  av.root.removeFromParent(); disposeVrm(av.vrm); if (av.hair) disposeVrm(av.hair);
+  obj.traverse(o => { if (o.userData.vrmHidden) { o.visible = true; delete o.userData.vrmHidden; } });
+  u.vrmAv = null; u.afterAnim = null;
+}
+export function pcVrmTick(entities, at, dt) {
+  if ((pcT -= dt) > 0) return; pcT = 0.5;
+  const alive = new Set(entities.filter(e => e.type === "pc" && e.obj?.userData?.vrmDeferred).map(e => e.obj));
+  for (const o of pcOn) if (!alive.has(o) || !VRMX.on) { objDetach(o); pcOn.delete(o); }
+  if (!VRMX.on) return;
+  const d = o => Math.hypot(o.position.x - at.x, o.position.z - at.z);
+  const cand = [...alive].map(o => [d(o), o]).sort((a, b) => a[0] - b[0]);
+  const want = new Set(cand.filter(([dd]) => dd < 30).slice(0, Q.pcMax).map(([, o]) => o));
+  for (const o of [...pcOn]) if (!want.has(o)) { objDetach(o); pcOn.delete(o); }
+  for (const o of want) if (!pcOn.has(o)) { pcOn.add(o); o.userData.vrmDeferred = false; attachVrm(o, o.userData.vrmApp); o.userData.vrmDeferred = true; break; }   // one at a time
 }
 
 // everything the opening scene needs, downloaded before the world is shown: the player's body and hair, the townsfolk

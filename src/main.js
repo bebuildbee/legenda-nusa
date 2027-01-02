@@ -50,7 +50,7 @@ import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
-import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick, vrmPreload, vrmSettled, vrmQuality } from "./vrm_avatar.js";
+import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick, pcVrmTick, vrmPreload, vrmSettled, vrmQuality } from "./vrm_avatar.js";
 import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
 // items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
@@ -114,20 +114,21 @@ const GFX_KEY = "ln-gfx";
 const isTouchDevice = matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 1;
 let gfxChoice = (() => { try { return localStorage.getItem(GFX_KEY) || "auto"; } catch { return "auto"; } })();
 let gfxAuto = (() => { try { return localStorage.getItem(GFX_KEY + "-auto"); } catch { return null; } })();
-const gfxLevel = () => gfxChoice !== "auto" ? gfxChoice : gfxAuto || (isTouchDevice ? "med" : "high");
+const gfxLevel = () => GFX[gfxChoice] ? gfxChoice : GFX[gfxAuto] ? gfxAuto : lowMemDevice ? "vlow" : isTouchDevice ? "med" : "high";
 const GFX = {
   // vrm: how many NPCs wear a VRoid body, whether VRoid players keep their outline, how near hair/cloth physics runs
-  high: { ratio: 2, shadows: true, shadowSize: 2048, aa: true, far: 34, fog: [55, 120], outlines: true, vrm: { npcMax: 14, pcOutline: true, springR: 16 } },
-  med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true, vrm: { npcMax: 8, pcOutline: true, springR: 10 } },
-  low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false, vrm: { npcMax: 4, pcOutline: false, springR: 5 } },
+  high: { ratio: 2, shadows: true, shadowSize: 2048, aa: true, far: 34, fog: [55, 120], outlines: true, vrm: { npcMax: 14, pcOutline: true, springR: 16, tex: 0, pcMax: 99 } },
+  med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true, vrm: { npcMax: 8, pcOutline: true, springR: 10, tex: 0, pcMax: 99 } },
+  vlow: { ratio: 0.7, shadows: false, shadowSize: 512, aa: false, far: 18, fog: [26, 60], outlines: false, vrm: { npcMax: 0, pcOutline: false, springR: 0, tex: 256, pcMax: 2 } },
+  low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false, vrm: { npcMax: 4, pcOutline: false, springR: 5, tex: 0, pcMax: 99 } },
 };
 // phones and tablets: smaller VRoid textures and fewer VRoid NPCs at every level (iPhone Safari restarts a tab that uses too much memory)
-if (isTouchDevice) for (const L of Object.values(GFX)) Object.assign(L.vrm, { tex: 512, npcMax: L === GFX.high ? 4 : L === GFX.med ? 2 : 0 });
-// 3D (VRoid) characters on this device: auto = off on phones/tablets with 4 GB memory or less (they run out and the tab restarts)
+if (isTouchDevice) for (const L of [GFX.high, GFX.med, GFX.low]) Object.assign(L.vrm, { tex: 512, npcMax: L === GFX.high ? 4 : L === GFX.med ? 2 : 0 });
+// 3D (VRoid) characters on this device (on unless switched off); phones/tablets with 4 GB memory or less start on Very Low graphics
 const VRM3D_KEY = "ln-vrm3d";
 let vrm3d = (() => { try { return localStorage.getItem(VRM3D_KEY) || "auto"; } catch { return "auto"; } })();
 const lowMemDevice = isTouchDevice && navigator.deviceMemory > 0 && navigator.deviceMemory <= 4;
-const vrmWanted = () => vrm3d === "on" || (vrm3d === "auto" && !lowMemDevice);
+const vrmWanted = () => vrm3d !== "off";
 let G = GFX[gfxLevel()];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));
@@ -756,7 +757,7 @@ const SELF = { type: "self", get obj() { return player.obj; }, get height() { re
 const appearance = () => ({ cartOff: !!P.cartOff, cart: P.cart || 1, lv: P.baseLv, mount: P.riding || null, look: P.look, dye: P.dye || 0, costume: P.costume || null, cdye: P.cdye || 0, job: P.job, equip: { ...P.equip }, pet: P.petOut ? { k: P.petOut, n: P.pets[P.petOut]?.name } : null });
 // seat: height of the saddle top; z: shift so the saddle sits under the rider's hips
 const MOUNTS = { kuda_sembrani: { make: kudaSembrani, scale: 1.15, seat: 1.3, z: -0.04 }, macan_siliwangi: { make: macanSiliwangi, scale: 1.35, seat: 1.1, z: -0.08 } };
-function charFromApp(app) {
+function charFromApp(app, remote) {
   const job = JOBS[app.job] ? app.job : "novice";
   const L = JOBS[job].look, eq = app.equip || {};
   const HAT = { ikat_kepala: "bandana", caping: "caping", topi_caping: "caping", blangkon: "blangkon", peci: "peci" };
@@ -795,7 +796,7 @@ function charFromApp(app) {
     : ["Pedang", "Kapak", "Gada"].includes(wt) ? "1h" : ["Golok Besar", "Palu"].includes(wt) ? "2h" : wt === "Tombak" ? "spear" : wt === "Busur" ? "bow"
     : wt === "Kecapi" ? "instrument" : wt === "Tongkat" ? "staff" : wt === "Kantong Kartu" ? "cards" : /pisau|keris/.test(wk || "") ? "dagger" : "other";
   obj.userData.hasShield = !!eq.shield;
-  attachVrm(obj, app);                                    // the VRoid character, for accounts that have them (vrm_avatar.js)
+  attachVrm(obj, app, remote);                            // the VRoid character, for accounts that have them (vrm_avatar.js)
   return obj;
 }
 function buildPlayerModel() {
@@ -2625,11 +2626,11 @@ function fpsWatch(dt) {
   fpsT += dt; fpsN++;
   if (fpsT < 5) return;
   const fps = fpsN / fpsT; fpsT = 0; fpsN = 0; fpsChecks++;
-  const lv = gfxLevel(), down = lv === "high" ? "med" : lv === "med" ? "low" : null;
+  const lv = gfxLevel(), down = lv === "high" ? "med" : lv === "med" ? "low" : lv === "low" ? "vlow" : null;
   if (fps < 32 && down) {
     gfxAuto = down; try { localStorage.setItem(GFX_KEY + "-auto", down); } catch {}
     applyGfx(down);
-    log(`Grafis diturunkan ke ${down === "med" ? "Sedang" : "Ringan"} supaya lancar, ${Math.round(fps)} FPS. (Graphics lowered to ${down === "med" ? "Medium" : "Low"} for smoother play: Settings.)`, "sys");
+    log(`Grafis diturunkan ke ${({ med: "Sedang", low: "Ringan", vlow: "Sangat Ringan" })[down]} supaya lancar, ${Math.round(fps)} FPS. (Graphics lowered to ${({ med: "Medium", low: "Low", vlow: "Very Low" })[down]} for smoother play: Settings.)`, "sys");
   }
 }
 function frame(now) {
@@ -2767,7 +2768,7 @@ function frame(now) {
     animateRig(e.obj, dt, { moving: walking, speed: e.route ? e.route.speed / 2.2 : 0.8, idleStyle: e.idle });
     if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
   }
-  npcVrmTick(entities, me.position, dt);                 // the nearest NPCs on VRoid bodies (vrm_avatar.js)
+  npcVrmTick(entities, me.position, dt); pcVrmTick(entities, me.position, dt);                 // the nearest NPCs on VRoid bodies (vrm_avatar.js)
   gameTick(dt);
   // Blessing timer
   tickBuffs(dt); statusTick(dt);
@@ -3536,7 +3537,7 @@ function netTick(dt) {
 // other players are entities of type "pc"
 function addRemote(p) {
   if (byNet(p.id)) removeRemote(p.id);
-  const obj = charFromApp(p.app || { look: defaultLook("m"), job: "novice", equip: {} });
+  const obj = charFromApp(p.app || { look: defaultLook("m"), job: "novice", equip: {} }, true);
   obj.position.set(p.x, 0, p.z); obj.rotation.y = p.ry || 0;
   if (!G.outlines) setOutlines(obj);
   world.add(obj);
@@ -4119,7 +4120,7 @@ function coverUntilVrm(maxS = 45) {
 }
 function vrmReady() {
   if (P && player.obj && !document.body.classList.contains("titling")) rebuildPlayerKeepPos();
-  for (const e of entities) if (e.type === "pc" && e.obj) attachVrm(e.obj, e.app || {});
+  for (const e of entities) if (e.type === "pc" && e.obj) attachVrm(e.obj, e.app || {}, true);
   if ($("creator")?.style.display === "block") { renderCreator($("creator"), previewLook, buildPreview); buildPreview(); }
 }
 
@@ -5052,17 +5053,18 @@ function renderSettings() {
     `<div class="ui-sizes">${UI_SIZES.map(([v, a, b]) => `<button data-ui="${v}" class="${Math.round(uiScale * 100) === v ? "on" : ""}">${bi(a, b, " · ")}<small>${v}%</small></button>`).join("")}</div>` +
     `<label class="list-row"><span class="nm">${bi("Atur sendiri", "Custom", " · ")} <small id="uiSizeV">${Math.round(uiScale * 100)}%</small></span><input type="range" id="uiSize" min="60" max="160" step="5" value="${Math.round(uiScale * 100)}"></label>` +
     `<div class="sep"></div><p><b>${bi("Grafis", "Graphics")}</b></p>` +
-    [["auto", bi("Otomatis", "Auto", " (", ")"), bi(`menyesuaikan perangkat · sekarang: ${({ high: "Tinggi", med: "Sedang", low: "Ringan" })[gfxLevel()]}`, `fits your device · now: ${({ high: "High", med: "Medium", low: "Low" })[gfxLevel()]}`)],
+    [["auto", bi("Otomatis", "Auto", " (", ")"), bi(`menyesuaikan perangkat · sekarang: ${({ high: "Tinggi", med: "Sedang", low: "Ringan", vlow: "Sangat Ringan" })[gfxLevel()]}`, `fits your device · now: ${({ high: "High", med: "Medium", low: "Low", vlow: "Very Low" })[gfxLevel()]}`)],
      ["high", bi("Tinggi", "High", " (", ")"), bi("bayangan dan layar paling tajam, untuk komputer", "sharpest shadows and screen, for computers")],
      ["med", bi("Sedang", "Medium", " (", ")"), bi("untuk tablet dan HP baru", "for tablets and newer phones")],
-     ["low", bi("Ringan", "Low", " (", ")"), bi("paling lancar, tanpa bayangan", "smoothest, no shadows")]].map(([v, t, sub]) =>
+     ["low", bi("Ringan", "Low", " (", ")"), bi("lancar, tanpa bayangan", "smooth, no shadows")],
+     ["vlow", bi("Sangat Ringan", "Very Low", " (", ")"), bi("untuk HP/tablet yang memorinya kecil: karakter 3D hanya kamu + 2 pemain terdekat", "for phones and tablets with little memory: 3D characters only for you and the 2 nearest players")]].map(([v, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="radio" name="gfx" value="${v}" ${gfxChoice === v ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
     `<div class="sep"></div><p><b>${bi("Detail peta", "Map details")}</b> <small class="muted">${bi("hal yang bisa dilewati; matikan supaya lebih ringan", "things you walk through; switch off for a lighter, faster game")}</small></p>` +
     [["cover", bi("Rumput, bunga dan kerikil", "Grass, flowers and pebbles"), bi("ribuan helai rumput, paling berat", "thousands of grass tufts, the heaviest")],
      ["props", bi("Semak, batu, tunggul, lumut, lampu", "Bushes, rocks, stumps, moss, lamps"), bi("hiasan kecil di tanah", "small things standing on the ground")]].map(([k, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="checkbox" data-detail="${k}" ${DETAIL[k] ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
     `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="pieceTog" ${PIECES_ON ? "checked" : ""}><span class="nm">${bi("Model pohon & batu bersama", "Shared tree & rock models")}<small>${bi("lebih cepat; matikan untuk membandingkan", "faster; switch off to compare")}</small></span></label>` +
-    `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="vrmTog" ${vrmWanted() ? "checked" : ""}><span class="nm">${bi("Karakter 3D (VRoid)", "3D characters (VRoid)")}<small>${bi(lowMemDevice ? "perangkat ini memorinya kecil: matikan kalau game sering restart" : "matikan kalau game sering restart di HP", lowMemDevice ? "this device has little memory: keep off if the game keeps restarting" : "switch off if the game keeps restarting on a phone")}</small></span></label>` +
+    `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="vrmTog" ${vrmWanted() ? "checked" : ""}><span class="nm">${bi("Karakter 3D (VRoid)", "3D characters (VRoid)")}<small>${bi("matikan kalau game masih sering restart di HP (coba grafis Sangat Ringan dulu)", "switch off if the game still keeps restarting on a phone (try Very Low graphics first)")}</small></span></label>` +
     `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="statsTog" ${STATS.on ? "checked" : ""}><span class="nm">${bi("Tampilkan FPS", "Show FPS")}<small>${bi("FPS dan jumlah draw call di pojok kiri bawah", "FPS and draw calls, bottom left")}</small></span></label>` +
     `<div class="sep"></div><p><b>${bi("Tombol Serang & Ganti", "Attack & Switch buttons")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Serang", "Attack button size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
