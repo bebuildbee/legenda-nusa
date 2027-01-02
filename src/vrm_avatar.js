@@ -172,7 +172,8 @@ function loadAnims() {
 // the basic attack poses of our rig (skills have their own and keep our animations until they get clips)
 const BASIC = new Set(["punch3", "clawswipe", "spearthrust", "knightslash", "shieldbash", "strum", "hammer", "cardthrow", "punch", "hook", "kick",
   "slash1", "slash2", "stab", "thrust", "draw", "doublestab", "overhead", "greatslash", "greatsweep", "heavy", "swing"]);
-const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw", instrument: "stance_instrument" };
+const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw", instrument: "stance_instrument",
+  spear: "stance_pole", staff: "stance_pole", cards: "stance_pole", bow: "stance_bow" };
 const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"], claw: ["atk_claw_1", "atk_claw_2"],
   "1h": ["atk_1h_1", "atk_1h_2"], "1h+shield": ["atk_1h_1", "atk_1h_2", "atk_shield"], "2h": ["atk_2h_1"],
   spear: ["atk_spear_1"], bow: ["atk_bow"], staff: ["atk_staff"], cards: ["atk_cards"], instrument: ["atk_instrument"] };
