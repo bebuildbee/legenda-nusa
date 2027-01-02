@@ -131,6 +131,7 @@ const clients = new Map();            // id -> client
 const byName = new Map();             // lower username -> client
 const instances = new Map();          // key -> instance
 const mapInfoCache = new Map();       // map id -> { bounds, obstacles, spawns, dungeon, avoid }
+const PARTY_MAX = 4;                   // players per party
 const parties = new Map();            // party id -> { id, leader, members: Set<lower name>, loot }
 const PARTY_FILE = path.join(DATA, "parties.json");
 for (const p of readJSON(PARTY_FILE, [])) parties.set(p.id, { id: p.id, leader: p.leader, members: new Set(p.members), loot: p.loot || "single", rr: 0 });
@@ -529,7 +530,7 @@ function handle(c, msg) {
       if (!o || o === c) return send(c, { t: "sys", text: `${msg.name} tidak online. (not online)` });
       if (o.partyId) return send(c, { t: "sys", text: `${o.name} sudah punya party. (already in a party)` });
       const p = c.partyId && parties.get(c.partyId);
-      if (p && p.members.size >= 6) return send(c, { t: "sys", text: "Party penuh (max 6). (Party is full.)" });
+      if (p && p.members.size >= PARTY_MAX) return send(c, { t: "sys", text: `Party penuh (maks ${PARTY_MAX}). (Party is full, max ${PARTY_MAX}.)` });
       o.invite = c.key;
       send(o, { t: "pinv", from: c.name });
       return send(c, { t: "sys", text: `Undangan party dikirim ke ${o.name}. (Invite sent.)` });
@@ -541,12 +542,28 @@ function handle(c, msg) {
       if (c.partyId) leaveParty(c, true);
       let p = from.partyId && parties.get(from.partyId);
       if (!p) { p = { id: newPartyId(), leader: from.key, members: new Set([from.key]), loot: "single", rr: 0 }; parties.set(p.id, p); from.partyId = p.id; }
-      if (p.members.size >= 6) return send(c, { t: "sys", text: "Party penuh. (Party is full.)" });
+      if (p.members.size >= PARTY_MAX) return send(c, { t: "sys", text: `Party penuh (maks ${PARTY_MAX}). (Party is full, max ${PARTY_MAX}.)` });
       p.members.add(c.key); c.partyId = p.id; pptyNotify(c); pptyNotify(from); saveParties();
       for (const k of p.members) { const o = byName.get(k); if (o) send(o, { t: "sys", text: `${c.name} bergabung ke party! (joined the party)` }); }
       return partyUpdate(p.id);
     }
     case "pleave": return leaveParty(c);
+    case "pkick": {                       // the leader removes a member (online or not)
+      const p = c.partyId && parties.get(c.partyId);
+      if (!p) return;
+      if (p.leader !== c.key) return send(c, { t: "sys", text: "Hanya ketua party yang bisa mengeluarkan anggota. (Only the party leader can remove members.)" });
+      const k = key(String(msg.name || ""));
+      if (k === c.key || !p.members.has(k)) return;
+      const o = byName.get(k);
+      if (o) { send(o, { t: "sys", text: "Kamu dikeluarkan dari party. (You were removed from the party.)" }); return leaveParty(o); }
+      p.members.delete(k);
+      for (const m of p.members) { const x = byName.get(m); if (x) send(x, { t: "sys", text: `${msg.name} dikeluarkan dari party. (was removed from the party)` }); }
+      if (p.members.size <= 1) {
+        for (const m of p.members) { const x = byName.get(m); if (x) { x.partyId = null; pptyNotify(x); send(x, { t: "party", members: [] }); } }
+        parties.delete(p.id);
+      } else partyUpdate(p.id);
+      return saveParties();
+    }
     case "ploot": {
       const p = c.partyId && parties.get(c.partyId);
       if (!p) return;

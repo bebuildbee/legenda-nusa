@@ -2084,7 +2084,7 @@ function afterTrade() { updateHud(); renderShop(); renderOpenWindows(); renderHo
 const openWin = id => { sfx("open"); $(id).classList.add("open"); renderWin(id); placeWin($(id)); };
 function toggleWin(id) { const w = $(id); w.classList.toggle("open"); if (w.classList.contains("open")) { renderWin(id); placeWin(w); } }
 // put a window somewhere visible: centred the first time, pulled back on screen if it ended up outside
-const WIN_ORDER = ["statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "storeWin", "salonWin", "dyeWin", "helpWin", "smithWin", "setWin", "tradeWin"];
+const WIN_ORDER = ["menuWin", "statWin", "invWin", "equipWin", "skillWin", "questWin", "shopWin", "storeWin", "salonWin", "dyeWin", "helpWin", "smithWin", "setWin", "tradeWin"];
 function placeWin(w) {
   const r = w.getBoundingClientRect();
   const off = r.right > innerWidth || r.left < 0 || r.bottom > innerHeight + 40 || r.top < 0;
@@ -2104,6 +2104,9 @@ addEventListener("resize", () => document.querySelectorAll(".panel.open").forEac
 function renderOpenWindows() { document.querySelectorAll(".panel.open").forEach(w => renderWin(w.id)); }
 function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => w.classList.remove("open")); }
 document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => toggleWin(b.dataset.win));
+// the gear under the map opens the menu; picking anything in it closes the menu
+$("menuBtn").onclick = () => toggleWin("menuWin");
+document.querySelectorAll("#menuWin .menu-btns button").forEach(b => b.addEventListener("click", () => $("menuWin").classList.remove("open")));
 
 let invSel = null, skillTab = null;
 function renderWin(id) {
@@ -2113,6 +2116,7 @@ function renderWin(id) {
   if (id === "salonWin") return renderSalon();
   if (id === "dyeWin") return renderDye();
   if (id === "smithWin") return renderSmithy();
+  if (id === "menuWin") { bindClose(w); return; }
   if (id === "setWin") return renderSettings();
   if (id === "tradeWin") return renderTrade();
   if (id === "helpWin") {
@@ -3539,6 +3543,7 @@ function netChat(text) {
   if (cmd === "w") { const [, to, msg] = rest.match(/^(\S+)\s+(.*)$/) || []; if (to) NET.send({ t: "chat", ch: "whisper", to, text: msg }); return; }
   if (cmd === "invite") return NET.send({ t: "pinvite", name: rest.trim() });
   if (cmd === "leave") return NET.send({ t: "pleave" });
+  if (cmd === "kick") return NET.send({ t: "pkick", name: rest.trim() });
   if (cmd === "trade") return requestTrade(rest.trim());
   if (cmd === "who") return NET.send({ t: "who" });
   log("Perintah: /p party chat · /a all chat · /w nama pesan · /invite nama · /trade nama · /leave · /who", "sys");
@@ -3569,7 +3574,8 @@ function renderParty() {
         const m = D ? { ...m0, online: true, dead: !!player.dead, lv: P.baseLv, exp: 100 * P.bexp / baseExpNeed(P.baseLv), hp: Math.max(0, P.hp), max: D.maxHp, sp: P.sp, maxSp: D.maxSp, job: P.job, map: mapId } : m0;
         return `<div class="pm ${m.online ? "" : "off"} ${partySel === m.name ? "sel" : ""} ${m.dead ? "dead" : ""}" data-pm="${m.name}">` +
         `<div class="pm-top"><span class="pm-n">${m.dead ? "💀" : ""}${m.name === partyInfo.leader ? "👑" : ""}${m.name}${m.name === NET.name ? " ★" : ""}</span><em>Lv ${m.lv || 1} · ${Math.floor(m.exp || 0)}%</em></div>` +
-        (partySel === m.name ? `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` : "") +
+        (partySel === m.name ? `<small>${m.online ? (JOBS[m.job]?.name || "") + " · " + (MAPS[m.map]?.name || "") : "offline"}</small>` +
+          (partyInfo.leader === NET.name && m.name !== NET.name ? `<button class="pm-kick" data-pkick="${m.name}">✖ ${bi("Keluarkan", "Kick", " (", ")")}</button>` : "") : "") +
         `<div class="bar hp"><i style="width:${Math.round(100 * m.hp / m.max)}%"></i></div>` +
         `<div class="bar sp"><i style="width:${Math.round(100 * (m.sp || 0) / (m.maxSp || 1))}%"></i></div></div>`; }).join("");
   if (box._html === html) return;                    // nothing changed: keep the DOM so taps aren't lost
@@ -3583,6 +3589,11 @@ function renderParty() {
     const pl = ev.target.closest("[data-ploot]");
     if (pl) { if (!pl.disabled) NET.send({ t: "ploot", mode: pl.dataset.ploot }); return; }
     if (ev.target.closest("[data-phide]")) { partyMenuOpen = false; setPartyHidden(true); return renderParty(); }
+    const kb = ev.target.closest("[data-pkick]");
+    if (kb) {
+      const who = kb.dataset.pkick;
+      return dialog("Party", `Keluarkan ${who} dari party?\n(Remove ${who} from the party?)`, [[`Ya, keluarkan (Kick)`, () => NET.send({ t: "pkick", name: who })], ["Batal (Cancel)", null]]);
+    }
     if (ev.target.closest("[data-pleave]")) {
       partyMenuOpen = false; renderParty();
       return dialog("Party", "Keluar dari party?\n(Leave the party?)", [["Ya, keluar (Leave)", () => NET.send({ t: "pleave" })], ["Batal (Cancel)", null]]);

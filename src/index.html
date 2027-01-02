@@ -36,18 +36,7 @@
   <button id="mapToggle" title="Sembunyikan / tampilkan peta (Hide / show map)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z M9 4v14 M15 6v14"/></svg><i>▴</i></button>
   <div id="mapName"></div><div class="muted" id="mapCoord"></div>
   <canvas id="minimap" title="Peta, klik untuk berjalan ke sana (Map: click to walk there)"></canvas>
-  <div class="menu-btns">
-    <button data-win="statWin" title="Status (Alt+A)">Status</button>
-    <button data-win="invWin" title="Items (Alt+E)" data-id="Barang">Items</button>
-    <button data-win="equipWin" title="Equipment (Alt+Q)" data-id="Pakai">Equip</button>
-    <button data-win="skillWin" title="Skills (Alt+S)" data-id="Jurus">Skills</button>
-    <button data-win="questWin" title="Quests (Alt+U)" data-id="Misi">Quest</button>
-    <button data-win="helpWin" title="Help (Alt+H)" data-id="Bantuan">Help</button>
-    <button id="sitBtn" title="Duduk / Berdiri (S / Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span data-en="Sit">Duduk</span></button>
-    <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span data-en="Settings">Atur</span></button>
-    <button id="logoutBtn" title="Keluar (Log out)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg><span data-en="Log out">Keluar</span></button>
-    <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-id="Penuh">Full</span></button>
-  </div>
+  <button id="menuBtn" title="Menu"><i></i></button>
 </div>
 
 <div class="win" id="partyBox"></div>
@@ -70,6 +59,20 @@
 <div class="win panel" id="shopWin" data-title="Warung"></div>
 <div class="win panel" id="storeWin" data-title="Gudang · Storage"></div>
 <div class="win panel" id="smithWin" data-title="Tempa"></div>
+<div class="win panel" id="menuWin" data-title="Menu"><button class="x" data-close>✕</button>
+  <div class="menu-btns">
+    <button data-win="statWin" title="Status (Alt+A)">Status</button>
+    <button data-win="invWin" title="Items (Alt+E)" data-id="Barang">Items</button>
+    <button data-win="equipWin" title="Equipment (Alt+Q)" data-id="Pakai">Equip</button>
+    <button data-win="skillWin" title="Skills (Alt+S)" data-id="Jurus">Skills</button>
+    <button data-win="questWin" title="Quests (Alt+U)" data-id="Misi">Quest</button>
+    <button data-win="helpWin" title="Help (Alt+H)" data-id="Bantuan">Help</button>
+    <button id="sitBtn" title="Duduk / Berdiri (S / Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span data-en="Sit">Duduk</span></button>
+    <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span data-en="Settings">Atur</span></button>
+    <button id="logoutBtn" title="Keluar (Log out)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg><span data-en="Log out">Keluar</span></button>
+    <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-id="Penuh">Full</span></button>
+  </div>
+</div>
 <div class="win panel" id="setWin" data-title="Pengaturan · Settings"></div>
 <div class="win panel" id="tradeWin" data-title="Tukar Barang · Trade"></div>
 <div class="win" id="qtyBox"></div>
