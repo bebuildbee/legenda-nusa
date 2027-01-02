@@ -277,6 +277,7 @@ class Avatar {
     this.atk = null;
     if (s?.moving) return this.female ? "walk_f" : "walk_m";
     if (s?.combat && STANCE[cat]) return STANCE[cat];
+    if (this.isNpc && this.acts[this.female ? "stand_f" : "stand_m"]) return this.female ? "stand_f" : "stand_m";   // NPCs hold a still standing pose
     return this.female ? "idle_f" : "idle_m";
   }
   local(o, out) { return out.setFromMatrixPosition(o.matrixWorld).applyMatrix4(_inv4); }
