@@ -123,6 +123,11 @@ const GFX = {
 };
 // phones and tablets: smaller VRoid textures and fewer VRoid NPCs at every level (iPhone Safari restarts a tab that uses too much memory)
 if (isTouchDevice) for (const L of Object.values(GFX)) Object.assign(L.vrm, { tex: 512, npcMax: L === GFX.high ? 4 : L === GFX.med ? 2 : 0 });
+// 3D (VRoid) characters on this device: auto = off on phones/tablets with 4 GB memory or less (they run out and the tab restarts)
+const VRM3D_KEY = "ln-vrm3d";
+let vrm3d = (() => { try { return localStorage.getItem(VRM3D_KEY) || "auto"; } catch { return "auto"; } })();
+const lowMemDevice = isTouchDevice && navigator.deviceMemory > 0 && navigator.deviceMemory <= 4;
+const vrmWanted = () => vrm3d === "on" || (vrm3d === "auto" && !lowMemDevice);
 let G = GFX[gfxLevel()];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));
@@ -4004,7 +4009,7 @@ function setupLogin() {
     box.style.display = "none";
     if (msg.save && msg.save.name) {
       msg.save.name = msg.name; msg.save.run = null;
-      if (!msg.vrm) return begin(msg.save);
+      if (!msg.vrm || !vrmWanted()) return begin(msg.save);
       // VRoid characters: download them first (with a progress bar), so the world opens with everyone already on their VRoid body
       vrmCover("Memuat karakter · Loading characters", 0);
       vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer })
@@ -4012,7 +4017,7 @@ function setupLogin() {
         .catch(() => null).then(() => begin(msg.save));
       return;
     }
-    if (msg.vrm) vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer }).then(ok => { if (ok) vrmReady(); });
+    if (msg.vrm && vrmWanted()) vrmConfigure({ host: host(), token: msg.token, allowed: true, sameOrigin: fromServer }).then(ok => { if (ok) vrmReady(); });
     // new account: make the character (the name is the username)
     onlineNew = true;
     $("offlineBox").style.display = "block";
@@ -4088,7 +4093,7 @@ function vrmCover(text, k) {
       '<div class="lc-box"><div class="lc-t">Loading<span class="lc-dots"><i>.</i><i>.</i><i>.</i></span></div>' +
       '<div class="lc-track"><div class="lc-bar"><div class="b"></div></div><div class="lc-run"></div></div>' +
       '<div class="lc-sub"><span class="s"></span><b class="p"></b></div></div>' +
-      `<div style="position:absolute;bottom:8px;right:12px;font:11px sans-serif;opacity:.55;color:#fff">build ${window.LN_BUILD || "dev"}${isTouchDevice ? " · phone mode" : ""}</div>`;
+      `<div style="position:absolute;bottom:8px;right:12px;font:11px sans-serif;opacity:.55;color:#fff">build ${window.LN_BUILD || "dev"}${isTouchDevice ? " · phone mode" : ""}${lowMemDevice ? " · low memory" : ""}</div>`;
     document.body.appendChild(coverEl);
   }
   coverEl.style.display = "flex"; coverEl.style.opacity = "1";
@@ -5057,6 +5062,7 @@ function renderSettings() {
      ["props", bi("Semak, batu, tunggul, lumut, lampu", "Bushes, rocks, stumps, moss, lamps"), bi("hiasan kecil di tanah", "small things standing on the ground")]].map(([k, t, sub]) =>
       `<label class="list-row" style="cursor:pointer"><input type="checkbox" data-detail="${k}" ${DETAIL[k] ? "checked" : ""}><span class="nm">${t}<small>${sub}</small></span></label>`).join("") +
     `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="pieceTog" ${PIECES_ON ? "checked" : ""}><span class="nm">${bi("Model pohon & batu bersama", "Shared tree & rock models")}<small>${bi("lebih cepat; matikan untuk membandingkan", "faster; switch off to compare")}</small></span></label>` +
+    `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="vrmTog" ${vrmWanted() ? "checked" : ""}><span class="nm">${bi("Karakter 3D (VRoid)", "3D characters (VRoid)")}<small>${bi(lowMemDevice ? "perangkat ini memorinya kecil: matikan kalau game sering restart" : "matikan kalau game sering restart di HP", lowMemDevice ? "this device has little memory: keep off if the game keeps restarting" : "switch off if the game keeps restarting on a phone")}</small></span></label>` +
     `<label class="list-row" style="cursor:pointer"><input type="checkbox" id="statsTog" ${STATS.on ? "checked" : ""}><span class="nm">${bi("Tampilkan FPS", "Show FPS")}<small>${bi("FPS dan jumlah draw call di pojok kiri bawah", "FPS and draw calls, bottom left")}</small></span></label>` +
     `<div class="sep"></div><p><b>${bi("Tombol Serang & Ganti", "Attack & Switch buttons")}</b> <small class="muted">${bi("untuk HP dan tablet", "for phones and tablets")}</small></p>` +
     `<label class="list-row"><span class="nm">${bi("Ukuran tombol Serang", "Attack button size", " (", ")")} <small id="atkSizeV">${atkCfg.size || 100}%</small></span><input type="range" id="atkSize" min="60" max="160" step="5" value="${atkCfg.size || 100}"></label>` +
@@ -5066,6 +5072,8 @@ function renderSettings() {
   w.querySelectorAll("input[name=lang]").forEach(r => r.onchange = () => { setLang(r.value); renderOpenWindows(); renderHotbar(); });
   $("pieceTog").onchange = e => { PIECES_ON = e.target.checked; try { localStorage.setItem(PIECE_KEY, PIECES_ON ? "on" : "off"); } catch {}
     if (P && player.obj) { const p = player.obj.position; loadMap(mapId, MAPS[mapId]?.dungeon ? null : [p.x, p.z]); } };
+  $("vrmTog").onchange = e => { vrm3d = e.target.checked ? "on" : "off"; try { localStorage.setItem(VRM3D_KEY, vrm3d); } catch {}
+    dialog("Karakter 3D · 3D characters", "Muat ulang untuk menerapkan. (Reload to apply.)", [["Muat ulang (Reload)", () => { try { save(); } catch {} location.reload(); }], ["Nanti (Later)", () => {}]]); };
   $("statsTog").onchange = e => { STATS.on = e.target.checked; try { localStorage.setItem(STATS_KEY, STATS.on ? "on" : "off"); } catch {} if (!STATS.on && STATS.el) { STATS.el.remove(); STATS.el = null; } };
   w.querySelectorAll("[data-detail]").forEach(c => c.onchange = () => { DETAIL[c.dataset.detail] = c.checked; try { localStorage.setItem(DETAIL_KEY, JSON.stringify(DETAIL)); } catch {} applyDetail(); });
   w.querySelectorAll("input[name=gfx]").forEach(r => r.onchange = () => {
