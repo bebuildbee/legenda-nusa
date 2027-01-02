@@ -122,7 +122,7 @@ const GFX = {
   low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false, vrm: { npcMax: 4, pcOutline: false, springR: 5 } },
 };
 // phones and tablets: smaller VRoid textures and fewer VRoid NPCs at every level (iPhone Safari restarts a tab that uses too much memory)
-if (isTouchDevice) for (const L of Object.values(GFX)) Object.assign(L.vrm, { tex: 512, npcMax: Math.min(L.vrm.npcMax, L === GFX.high ? 6 : L === GFX.med ? 4 : 2) });
+if (isTouchDevice) for (const L of Object.values(GFX)) Object.assign(L.vrm, { tex: 512, npcMax: L === GFX.high ? 4 : L === GFX.med ? 2 : 0 });
 let G = GFX[gfxLevel()];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));
@@ -4087,7 +4087,8 @@ function vrmCover(text, k) {
     coverEl.innerHTML = '<img class="lc-logo" src="art/brand/logo-560.png" alt="Legenda Nusa">' +
       '<div class="lc-box"><div class="lc-t">Loading<span class="lc-dots"><i>.</i><i>.</i><i>.</i></span></div>' +
       '<div class="lc-track"><div class="lc-bar"><div class="b"></div></div><div class="lc-run"></div></div>' +
-      '<div class="lc-sub"><span class="s"></span><b class="p"></b></div></div>';
+      '<div class="lc-sub"><span class="s"></span><b class="p"></b></div></div>' +
+      `<div style="position:absolute;bottom:8px;right:12px;font:11px sans-serif;opacity:.55;color:#fff">build ${window.LN_BUILD || "dev"}${isTouchDevice ? " · phone mode" : ""}</div>`;
     document.body.appendChild(coverEl);
   }
   coverEl.style.display = "flex"; coverEl.style.opacity = "1";

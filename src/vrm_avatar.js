@@ -85,14 +85,20 @@ function shareTextures(name, scene) {
   for (const t of dropped) if (!kept.has(t)) t.dispose();        // its picture is freed with it (never closed: copies can share one picture)
 }
 // phones: shrink textures before they reach the GPU (a 1024 picture holds 4x the memory of a 512 one; iPhone Safari restarts the tab when memory runs out)
-const shrinkOpts = w => ({ resizeWidth: w, resizeHeight: w, resizeQuality: "high", imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+// drawn through a canvas: iPhone Safari ignores createImageBitmap's resize options
+async function shrinkImage(img, max) {
+  const w = img.width, h = img.height, k = max / Math.max(w, h);
+  const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+  const g = cv.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cv.width, cv.height);
+  try { img.close?.(); } catch {}
+  try { const b = await createImageBitmap(cv); cv.width = cv.height = 0; return b; } catch { return cv; }
+}
 async function shrinkTextures(scene) {
   const max = Q.tex; if (!max) return;
-  const done = new Map();
-  const jobs = [];
+  const done = new Map(), jobs = [];
   scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of TEX_PROPS) {
-    const t = m[k], img = t?.image; if (!t?.isTexture || !img || !(img.width > max)) continue;
-    if (!done.has(img)) done.set(img, createImageBitmap(img, shrinkOpts(max)).then(b => { try { img.close?.(); } catch {} return b; }).catch(() => null));
+    const t = m[k], img = t?.image; if (!t?.isTexture || !img || !(Math.max(img.width, img.height) > max)) continue;
+    if (!done.has(img)) done.set(img, shrinkImage(img, max).catch(() => null));
     jobs.push(done.get(img).then(b => { if (b) { t.image = b; t.needsUpdate = true; } }));
   } });
   await Promise.all(jobs);
@@ -101,6 +107,7 @@ function loadVrm(name) {
   return fetchBuf(name).then(buf => new Promise((ok, fail) => loader.parse(buf.slice(0), "", g => ok(g), fail))).then(async g => {
     const v = g.userData.vrm; VRMUtils.removeUnnecessaryVertices(g.scene); VRMUtils.combineSkeletons?.(g.scene); VRMUtils.rotateVRM0(v);
     await shrinkTextures(v.scene);
+    if (Q.tex) bufs.delete(`${name}@${ver(name)}`);                 // phones: drop the raw file from memory (the browser cache still has it)
     shareTextures(name, v.scene);
     v.scene.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.raycast = () => {}; });   // clicks still hit our (hidden) model
     return v;
@@ -468,7 +475,7 @@ function outfitTex(O, garment, i, like) {
   if (O.tex.has(key)) return O.tex.get(key);
   const e = O.meta.garments[garment]?.[i - 1]; if (!e) return Promise.resolve(null);
   const p = createImageBitmap(new Blob([new Uint8Array(O.buf, O.base + e.off, e.len)], { type: "image/webp" }),
-    Q.tex ? shrinkOpts(Q.tex) : { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(bmp => {
+    { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(bmp => Q.tex && Math.max(bmp.width, bmp.height) > Q.tex ? shrinkImage(bmp, Q.tex) : bmp).then(bmp => {
     const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
     if (like) { t.wrapS = like.wrapS; t.wrapT = like.wrapT; t.magFilter = like.magFilter; t.minFilter = like.minFilter; t.anisotropy = like.anisotropy; }
     t.needsUpdate = true; return t;
