@@ -50,7 +50,7 @@ import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
-import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick, vrmPreload, vrmSettled } from "./vrm_avatar.js";
+import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick, vrmPreload, vrmSettled, vrmQuality } from "./vrm_avatar.js";
 import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
 // items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
@@ -116,9 +116,10 @@ let gfxChoice = (() => { try { return localStorage.getItem(GFX_KEY) || "auto"; }
 let gfxAuto = (() => { try { return localStorage.getItem(GFX_KEY + "-auto"); } catch { return null; } })();
 const gfxLevel = () => gfxChoice !== "auto" ? gfxChoice : gfxAuto || (isTouchDevice ? "med" : "high");
 const GFX = {
-  high: { ratio: 2, shadows: true, shadowSize: 2048, aa: true, far: 34, fog: [55, 120], outlines: true },
-  med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true },
-  low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false },
+  // vrm: how many NPCs wear a VRoid body, whether VRoid players keep their outline, how near hair/cloth physics runs
+  high: { ratio: 2, shadows: true, shadowSize: 2048, aa: true, far: 34, fog: [55, 120], outlines: true, vrm: { npcMax: 14, pcOutline: true, springR: 16 } },
+  med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true, vrm: { npcMax: 8, pcOutline: true, springR: 10 } },
+  low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false, vrm: { npcMax: 4, pcOutline: false, springR: 5 } },
 };
 let G = GFX[gfxLevel()];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
@@ -143,6 +144,7 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, n
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const fx = createCombatFx(scene);
+vrmQuality(G.vrm);
 
 function applyGfx(level) {
   const prevAA = G.aa;
@@ -154,6 +156,7 @@ function applyGfx(level) {
   scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   if (scene.fog && !MAPS[mapId]?.cave) { scene.fog.near = G.fog[0]; scene.fog.far = G.fog[1]; }
   setOutlines(scene);
+  vrmQuality(G.vrm);
   resize();
   return prevAA !== G.aa;
 }

@@ -339,15 +339,28 @@ class Avatar {
     }
     this.finish(dt, this.cw > 0.5);
   }
+  // outlines are a second draw of every outlined mesh: NPCs never have them, players only on Medium and High
+  setOutline(on) {
+    if (this.olOn === on) return; this.olOn = on;
+    for (const m of [this.vrm, this.hair]) m?.scene.traverse(o => { if (o.isMesh) for (const mt of [].concat(o.material)) if (mt.isOutline) mt.visible = on; });
+  }
   finish(dt, clipHands) {
     const H = this.vrm.humanoid;
     this.clipHands = clipHands;
+    this.setOutline(!this.isNpc && Q.pcOutline);
+    // hair and cloth physics only near the player (it is the costliest part of a VRoid character on the CPU)
+    const near = !viewAt || Math.hypot(this.obj.position.x - viewAt.x, this.obj.position.z - viewAt.z) < Q.springR;
+    if (near !== this.physOn) { this.physOn = near; if (near) { this.vrm.springBoneManager?.reset(); this.hair?.springBoneManager?.reset(); } }
+    const sb = this.vrm.springBoneManager; if (!near) this.vrm.springBoneManager = undefined;
     this.vrm.update(dt);
+    this.vrm.springBoneManager = sb;
     if (this.hair) {
       const B = this.hair.humanoid;
       for (const name in H.humanBones) { const a = H.getNormalizedBoneNode(name), b = B.getNormalizedBoneNode(name); if (a && b) b.quaternion.copy(a.quaternion); }
       B.getNormalizedBoneNode("hips").position.copy(this.hair.restHips).add(H.getNormalizedBoneNode("hips").position).sub(this.vrm.restHips);
+      const hsb = this.hair.springBoneManager; if (!this.physOn) this.hair.springBoneManager = undefined;
       this.hair.update(dt);
+      this.hair.springBoneManager = hsb;
     }
     this.holdWeapons();
   }
@@ -414,7 +427,11 @@ export function attachVrm(obj, app) {
 // (painted textures packed in npc_outfits.vrm), skin, hairstyle and hair colour, all picked from its id.
 // Only the nearest few NPCs wear a VRoid body at a time; the rest keep our own models.
 // =====================================================================
-const NPC_MAX = 16, NPC_NEAR = 45, NPC_FAR = 55;
+const NPC_NEAR = 45, NPC_FAR = 55;
+// set by the game's graphics quality (main.js GFX): NPC count, player outlines, hair/cloth physics radius
+const Q = { npcMax: 8, pcOutline: true, springR: 10 };
+let viewAt = null;                                   // the local player's position (for the physics radius)
+export function vrmQuality(q) { if (q) Object.assign(Q, q); }
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 let outfits = null;                       // { meta, buf }
 function loadOutfits() {
@@ -470,7 +487,7 @@ function npcAttach(e) {
   Promise.all([loadVrm(pick.body), hairName ? loadVrm(hairName) : null]).then(async ([v, h]) => {
     await dressNpc(e, v, pick);
     if (e.obj.userData.vrmReq !== req || !npcOn.has(e)) { disposeVrm(v); if (h) disposeVrm(h); return; }
-    const av = new Avatar(e.obj, v, h, look, !!(e.look || {}).kid);
+    const av = new Avatar(e.obj, v, h, look, !!(e.look || {}).kid); av.isNpc = true;
     e.obj.userData.vrmAv = av; e.obj.userData.afterAnim = dt => av.update(dt); av.update(0);
   }).catch(err => { console.warn("NPC VRM", err); e.vrmSkip = true; npcOn.delete(e); })
     .finally(() => { npcBusy--; npcT = 0; });
@@ -485,16 +502,17 @@ function npcDetach(e) {
 }
 // call every frame with the live entity list and the player's position
 export function npcVrmTick(entities, at, dt) {
+  viewAt = at;
   if ((npcT -= dt) > 0) return; npcT = 0.4;
   for (const e of npcOn) if (!entities.includes(e) || !VRMX.on) npcDetach(e);
   if (!VRMX.on) return;
   const d = e => Math.hypot(e.obj.position.x - at.x, e.obj.position.z - at.z);
   const cand = entities.filter(e => e.type === "npc" && !e.vrmSkip && e.obj?.userData?.rig).map(e => [d(e), e]).sort((a, b) => a[0] - b[0]);
-  const want = new Set(cand.filter(([dd]) => dd < NPC_NEAR).slice(0, NPC_MAX).map(([, e]) => e));
+  const want = new Set(cand.filter(([dd]) => dd < NPC_NEAR).slice(0, Q.npcMax).map(([, e]) => e));
   npcWant = want;
-  for (const [dd, e] of cand) if (npcOn.has(e) && !want.has(e) && (dd > NPC_FAR || npcOn.size > NPC_MAX)) npcDetach(e);
+  for (const [dd, e] of cand) if (npcOn.has(e) && !want.has(e) && (dd > NPC_FAR || npcOn.size > Q.npcMax)) npcDetach(e);
   if (npcBusy >= 2) return;
-  for (const e of want) if (!npcOn.has(e) && npcOn.size < NPC_MAX) { npcAttach(e); npcT = 0.05; break; }     // at most two loading at once: no hitch
+  for (const e of want) if (!npcOn.has(e) && npcOn.size < Q.npcMax) { npcAttach(e); npcT = 0.05; break; }     // at most two loading at once: no hitch
 }
 
 // everything the opening scene needs, downloaded before the world is shown: the player's body and hair, the townsfolk
