@@ -64,9 +64,23 @@ function fetchBuf(name) {
   return p;
 }
 const loader = new GLTFLoader(); loader.register(p => new VRMLoaderPlugin(p));
+// every copy of one file shares the first copy's textures (the GPU holds each picture once, however many NPCs wear it)
+const TEX_PROPS = ["map", "shadeMultiplyTexture", "normalMap", "emissiveMap", "matcapTexture", "rimMultiplyTexture", "shadingShiftTexture", "outlineWidthMultiplyTexture", "uvAnimationMaskTexture"];
+const sharedTex = new Map();
+function shareTextures(name, scene) {
+  const kept = new Set(), dropped = new Set();
+  scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of TEX_PROPS) {
+    const t = m[k]; if (!t?.isTexture) continue;
+    const key = `${name}|${t.name}|${t.image?.width}x${t.image?.height}|${k === "normalMap" ? "n" : "c"}`;
+    const have = sharedTex.get(key);
+    if (have && have !== t) { m[k] = have; dropped.add(t); } else { sharedTex.set(key, t); kept.add(t); }
+  } });
+  for (const t of dropped) if (!kept.has(t)) t.dispose();        // its picture is freed with it (never closed: copies can share one picture)
+}
 function loadVrm(name) {
   return fetchBuf(name).then(buf => new Promise((ok, fail) => loader.parse(buf.slice(0), "", g => {
     const v = g.userData.vrm; VRMUtils.removeUnnecessaryVertices(g.scene); VRMUtils.combineSkeletons?.(g.scene); VRMUtils.rotateVRM0(v);
+    shareTextures(name, v.scene);
     v.scene.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.raycast = () => {}; });   // clicks still hit our (hidden) model
     ok(v);
   }, fail)));
@@ -104,8 +118,9 @@ function texTone(tex) {
   return (tex.userData.tone = tone);
 }
 export function paintSkin(list, idx) {
-  if (idx == null || !SKINS[idx]) return;
-  const want = new THREE.Color(SKINS[idx]);
+  const hex = typeof idx === "string" ? idx : SKINS[idx];
+  if (!hex) return;
+  const want = new THREE.Color(hex);
   for (const m of list) {
     const u = m.userData;
     if (!u.skin0) u.skin0 = { c: m.color?.clone(), s: m.shadeColorFactor?.clone(), o: m.outlineColorFactor?.clone() };
@@ -251,4 +266,91 @@ export function attachVrm(obj, app) {
     av.update(0);
   }).catch(e => console.warn("VRM", e));
   return true;
+}
+
+// =====================================================================
+// NPCs on VRoid bodies: townsfolk wear the npc_<n>_<m|f>_body files; each NPC gets its own outfit variant
+// (painted textures packed in npc_outfits.vrm), skin, hairstyle and hair colour, all picked from its id.
+// Only the nearest few NPCs wear a VRoid body at a time; the rest keep our own models.
+// =====================================================================
+const NPC_MAX = 10, NPC_NEAR = 32, NPC_FAR = 42;
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+let outfits = null;                       // { meta, buf }
+function loadOutfits() {
+  if (outfits || !has("npc_outfits")) return outfits;
+  outfits = fetchBuf("npc_outfits").then(buf => {
+    const dv = new DataView(buf), n = dv.getUint32(4, true);
+    const meta = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n)));
+    return { meta, buf, base: 8 + n, tex: new Map() };
+  }).catch(e => { console.warn("npc outfits", e); return null; });
+  return outfits;
+}
+function outfitTex(O, garment, i, like) {
+  const key = garment + "_" + i;
+  if (O.tex.has(key)) return O.tex.get(key);
+  const e = O.meta.garments[garment]?.[i - 1]; if (!e) return Promise.resolve(null);
+  const p = createImageBitmap(new Blob([new Uint8Array(O.buf, O.base + e.off, e.len)], { type: "image/webp" }),
+    { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(bmp => {
+    const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+    if (like) { t.wrapS = like.wrapS; t.wrapT = like.wrapT; t.magFilter = like.magFilter; t.minFilter = like.minFilter; t.anisotropy = like.anisotropy; }
+    t.needsUpdate = true; return t;
+  }).catch(() => null);
+  O.tex.set(key, p); return p;
+}
+function npcBodyFor(e) {
+  const L = e.look || {}; if (L.kid || L.tuyul) return null;
+  const g = L.look?.gender === "f" ? "f" : "m";
+  const job = L.outfit && BODY_OF[L.outfit] && has(`${BODY_OF[L.outfit]}_${g}_body`) ? `${BODY_OF[L.outfit]}_${g}_body` : null;   // guild masters wear their job
+  if (job) return { body: job, own: true };
+  const list = (VRMX.list || []).map(f => f.name).filter(n => new RegExp(`^npc_\\d+_${g}_body$`).test(n)).sort();
+  return list.length ? { body: list[hash(e.id) % list.length], own: false } : null;
+}
+async function dressNpc(e, v, pick) {
+  if (pick.own) return;
+  const O = await loadOutfits(); if (!O) return;
+  const slots = O.meta.bodies[pick.body.replace(/_body$/, "")]; if (!slots) return;
+  for (const m of mats(v, m => /_CLOTH/i.test(m?.name || ""))) {
+    const slot = Object.keys(slots).find(k => m.name.includes(k)); if (!slot) continue;
+    const garment = slots[slot], n = O.meta.garments[garment]?.length || 0;
+    const i = hash(e.id + slot) % (n + 1);                  // 0 = the body's own paint
+    if (!i) continue;
+    const t = await outfitTex(O, garment, i, m.map); if (!t) continue;
+    m.map = t; if (m.shadeMultiplyTexture) m.shadeMultiplyTexture = t; m.needsUpdate = true;
+  }
+}
+const npcOn = new Set(); let npcBusy = false, npcT = 0;
+if (typeof window !== "undefined") window.__npcVrm = () => [...npcOn].map(e => [e.id, e.obj.userData.vrmAv ? "on" : "loading"]);
+function npcAttach(e) {
+  const pick = npcBodyFor(e); if (!pick) { e.vrmSkip = true; return; }
+  const L = e.look || {}, g = L.look?.gender === "f" ? "f" : "m", hairs = vrmHairs(g);
+  const hairName = hairs.length ? hairs[hash(e.id + "hair") % hairs.length] : null;
+  const look = { hairColor: L.look?.hairColor ?? 0, eyeColor: [1, 2, 2, 3, 0][hash(e.id + "eye") % 5], skin: L.skin };
+  const req = {}; e.obj.userData.vrmReq = req; npcBusy = true; npcOn.add(e);
+  Promise.all([loadVrm(pick.body), hairName ? loadVrm(hairName) : null]).then(async ([v, h]) => {
+    await dressNpc(e, v, pick);
+    if (e.obj.userData.vrmReq !== req || !npcOn.has(e)) { disposeVrm(v); if (h) disposeVrm(h); return; }
+    const av = new Avatar(e.obj, v, h, look);
+    e.obj.userData.vrmAv = av; e.obj.userData.afterAnim = dt => av.update(dt); av.update(0);
+  }).catch(err => { console.warn("NPC VRM", err); e.vrmSkip = true; npcOn.delete(e); })
+    .finally(() => { npcBusy = false; });
+}
+function disposeVrm(v) { v?.scene.traverse(o => { if (o.isMesh) { o.geometry?.dispose(); for (const m of [].concat(o.material)) m.dispose?.(); } }); }
+function npcDetach(e) {
+  npcOn.delete(e); const u = e.obj.userData; u.vrmReq = null;
+  const av = u.vrmAv; if (!av) return;
+  av.root.removeFromParent(); disposeVrm(av.vrm); if (av.hair) disposeVrm(av.hair);
+  e.obj.traverse(o => { if (o.userData.vrmHidden) { o.visible = true; delete o.userData.vrmHidden; } });
+  u.vrmAv = null; u.afterAnim = null;
+}
+// call every frame with the live entity list and the player's position
+export function npcVrmTick(entities, at, dt) {
+  if ((npcT -= dt) > 0) return; npcT = 0.4;
+  for (const e of npcOn) if (!entities.includes(e) || !VRMX.on) npcDetach(e);
+  if (!VRMX.on) return;
+  const d = e => Math.hypot(e.obj.position.x - at.x, e.obj.position.z - at.z);
+  const cand = entities.filter(e => e.type === "npc" && !e.vrmSkip && e.obj?.userData?.rig).map(e => [d(e), e]).sort((a, b) => a[0] - b[0]);
+  const want = new Set(cand.filter(([dd]) => dd < NPC_NEAR).slice(0, NPC_MAX).map(([, e]) => e));
+  for (const [dd, e] of cand) if (npcOn.has(e) && !want.has(e) && (dd > NPC_FAR || npcOn.size > NPC_MAX)) npcDetach(e);
+  if (npcBusy) return;
+  for (const e of want) if (!npcOn.has(e) && npcOn.size < NPC_MAX) { npcAttach(e); break; }     // one at a time: no hitch
 }

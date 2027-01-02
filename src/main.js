@@ -50,7 +50,7 @@ import { buildStories, tellStory } from "./stories.js";
 import { CITIES, CITY_FOLK, CITY_ORDER, buildShops, consumableRank } from "./cities.js";
 import { TEX } from "./textures.js";
 import { NET, connect, defaultServer, servedByServer } from "./net.js";
-import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName } from "./vrm_avatar.js";
+import { VRMX, vrmConfigure, attachVrm, vrmHairs, vrmDefaultHair, vrmHairName, npcVrmTick } from "./vrm_avatar.js";
 import { initI18n, startI18n, setLang, getLang, tr } from "./i18n.js";
 // an item's or skill's name in the player's language (hover tooltips)
 // items: the English item name list (the database "en" field often holds the type or the description); skills: their own "en"
@@ -557,7 +557,7 @@ function addNPC(id, name, en, x, z, look, onTalk, rot = 0, wander = 0) {
   obj.rotation.y = rot;
   world.add(obj);
   if (!wander) obstacles.push({ x, z, r: 0.7, pass: true });        // keeps things from being placed on them; walking passes through
-  const e = { type: "npc", id, name, en, obj, onTalk, height: obj.userData.height + 0.2,
+  const e = { type: "npc", id, name, en, obj, onTalk, look, height: obj.userData.height + 0.2,
     idle: look.outfit || ["sprawl", "novice", "lean", "pray", "warrior"][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 5], label: makeLabel("npc", `${name}<span class="en">${subLang(en)}</span>`),
               wander: wander ? { home: { x, z }, r: wander, dest: null, wait: rand(1, 3) } : null };
   obj.traverse(o => (o.userData.entity = e));
@@ -2713,6 +2713,7 @@ function frame(now) {
     animateRig(e.obj, dt, { moving: walking, speed: e.route ? e.route.speed / 2.2 : 0.8, idleStyle: e.idle });
     if (e.blessT > 0 && (e.blessT -= dt) <= 0) { e.blessFx.stop(); e.blessFx = null; }
   }
+  npcVrmTick(entities, me.position, dt);                 // the nearest NPCs on VRoid bodies (vrm_avatar.js)
   gameTick(dt);
   // Blessing timer
   tickBuffs(dt); statusTick(dt);
