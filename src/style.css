@@ -612,3 +612,7 @@ input, textarea, select { touch-action: manipulation; }
 @keyframes lcRun { from { background-position: 0 0; } to { background-position: -64px 0; } }
 #vrmCover .lc-sub { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11.5px; color: #c9b896; }
 #vrmCover .lc-sub b { color: var(--royal-gold); font-weight: 600; }
+/* hotbar page button: 1/2, swaps to the second hotbar (` on a keyboard) */
+.hb-page { width: 22px; align-self: stretch; padding: 0; border: 1px solid var(--antique-gold, #a8752b); border-radius: 5px; background: rgba(245, 235, 215, .92);
+  color: #2a2a2e; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.hb-page b { font-size: 13px; } .hb-page small { font-size: 8px; opacity: .7; }

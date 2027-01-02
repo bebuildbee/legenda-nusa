@@ -207,7 +207,7 @@ const newPlayer = name => ({
   inv: { jamu_merah: 10, pisau_dapur: 1, kaos_oblong: 1, sandal_jepit: 1 },
   equip: { weapon: "pisau_dapur", head: null, armor: "kaos_oblong", shoes: "sandal_jepit" },
   skills: { bash: 0, aid: 1, regen: 0 },
-  hotbar: [{ t: "item", id: "jamu_merah" }, { t: "skill", id: "bash" }, { t: "skill", id: "aid" }, null, null, null, null, null, null],
+  hotbar: [{ t: "item", id: "jamu_merah" }, { t: "skill", id: "bash" }, { t: "skill", id: "aid" }, null, null, null, null, null, null, null],
   quests: {},          // id -> { kills, done }
   map: "kota", pos: [0, 6],
   kills: 0, deaths: 0,
@@ -1131,10 +1131,16 @@ addEventListener("pointermove", ev => {
 let lastMouse = null, mouseOnView = false, hoverT = 0;
 canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist * (ev.deltaY > 0 ? 1.12 : 1 / 1.12), camMin(), CAM_MAX); ev.preventDefault(); }, { passive: false });   // zoom steps shrink as you get closer
 
+// PC keys: I items, C character (status + equipment + skills), Q quests, H help, X sit, W A S D walk, Shift switch target,
+// Space attack, 1-9 and 0 the hotbar, ` swaps the primary and secondary hotbar, Z picks up loot nearby
+const HOT_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6, Digit8: 7, Digit9: 8, Digit0: 9 };
+const MOVE_KEYS = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
+const kbMove = new Set(); let kbDriving = false;
+const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", ev => {
-  if (!P || document.activeElement?.tagName === "INPUT") return;
-  const k = ev.key;
-  if (/^F[1-9]$/.test(k)) { ev.preventDefault(); if (hotPick) placeHot(+k.slice(1) - 1); else useHotbar(+k.slice(1) - 1); return; }
+  if (!P || typing()) return;
+  const k = ev.key, code = ev.code;
+  if (code in HOT_KEYS && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); const i = HOT_KEYS[code]; if (hotPick) placeHot(i); else useHotbar(i); return; }
   if (ev.altKey) {
     const map = { a: "statWin", e: "invWin", q: "equipWin", s: "skillWin", u: "questWin", h: "helpWin" };
     const w = map[k.toLowerCase()];
@@ -1148,15 +1154,59 @@ addEventListener("keydown", ev => {
     document.querySelectorAll(".panel.open").forEach(p => p.classList.remove("open"));
   }
   if (k === "Insert") { ev.preventDefault(); toggleSit(); }
-  if (!ev.ctrlKey && !ev.metaKey && !ev.repeat) {
-    if (k === "a" || k === "A") { ev.preventDefault(); attackNearest(); }        // A: attack the nearest monster on screen
-    if (k === "x" || k === "X") { ev.preventDefault(); switchTarget(); }         // X: switch to the next monster on screen
-    if (k === "d" || k === "D") { ev.preventDefault(); if (lootNear().length) pickUpNearby(); else log("Tidak ada barang di dekatmu. (No loot nearby.)", "sys"); }   // D: pick up loot nearby
-    if (k === "s" || k === "S") { ev.preventDefault(); toggleSit(); }            // S: sit / stand
-  }
+  if (ev.ctrlKey || ev.metaKey) return;
+  if (code in MOVE_KEYS) { ev.preventDefault(); if (!kbMove.size) { standUp(); player.target = null; player.support = null; } kbMove.add(MOVE_KEYS[code]); return; }
+  if (ev.repeat) return;
+  if (code === "KeyI") { ev.preventDefault(); toggleWin("invWin"); }
+  else if (code === "KeyC") { ev.preventDefault(); toggleCharWins(); }
+  else if (code === "KeyQ") { ev.preventDefault(); toggleWin("questWin"); }
+  else if (code === "KeyH") { ev.preventDefault(); toggleWin("helpWin"); }
+  else if (code === "KeyX") { ev.preventDefault(); toggleSit(); }
+  else if (code === "KeyZ") { ev.preventDefault(); if (lootNear().length) pickUpNearby(); else log("Tidak ada barang di dekatmu. (No loot nearby.)", "sys"); }
+  else if (code === "Space") { ev.preventDefault(); attackNearest(); }
+  else if (code === "ShiftLeft" || code === "ShiftRight") { ev.preventDefault(); switchTarget(); }
+  else if (code === "Backquote") { ev.preventDefault(); swapHotbar(); }
   if (k === "PageUp" || k === "PageDown") { ev.preventDefault(); cam.pitch = clamp(cam.pitch + (k === "PageUp" ? 0.1 : -0.1), PITCH_MIN, PITCH_MAX); }
 });
-addEventListener("keyup", ev => { if (ev.key === "Alt") ev.preventDefault(); });
+addEventListener("keyup", ev => { if (ev.code in MOVE_KEYS) kbMove.delete(MOVE_KEYS[ev.code]); });
+addEventListener("blur", () => kbMove.clear());
+// called every frame: W walks where the character faces and the camera swings in behind;
+// A / S / D walk left, back and right of the camera, which stays where it is
+const wrapAng = a => Math.atan2(Math.sin(a), Math.cos(a));
+function kbTick(dt) {
+  if (typing()) kbMove.clear();
+  if (!kbMove.size || player.dead || !player.obj) { if (kbDriving) { player.dest = null; kbDriving = false; } return; }
+  const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+  const side = (kbMove.has("d") ? 1 : 0) - (kbMove.has("a") ? 1 : 0);
+  let wx = 0, wz = 0;
+  if (kbMove.has("w") && !kbMove.has("s")) {
+    const ry = player.obj.rotation.y;
+    wx = Math.sin(ry) + rx * side * 0.8; wz = Math.cos(ry) + rz * side * 0.8;
+  } else {
+    const back = kbMove.has("s") && !kbMove.has("w") ? 1 : 0;
+    wx = rx * side - fx * back; wz = rz * side - fz * back;
+  }
+  const len = Math.hypot(wx, wz);
+  if (len < 0.01) { if (kbDriving) { player.dest = null; kbDriving = false; } return; }
+  wx /= len; wz /= len;
+  const p = player.obj.position;
+  player.dest = new THREE.Vector3(p.x + wx * 2.5, 0, p.z + wz * 2.5);
+  player.target = null; kbDriving = true;
+  if (kbMove.has("w") && !kbMove.has("s")) cam.yaw += wrapAng(Math.atan2(-wx, -wz) - cam.yaw) * Math.min(1, dt * 3.5);   // camera follows from behind
+}
+// C: Status on the left, Equipment in the middle, Skills on the right (C again closes all three)
+function toggleCharWins() {
+  const ids = ["statWin", "equipWin", "skillWin"], ws = ids.map(id => $(id));
+  if (ws.every(w => w.classList.contains("open"))) { ws.forEach(w => w.classList.remove("open")); return; }
+  ws.forEach((w, i) => { w.classList.add("open"); renderWin(ids[i]); });
+  const top = uz(innerHeight < 520 ? 8 : 70) + "px";
+  const [a, b, c] = ws.map(w => w.getBoundingClientRect());
+  ws.forEach(w => { w.style.right = "auto"; w.style.top = top; });
+  ws[0].style.left = uz(8) + "px";
+  ws[1].style.left = uz(Math.max(8, (innerWidth - b.width) / 2)) + "px";
+  ws[2].style.left = uz(Math.max(8, innerWidth - c.width - 8)) + "px";
+}
+
 
 function toggleSit() {
   if (player.dead) return;
@@ -1797,7 +1847,7 @@ function useItem(id) {
 function useSkill(id) {
   const lv = P.skills[id] || 0;
   const sk = SKILLS[id];
-  if (!lv) { log(`Belum mempelajari ${sk.name}. (Skill not learned: use skill points in Alt+S.)`, "sys"); return; }
+  if (!lv) { log(`Belum mempelajari ${sk.name}. (Skill not learned: use skill points in Skills, C.)`, "sys"); return; }
   if (sk.passive) return;
   if (sk.toggle === "cart") return cartMenu();
   if (id === "lemparan_gerobak" && P.cartOff) { log("Butuh gerobak: pakai Penguasaan Gerobak dulu. (You need your cart: use Pushcart first.)", "sys"); return; }
@@ -2261,11 +2311,11 @@ function doubleTap(key) {
   lastTap = dbl ? { key: null, t: 0 } : { key, t: now };
   return dbl;
 }
-// "To hotbar": the slots glow gold and the player picks one (click/tap it or press F1-F9; Esc or a click elsewhere cancels)
+// "To hotbar": the slots glow gold and the player picks one (click/tap it or press 1-0; Esc or a click elsewhere cancels)
 let hotPick = null;
 function toHotbar(entry) {
   hotPick = entry; renderHotbar();
-  log("Pilih slot hotbar untuknya (klik atau tekan F1-F9, Esc untuk batal). (Pick a hotbar slot: click it or press F1-F9, Esc to cancel.)", "sys");
+  log("Pilih slot hotbar untuknya (klik atau tekan 1-0, Esc untuk batal). (Pick a hotbar slot: click it or press 1-0, Esc to cancel.)", "sys");
 }
 function placeHot(i) {
   const e = hotPick; hotPick = null;
@@ -2371,14 +2421,16 @@ function renderHotbar() {
   const bar = $("hotbar");
   bar.innerHTML = "";
   // a slot whose skill or item no longer exists (old save) is emptied instead of breaking the whole bar
-  P.hotbar = P.hotbar.map(s => s && (s.t === "skill" ? SKILLS[s.id] : ITEMS[s.id]) ? s : null);
+  const okSlot = s => s && (s.t === "skill" ? SKILLS[s.id] : ITEMS[s.id]) ? s : null;
+  P.hotbar = Array.from({ length: 10 }, (_, i) => okSlot(P.hotbar?.[i]));          // 10 slots (old saves had 9)
+  P.hotbar2 = Array.from({ length: 10 }, (_, i) => okSlot(P.hotbar2?.[i]));         // the other page, swapped in with `
   P.hotbar.forEach((s, i) => {
     const d = document.createElement("div");
     d.className = "slot" + (s && s.t === "skill" && player.cast === s.id ? " armed" : "") + (hotPick ? " pick" : "");
     let icon = "", q = "";
     if (s?.t === "item") { icon = icI(s.id); q = P.inv[s.id] || 0; }
     if (s?.t === "skill") { icon = icS(s.id); q = "Lv" + (P.skills[s.id] || 0); }
-    d.innerHTML = `<span class="k">F${i + 1}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
+    d.innerHTML = `<span class="k">${(i + 1) % 10}</span>${icon}<span class="q${s?.t === "item" ? " cnt" + (q ? "" : " none") : ""}">${q}</span>`;
     d.title = s ? (s.t === "item" ? nm(ITEMS[s.id]) : nm(SKILLS[s.id], true)) : getLang() === "id" ? "Kosong" : "Empty";
     d.onclick = () => (hotPick ? placeHot(i) : useHotbar(i));
     d.oncontextmenu = ev => { ev.preventDefault(); P.hotbar[i] = null; renderHotbar(); };
@@ -2387,6 +2439,18 @@ function renderHotbar() {
     d.onpointerup = d.onpointerleave = () => clearTimeout(lp);
     bar.appendChild(d);
   });
+  const pg = document.createElement("button");
+  pg.className = "hb-page"; pg.title = "` : " + (getLang() === "id" ? "ganti hotbar" : "swap hotbar");
+  pg.innerHTML = `<b>${(P.hotbarPage || 0) + 1}</b><small>/2</small>`;
+  pg.onclick = swapHotbar; bar.appendChild(pg);
+}
+// ` : the primary and secondary hotbar trade places (whatever is showing is always P.hotbar)
+function swapHotbar() {
+  if (!P) return;
+  if (hotPick) cancelHotPick();
+  [P.hotbar, P.hotbar2] = [P.hotbar2 || Array(10).fill(null), P.hotbar];
+  P.hotbarPage = 1 - (P.hotbarPage || 0);
+  renderHotbar(); save();
 }
 function log(text, cls = "") {
   const box = $("chatLog");
@@ -2645,7 +2709,7 @@ function frame(now) {
   const me = player.obj;
 
   // ---------- player ----------
-  joyTick();
+  joyTick(); kbTick(realDt);
   let moving = false;
   if (!player.dead && !player.sitting) {
     if (mouseDown && lastMouse && !player.target) {        // hold to keep walking toward the cursor
@@ -4258,7 +4322,7 @@ function begin(data) {
   if (NET.on) log(`Online sebagai ${NET.name}. Ketik di chat untuk bicara · /p party · /w nama · /invite nama · /who`, "sys");
   if (!existing || data !== existing) {
     log(`Selamat datang di Legenda Nusa, ${P.name}!`, "sys");
-    log("Kamu punya 48 status points. Buka Status (Alt+A) untuk membaginya.", "sys");
+    log("Kamu punya 48 status points. Buka Status (C) untuk membaginya. (Open Status with C to spend them.)", "sys");
     log("Bicara dengan Pak Kades (berpeci) untuk misi pertama.", "npc");
     openWin("helpWin");
   } else log(`Selamat datang kembali, ${P.name}!`, "sys");
@@ -4653,7 +4717,7 @@ function trialStatus() {
 }
 function startTrial(job, tier) {
   P.trial = { job, tier, prog: [], t0: Date.now() };
-  log(`Ujian ${JOBS[job].name} dimulai! (Job trial started.) Lihat jendela Quest (Alt+U).`, "sys");
+  log(`Ujian ${JOBS[job].name} dimulai! (Job trial started.) Lihat jendela Quest (Q).`, "sys");
   if (trialDef().tasks.some(T => T.kind === "heal")) spawnSickVillagers();
   renderOpenWindows(); save();
 }

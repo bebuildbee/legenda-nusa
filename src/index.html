@@ -44,30 +44,30 @@
 <div class="win" id="runHud"></div>
 <div id="bossBar"><b></b><div class="bb"><i></i><em></em></div></div>
 
-<!-- hotbar F1-F9 -->
+<!-- hotbar 1-0, two pages swapped with ` -->
 <div id="hotbar"></div>
 
 <!-- chat / system log -->
 <div class="win" id="chat"><div id="chatLog"></div><input id="chatInput" maxlength="120" placeholder="Enter to chat" autocomplete="off"></div>
 
 <!-- windows -->
-<div class="win panel" id="statWin" data-title="Status (Alt+A)"></div>
-<div class="win panel" id="invWin" data-title="Items (Alt+E)"></div>
-<div class="win panel" id="equipWin" data-title="Equipment (Alt+Q)"></div>
-<div class="win panel" id="skillWin" data-title="Skills (Alt+S)"></div>
-<div class="win panel" id="questWin" data-title="Quests (Alt+U)"></div>
+<div class="win panel" id="statWin" data-title="Status (C)"></div>
+<div class="win panel" id="invWin" data-title="Items (I)"></div>
+<div class="win panel" id="equipWin" data-title="Equipment (C)"></div>
+<div class="win panel" id="skillWin" data-title="Skills (C)"></div>
+<div class="win panel" id="questWin" data-title="Quests (Q)"></div>
 <div class="win panel" id="shopWin" data-title="Warung"></div>
 <div class="win panel" id="storeWin" data-title="Gudang · Storage"></div>
 <div class="win panel" id="smithWin" data-title="Tempa"></div>
 <div class="win panel" id="menuWin" data-title="Menu"><button class="x" data-close>✕</button>
   <div class="menu-btns">
-    <button data-win="statWin" title="Status (Alt+A)">Status</button>
-    <button data-win="invWin" title="Items (Alt+E)" data-id="Barang">Items</button>
-    <button data-win="equipWin" title="Equipment (Alt+Q)" data-id="Pakai">Equip</button>
-    <button data-win="skillWin" title="Skills (Alt+S)" data-id="Jurus">Skills</button>
-    <button data-win="questWin" title="Quests (Alt+U)" data-id="Misi">Quest</button>
-    <button data-win="helpWin" title="Help (Alt+H)" data-id="Bantuan">Help</button>
-    <button id="sitBtn" title="Duduk / Berdiri (S / Insert)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span data-en="Sit">Duduk</span></button>
+    <button data-win="statWin" title="Status (C)">Status</button>
+    <button data-win="invWin" title="Items (I)" data-id="Barang">Items</button>
+    <button data-win="equipWin" title="Equipment (C)" data-id="Pakai">Equip</button>
+    <button data-win="skillWin" title="Skills (C)" data-id="Jurus">Skills</button>
+    <button data-win="questWin" title="Quests (Q)" data-id="Misi">Quest</button>
+    <button data-win="helpWin" title="Help (H)" data-id="Bantuan">Help</button>
+    <button id="sitBtn" title="Duduk / Berdiri (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M12 8v6M7 11l5 2 5-2M5 20l4-4h6l4 4"/></svg><span data-en="Sit">Duduk</span></button>
     <button data-win="setWin" title="Pengaturan (Settings)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span data-en="Settings">Atur</span></button>
     <button id="logoutBtn" title="Keluar (Log out)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8M6.5 6.5a8 8 0 1 0 11 0"/></svg><span data-en="Log out">Keluar</span></button>
     <button id="fsBtn" title="Layar penuh (Full screen)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span data-id="Penuh">Full</span></button>
@@ -78,14 +78,14 @@
 <div class="win" id="qtyBox"></div>
 <div class="win panel" id="salonWin" data-title="Salon Mbak Ayu"></div>
 <div class="win panel" id="dyeWin" data-title="Bu Penjahit · Celup Warna (Dye)"></div>
-<div class="win panel" id="helpWin" data-title="How to play (Alt+H)">
+<div class="win panel" id="helpWin" data-title="How to play (H)">
   <div class="help help-en">
     <p><b>Move:</b> click the ground (hold to keep walking).</p>
     <p><b>Attack:</b> click a monster once to select it (a ring appears under it), click it again or press Attack to fight. You keep attacking until it falls. Skills that need a target go straight to the monster you selected or are fighting. Tapping another monster mid-fight only moves the gold ring: your fight goes on (red ring) until you tap the new one again.</p>
-    <p><b>Skills / items:</b> press <b>F1 - F9</b>. A skill that needs a target goes straight to the monster you selected or are fighting; if there is none, press the key, then click the monster.</p>
+    <p><b>Skills / items:</b> press <b>1 - 0</b> (<b>`</b> swaps to the second hotbar). A skill that needs a target goes straight to the monster you selected or are fighting; if there is none, press the key, then click the monster.</p>
     <p><b>Pick up loot:</b> click the item on the ground.</p>
     <p><b>Talk:</b> click an NPC.</p>
-    <p><b>Sit (faster recovery):</b> the Duduk button (top right) or Insert. <b>Phone:</b> the Attack button attacks the nearest monster, Switch picks the next monster on screen, Pick Up collects loot nearby.</p>
+    <p><b>Sit (faster recovery):</b> the Duduk button (top right) or X. <b>Phone:</b> the Attack button attacks the nearest monster, Switch picks the next monster on screen, Pick Up collects loot nearby.</p>
     <p><b>Keyboard:</b> A attacks the nearest monster, X switches to the next monster on screen, D picks up loot nearby, S sits or stands.</p>
     <p><b>Map:</b> top right. Click or tap it to walk there. Red = aggressive monster, orange = passive, blue = NPC, purple = portal.</p>
     <p><b>World:</b> fields get stronger the further you go from Kota Nusa. East: Sawah Pinggir (Lv 1-5), Pematang Sawah, Desa Ujung. South: Gang Pasar (Lv 10-16), Pasar Raya, Terminal Bus. North: Tepi Hutan Jawa (Lv 20+), Hutan Jati, Hutan Dalam, then Gunung Merapi. West: the beach, the swamp, the jungle and the savanna. Pak Kusir in town drives you there for a fee.</p>
@@ -98,16 +98,16 @@
     <p><b>Items:</b> double-click to use or wear, double-click in Equip to take off.</p>
     <p><b>Camera:</b> hold the right button and drag (you can keep the left button down to walk at the same time): left/right to turn, up/down to tilt, mouse wheel to zoom (PageUp / PageDown also tilt).</p>
     <p><b>Phone / tablet (landscape):</b> left half of the screen is an analog stick: drag to walk. Right half: drag to turn and tilt the camera, two fingers to zoom. Tap a monster to select it, tap it again (or press Attack) to fight. Tap to talk, pick up or walk to a spot. Tap a hotbar slot to use it, hold it to clear it. "Full" button for full screen.</p>
-    <p><b>Windows:</b> Alt+A Status, Alt+E Items, Alt+Q Equip, Alt+S Skills, Alt+U Quests, Esc closes.</p>
+    <p><b>Keys (PC):</b> W A S D walk (W: the camera follows behind you), Space attack, Shift switch target, Z pick up loot, X sit. <b>Windows:</b> I Items, C Character (Status, Equipment, Skills), Q Quests, H Help, Esc closes.</p>
     <p class="muted">Progress saves automatically in this browser.</p>
   </div>
   <div class="help help-id nolang">
     <p><b>Jalan:</b> klik tanah (tahan untuk terus berjalan).</p>
     <p><b>Serang:</b> klik monster sekali untuk memilihnya (muncul lingkaran di bawahnya), klik lagi atau tekan Serang untuk menyerang. Kamu terus menyerang sampai monster itu kalah.</p>
-    <p><b>Jurus / barang:</b> tekan <b>F1 - F9</b>. Jurus yang butuh target langsung dipakai ke monster yang kamu pilih atau sedang kamu serang; kalau belum ada, tekan tombolnya lalu klik monster.</p>
+    <p><b>Jurus / barang:</b> tekan <b>1 - 0</b> (<b>`</b> ganti ke hotbar kedua). Jurus yang butuh target langsung dipakai ke monster yang kamu pilih atau sedang kamu serang; kalau belum ada, tekan tombolnya lalu klik monster.</p>
     <p><b>Ambil barang:</b> klik barang di tanah.</p>
     <p><b>Bicara:</b> klik NPC.</p>
-    <p><b>Duduk (pulih lebih cepat):</b> tombol Duduk (kanan atas) atau Insert. <b>Di HP:</b> tombol Serang menyerang monster terdekat, Ganti memilih monster berikutnya di layar, Ambil memungut barang di dekatmu.</p>
+    <p><b>Duduk (pulih lebih cepat):</b> tombol Duduk (kanan atas) atau X. <b>Di HP:</b> tombol Serang menyerang monster terdekat, Ganti memilih monster berikutnya di layar, Ambil memungut barang di dekatmu.</p>
     <p><b>Keyboard:</b> A menyerang monster terdekat, X ganti ke monster berikutnya di layar, D memungut barang di dekatmu, S duduk atau berdiri.</p>
     <p><b>Peta:</b> kanan atas. Klik atau ketuk untuk berjalan ke sana. Merah = monster agresif, oranye = pasif, biru = NPC, ungu = portal. Tombol peta menyembunyikan peta.</p>
     <p><b>Dunia:</b> makin jauh dari Kota Nusa, makin kuat monsternya. Timur: Sawah Pinggir (Lv 1-5), Pematang Sawah, Desa Ujung. Selatan: Gang Pasar (Lv 10-16), Pasar Raya, Terminal Bus. Utara: Tepi Hutan Jawa (Lv 20+), Hutan Jati, Hutan Dalam, lalu Gunung Merapi. Barat: pantai, rawa, rimba dan savana. Pak Kusir di kota bisa mengantarmu dengan bayaran.</p>
@@ -120,7 +120,7 @@
     <p><b>Barang:</b> klik dua kali untuk memakai, klik dua kali di Perlengkapan untuk melepas.</p>
     <p><b>Kamera:</b> tahan tombol kanan dan geser: kiri/kanan untuk memutar, atas/bawah untuk memiringkan, roda mouse untuk zoom.</p>
     <p><b>HP / tablet (mendatar):</b> separuh kiri layar adalah stik analog: geser untuk berjalan. Separuh kanan: geser untuk memutar kamera, dua jari untuk zoom. Ketuk untuk menyerang, bicara, memungut atau berjalan.</p>
-    <p><b>Jendela:</b> Alt+A Status, Alt+E Barang, Alt+Q Perlengkapan, Alt+S Jurus, Alt+U Misi, Esc menutup.</p>
+    <p><b>Tombol (PC):</b> W A S D berjalan (W: kamera mengikuti dari belakang), Spasi serang, Shift ganti target, Z pungut barang, X duduk. <b>Jendela:</b> I Barang, C Karakter (Status, Perlengkapan, Jurus), Q Misi, H Bantuan, Esc menutup.</p>
     <p class="muted">Progres tersimpan otomatis.</p>
   </div>
 
