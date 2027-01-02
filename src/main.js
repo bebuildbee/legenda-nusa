@@ -121,6 +121,8 @@ const GFX = {
   med:  { ratio: 1.25, shadows: true, shadowSize: 1024, aa: false, far: 28, fog: [45, 100], outlines: true, vrm: { npcMax: 8, pcOutline: true, springR: 10 } },
   low:  { ratio: 0.9, shadows: false, shadowSize: 512, aa: false, far: 22, fog: [32, 75], outlines: false, vrm: { npcMax: 4, pcOutline: false, springR: 5 } },
 };
+// phones and tablets: smaller VRoid textures and fewer VRoid NPCs at every level (iPhone Safari restarts a tab that uses too much memory)
+if (isTouchDevice) for (const L of Object.values(GFX)) Object.assign(L.vrm, { tex: 512, npcMax: Math.min(L.vrm.npcMax, L === GFX.high ? 6 : L === GFX.med ? 4 : 2) });
 let G = GFX[gfxLevel()];
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: G.aa, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, G.ratio));

@@ -84,13 +84,27 @@ function shareTextures(name, scene) {
   } });
   for (const t of dropped) if (!kept.has(t)) t.dispose();        // its picture is freed with it (never closed: copies can share one picture)
 }
+// phones: shrink textures before they reach the GPU (a 1024 picture holds 4x the memory of a 512 one; iPhone Safari restarts the tab when memory runs out)
+const shrinkOpts = w => ({ resizeWidth: w, resizeHeight: w, resizeQuality: "high", imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+async function shrinkTextures(scene) {
+  const max = Q.tex; if (!max) return;
+  const done = new Map();
+  const jobs = [];
+  scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) for (const k of TEX_PROPS) {
+    const t = m[k], img = t?.image; if (!t?.isTexture || !img || !(img.width > max)) continue;
+    if (!done.has(img)) done.set(img, createImageBitmap(img, shrinkOpts(max)).then(b => { try { img.close?.(); } catch {} return b; }).catch(() => null));
+    jobs.push(done.get(img).then(b => { if (b) { t.image = b; t.needsUpdate = true; } }));
+  } });
+  await Promise.all(jobs);
+}
 function loadVrm(name) {
-  return fetchBuf(name).then(buf => new Promise((ok, fail) => loader.parse(buf.slice(0), "", g => {
+  return fetchBuf(name).then(buf => new Promise((ok, fail) => loader.parse(buf.slice(0), "", g => ok(g), fail))).then(async g => {
     const v = g.userData.vrm; VRMUtils.removeUnnecessaryVertices(g.scene); VRMUtils.combineSkeletons?.(g.scene); VRMUtils.rotateVRM0(v);
+    await shrinkTextures(v.scene);
     shareTextures(name, v.scene);
     v.scene.traverse(o => { o.frustumCulled = false; if (o.isMesh) o.raycast = () => {}; });   // clicks still hit our (hidden) model
-    ok(v);
-  }, fail)));
+    return v;
+  });
 }
 
 // ---------- colours ----------
@@ -435,7 +449,7 @@ export function attachVrm(obj, app) {
 // =====================================================================
 const NPC_NEAR = 45, NPC_FAR = 55;
 // set by the game's graphics quality (main.js GFX): NPC count, player outlines, hair/cloth physics radius
-const Q = { npcMax: 8, pcOutline: true, springR: 10 };
+const Q = { npcMax: 8, pcOutline: true, springR: 10, tex: 0 };     // tex: largest texture size (0 = as made)
 let viewAt = null;                                   // the local player's position (for the physics radius)
 export function vrmQuality(q) { if (q) Object.assign(Q, q); }
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -454,7 +468,7 @@ function outfitTex(O, garment, i, like) {
   if (O.tex.has(key)) return O.tex.get(key);
   const e = O.meta.garments[garment]?.[i - 1]; if (!e) return Promise.resolve(null);
   const p = createImageBitmap(new Blob([new Uint8Array(O.buf, O.base + e.off, e.len)], { type: "image/webp" }),
-    { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(bmp => {
+    Q.tex ? shrinkOpts(Q.tex) : { imageOrientation: "none", premultiplyAlpha: "none", colorSpaceConversion: "none" }).then(bmp => {
     const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
     if (like) { t.wrapS = like.wrapS; t.wrapT = like.wrapT; t.magFilter = like.magFilter; t.minFilter = like.minFilter; t.anisotropy = like.anisotropy; }
     t.needsUpdate = true; return t;
