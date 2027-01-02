@@ -350,26 +350,73 @@ export function createCombatFx(scene) {
     }));
     return glowMats.get(color);
   };
+  // the same rim glow for skinned bodies (VRoid characters): it bends with the skeleton
+  const skinGlowMats = new Map();
+  const skinGlowMat = color => {
+    if (!skinGlowMats.has(color)) skinGlowMats.set(color, new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uPulse: { value: 1 } },
+      vertexShader: `#include <common>
+        #include <skinning_pars_vertex>
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          #include <beginnormal_vertex>
+          #include <skinbase_vertex>
+          #include <skinnormal_vertex>
+          #include <begin_vertex>
+          transformed += normal * 0.025;     // a thin flame shell just outside the body
+          #include <skinning_vertex>
+          vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vN = normalize(normalMatrix * objectNormal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uPulse; varying vec3 vN; varying vec3 vV;
+        void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+          gl_FragColor = vec4(uColor * (0.1 + 1.35 * f) * uPulse, 1.0); }`,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth,
+    }));
+    return skinGlowMats.get(color);
+  };
+  // a skeleton that shows the body's pose from DELAY frames ago: the glow trails the character like an afterimage
+  const AURA_DELAY = 1;
+  function laggingSkeleton(src) {
+    const sk = new THREE.Skeleton(src.bones, src.boneInverses);
+    // the renderer may pad bone arrays to its texture size: copy only what both hold
+    const cp = (dst, from) => dst.set(from.length > dst.length ? from.subarray(0, dst.length) : from);
+    let ring = null;
+    sk.update = function () {                // runs after the body's own skeleton this frame (the glow is its child)
+      const n = src.boneMatrices.length;
+      if (!ring || ring[0].length !== n) { ring = Array.from({ length: AURA_DELAY }, () => new Float32Array(n)); ring.forEach(r => r.set(src.boneMatrices)); }
+      cp(this.boneMatrices, ring[0]);
+      for (let i = 0; i < ring.length - 1; i++) ring[i].set(ring[i + 1]);
+      ring[ring.length - 1].set(src.boneMatrices);
+      if (this.boneTexture) this.boneTexture.needsUpdate = true;
+    };
+    return sk;
+  }
   function aura(target, color = "#ffd86b") {
     const objOf = typeof target === "function" ? target : () => target;
-    const mat = glowMat(color);
-    let on = null, kids = [], alive = true, t = 0;
+    const mat = glowMat(color), smat = skinGlowMat(color);
+    let on = null, onAv = null, kids = [], alive = true, t = 0;
+    const skip = m => !m.isMesh || m.userData.noFlash || m.userData.glowKid || m.userData.mountPart || m.material?.isMeshBasicMaterial || m.isSprite ||
+      [].concat(m.material).every(x => x?.isOutline);
     const attach = obj => {
       kids.forEach(k => k.parent && k.parent.remove(k)); kids = [];
-      on = obj; if (!obj) return;
-      obj.traverse(m => {
-        if (!m.isMesh || m.userData.noFlash || m.userData.glowKid || m.userData.mountPart || m.material?.isMeshBasicMaterial || m.isSprite) return;
-        const g = new THREE.Mesh(m.geometry, mat); g.userData.glowKid = true; g.userData.noFlash = true; g.raycast = () => {}; g.renderOrder = 3;
-        kids.push(g);
-      });
-      let i = 0; obj.traverse(m => { if (m.isMesh && !m.userData.noFlash && !m.userData.glowKid && !m.userData.mountPart && !m.material?.isMeshBasicMaterial && !m.isSprite) { const g = kids[i++]; if (g) m.add(g); } });
+      on = obj; onAv = obj?.userData.vrmAv || null; if (!obj) return;
+      const meshes = []; obj.traverse(m => { if (!skip(m)) meshes.push(m); });
+      for (const m of meshes) {
+        let g;
+        if (m.isSkinnedMesh && m.skeleton) {
+          g = new THREE.SkinnedMesh(m.geometry, smat); g.bindMode = m.bindMode;
+          g.bind(laggingSkeleton(m.skeleton), m.bindMatrix); g.frustumCulled = false; g.userData.srcSk = m.skeleton;
+        } else g = new THREE.Mesh(m.geometry, mat);
+        g.userData.glowKid = true; g.userData.noFlash = true; g.raycast = () => {}; g.renderOrder = 3;
+        m.add(g); kids.push(g);
+      }
     };
     const e = add({
       update(dt) {
         t += dt;
         const obj = objOf();
-        if (obj !== on) attach(obj);
-        mat.uniforms.uPulse.value = 0.75 + 0.25 * Math.sin(t * 4);
+        if (obj !== on || (obj && (obj.userData.vrmAv || null) !== onAv) ||
+            kids.some(k => k.userData.srcSk && (k.parent?.skeleton !== k.userData.srcSk || k.userData.srcSk.bones[0] !== k.skeleton.bones[0]))) attach(obj);      // a VRoid body arrived, changed or was re-rigged
+        mat.uniforms.uPulse.value = smat.uniforms.uPulse.value = 0.75 + 0.25 * Math.sin(t * 4);
         return alive;
       },
       dispose() { kids.forEach(k => k.parent && k.parent.remove(k)); kids = []; },

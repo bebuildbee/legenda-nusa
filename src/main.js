@@ -210,7 +210,7 @@ const statCost = v => Math.floor((v - 1) / 10) + 2;
 const jobMax = () => (P.job === "novice" ? JOB_MAX : JOB1_MAX);
 // attack style follows the job, and for some jobs the weapon type
 // a bow job with empty hands has nothing to shoot: it punches (and fights up close) instead
-const RANGED_STYLES = new Set(["bow"]);
+const RANGED_STYLES = new Set(["bow", "cards"]);
 const styleOf = (job, wkey) => { const J = JOBS[job] || JOBS.novice; const wt = wkey && ITEMS[wkey]?.wtype; const st = (wt && J.styleBy?.[wt]) || J.style; return !wkey && RANGED_STYLES.has(st) ? "fist" : st; };
 // everything that adds stats: gear (with cards and refines), job bonus, passives, buffs, the pet
 function bonusSources() {
@@ -867,7 +867,7 @@ function pickUpNearby() {
   if (list.length) { renderOpenWindows(); renderHotbar(); }
 }
 // targets you can pick with Attack / Switch: alive monsters you can see on screen, within 3.5x the pick-up radius
-const TARGET_R = PICK_R * 3.5;
+const TARGET_R = PICK_R * 7;           // attack + switch-target lock radius (doubled)
 const _tv = new THREE.Vector3();
 function targetCandidates() {
   if (!player.obj) return [];
@@ -1589,6 +1589,7 @@ function monsterAttack(m) {
     if (!dmg) { floatText(headPos(player), "Perisai", "miss"); return; }
   }
   if (D.reflect && !m.def.ranged) { const r = Math.ceil(dmg * D.reflect / 100); if (m.netId || m.hp > r) hurtMonster(m, r, false); }
+  if (player.immortal) { floatText(headPos(player), "0", "miss"); return; }      // /immortal
   if (m.def.sparring && P.hp - dmg <= 0) { sparLost(m); return; }
   P.hp -= dmg;
   player.combatT = 6;
@@ -1663,6 +1664,7 @@ function gainExp(b, j) {
 }
 
 function die() {
+  if (player.immortal) { P.hp = derived().maxHp; updateHud(); return; }
   P.hp = 0;
   player.dead = true;
   player.target = null; player.dest = null;
@@ -2501,6 +2503,12 @@ function runSecretCommand(text) {
     log(`Tempat diingat: ${m.name}. (Remembered: ${m.en}.) ${P.memo.map((d, i) => `${i + 1}. ${MAPS[d.map]?.en}`).join(", ")}`, "sys"); save();
     return true;
   }
+  if (/^\/immortal\s*$/i.test(text)) {                       // /immortal: no damage at all (toggle)
+    player.immortal = !player.immortal;
+    if (player.immortal) { const D = derived(); P.hp = D.maxHp; updateHud(); }
+    log(player.immortal ? "Kebal: tidak menerima damage. (Immortal: you take no damage. /immortal again to turn it off.)" : "Kebal mati. (Immortal off.)", "sys");
+    return true;
+  }
   const jc = text.match(/^\/setjob_cha\s+(.+)$/i);
   if (jc) {
     const id = findJob(jc[1]);
@@ -2763,6 +2771,7 @@ function frame(now) {
   // ---------- regeneration ----------
   if (!player.dead) {
     const toughness = P.skills.regen || 0;
+    if (player.immortal) { const mh = derived().maxHp; if (P.hp < mh) P.hp = mh; }           // /immortal: nothing wears it down
     player.regenT += dt * (player.sitting ? 2 : 1);
     if (player.regenT >= (moving ? 99 : 4) && P.hp < D.maxHp) {
       player.regenT = 0;
@@ -3482,6 +3491,7 @@ function bossSlam(m, dt) {
     if (!player.dead && Math.hypot(player.obj.position.x - ring.position.x, player.obj.position.z - ring.position.z) < S.radius) {
       const D = derived();
       const dmg = Math.max(1, Math.round(randi(m.def.atk[0], m.def.atk[1]) * S.mult - D.def));
+      if (player.immortal) { floatText(headPos(player), "0", "miss"); return; }
       P.hp -= dmg; player.flinch = 0.3; hitFlash(player.obj);
       floatText(headPos(player), String(dmg), "taken");
       if (P.hp <= 0) die();
@@ -3658,6 +3668,7 @@ function telegraphSlam(m, x, z, delay) {
     if (!player.dead && Math.hypot(player.obj.position.x - x, player.obj.position.z - z) < S.radius) {
       const D = derived();
       const dmg = Math.max(1, Math.round(randi(m.def.atk[0], m.def.atk[1]) * S.mult - D.def));
+      if (player.immortal) { floatText(headPos(player), "0", "miss"); return; }
       P.hp -= dmg; player.flinch = 0.3; hitFlash(player.obj);
       floatText(headPos(player), String(dmg), "taken");
       if (P.hp <= 0) die();
@@ -5259,7 +5270,7 @@ function systemsTick(dt) {
 }
 
 // test hooks (only with ?debug in the address)
-if (location.search.includes("debug")) window.__ln = { pick, ray, get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; }, renderer, setPieces: v => (PIECES_ON = v), pieceCache: PIECE_VARIANTS };
+if (location.search.includes("debug")) window.__ln = { applyBuff: (...a) => applyBuff(...a), pick, ray, get obstacles() { return obstacles; }, moveToward, moveBlocked, character, shopIds: () => Object.keys(SHOPS), charFromApp, world, animateRig, derived, die, requestTrade, useSkill, getTR: () => TR, openShopTest: id => openShop(id), startTrial, trialProgress, talkMaster, genericTarget, tryRefine, feedPet, useItem, drop: (x, z, id, q) => dropLoot(x, z, id, q), near: nearestOnScreen, spawn: (k, x, z) => spawnMonster(k, null, null, { x, z }), MONSTERS, get P() { return P; }, player, get entities() { return entities; }, loadMap, talkKades, talkGuru, useHotbar, changeJob, useSkill, supportOn, openWin, cam, scene, camera, startRun, nextFloor, MAPS, kill: killMonster, hurt: hurtMonster, rebuild: rebuildPlayerKeepPos, net: m => NET.send(m), netChat, get mapId() { return mapId; }, get SELF() { return SELF; }, renderer, setPieces: v => (PIECES_ON = v), pieceCache: PIECE_VARIANTS };
 
 // ---------- new version notice: GitHub Pages carries version.json; 2 minutes after an update is uploaded, a button at the top offers a reload
 (() => {

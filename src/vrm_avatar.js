@@ -10,8 +10,8 @@ import { SKINS } from "./rig.js";
 
 export const VRMX = { on: false, list: null, base: "", token: "" };
 // our job ids -> the names of the VRoid files
-const BODY_OF = { novice: "novice", swordsman: "pendekar", mage: "pawang", archer: "pemanah", thief: "maling", acolyte: "acolyte", merchant: "makelar",
-  knight: "ksatria", hero: "jawara", assassin: "jagal", rogue: "penyamun", alchemist: "apoteker",
+const BODY_OF = { novice: "novice", swordsman: "jawara", mage: "pawang", archer: "pemanah", thief: "maling", acolyte: "acolyte", merchant: "makelar",
+  knight: "ksatria", hero: "pendekar", assassin: "jagal", rogue: "penyamun", alchemist: "apoteker",
   hunter: "pemburu", bard: "pengelana", blacksmith: "juragan", wizard: "penyihir", seer: "peramal", priest: "tabib", monk: "pesilat" };
 // a 2nd job whose VRoid file isn't made yet wears its 1st job's
 const FIRST_OF = { knight: "swordsman", hero: "swordsman", assassin: "thief", rogue: "thief", hunter: "archer", bard: "archer",
