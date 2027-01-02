@@ -581,3 +581,34 @@ input, textarea, select { touch-action: manipulation; }
 #mapInfo { overflow: visible; }
 #mapInfo #menuBtn { position: absolute; left: -60px; top: 2px; margin: 0; width: 54px; height: 54px; z-index: 2; }
 @media (max-width: 560px), (max-height: 520px) { #mapInfo #menuBtn { left: -50px; width: 44px; height: 44px; } }
+
+/* status points: picked in gold, applied with Save */
+.st-pend { font-style: normal; color: #b8831f; font-weight: 700; }
+#statWin .stat-line button[data-dn] { margin-left: auto; }
+.st-save { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.st-save span { margin-right: auto; font-size: 12px; }
+.st-save .primary { background: linear-gradient(#e7b95a, #b9832f); color: #2a1a0e; border-color: #7a5420; font-weight: 600; }
+.st-save button:disabled { opacity: .5; }
+
+/* loading screen (Brand Guidelines: midnight navy, royal gold on temple brown, Cinzel title) with a running chibi Novice */
+#vrmCover { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(ellipse at 50% 38%, #22405a 0%, var(--midnight) 55%, #0e1a24 100%); transition: opacity .4s; }
+#vrmCover .lc-logo { width: min(340px, 70vw); height: auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.55)); }
+#vrmCover .lc-box { width: min(440px, 84vw); padding: 14px 22px 12px; border: 2px solid var(--royal-gold); border-radius: 10px;
+  background: linear-gradient(rgba(23, 43, 58, .92), rgba(30, 52, 68, .92));
+  box-shadow: 0 0 0 2px var(--temple-brown), 0 0 0 3px rgba(217, 164, 65, .45), 0 8px 24px rgba(0,0,0,.5), inset 0 0 0 1px rgba(217, 164, 65, .25); }
+#vrmCover .lc-t { font-family: var(--font-title); font-weight: 700; font-size: 20px; letter-spacing: .12em; color: var(--royal-gold); text-align: center;
+  text-shadow: 0 2px 0 rgba(0,0,0,.45); margin-bottom: 26px; }
+#vrmCover .lc-dots i { font-style: normal; display: inline-block; margin-left: .18em; animation: lcDot 1.2s infinite; }
+#vrmCover .lc-dots i:nth-child(2) { animation-delay: .2s; } #vrmCover .lc-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes lcDot { 0%, 60%, 100% { opacity: .25; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+#vrmCover .lc-track { position: relative; }
+#vrmCover .lc-bar { height: 14px; border-radius: 8px; background: #2a1d14; border: 1px solid var(--antique-gold); box-shadow: inset 0 2px 4px rgba(0,0,0,.6), 0 0 0 1px var(--temple-brown); overflow: hidden; }
+#vrmCover .lc-bar .b { height: 100%; width: 0; border-radius: 8px; transition: width .25s;
+  background: linear-gradient(#f3cf7a, var(--royal-gold) 55%, var(--antique-gold)); box-shadow: inset 0 1px 0 rgba(255,255,255,.55); }
+/* the runner: 2 frames of a 16x18 pixel sprite, drawn big and crisp, standing on the tip of the bar */
+#vrmCover .lc-run { position: absolute; bottom: 9px; left: 0; width: 32px; height: 36px; margin-left: -16px; transition: left .25s;
+  background: url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAASCAYAAAA6yNxSAAABvElEQVR4XsWTsUoDQRCGN0EsghxBjhRBgoUcIVgEsbRIZSUpLFKlTh3EwsrCKlVIndoqZbCySuEDpJAQDgsJkiIECUEsgngyI7PM7s0mniB+cNzt7Mw/szN7Sv0zqb/IH+T9SNINp/NYvi3JMYmADcQe+BnHufzILiJWQFIBDsUGeU+F06XeovV3YWYRaZeAafdwCQKu7nB4csBec8QRJBGQ6HVvRHutcR2ziwUkEbCh2FL1Qo36bb1N66PzSyPEGAHABTgg4CqMeF994Ofbw8RIDkAxYCcfwijgNwKcl/kiVTxrqp2TApon4zE+xHGrjT48JvZf7vnZaHzX0QJAoVjEN4jbAhyIHT0OxPkTpcOKoWEU8FMBQCqEiv/cL6NPq1HH91X3Ft9Po6EKMuZB9CXUwax+WwDo9zokErm6kX4eYrd4Nyi5DXaAt90O5IBItdZUNCJpJKDlB6fiGJaLmVrNhvIIIJCiNgkQrjFQPCWEtZQc0H8BifHgeXiPjw34rruMEl42p7ZzZeOggL6EvHV2tev2bMC3Euxq8yB8xW/bRgfQd8DlQEjCri7wcZKPZIt1YN1s6bJu8knKF2jjKuQzdac7AAAAAElFTkSuQmCC) 0 0 / 64px 36px no-repeat; image-rendering: pixelated; animation: lcRun .32s steps(2) infinite; }
+@keyframes lcRun { from { background-position: 0 0; } to { background-position: -64px 0; } }
+#vrmCover .lc-sub { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11.5px; color: #c9b896; }
+#vrmCover .lc-sub b { color: var(--royal-gold); font-weight: 600; }

@@ -209,7 +209,9 @@ let P = null;
 const statCost = v => Math.floor((v - 1) / 10) + 2;
 const jobMax = () => (P.job === "novice" ? JOB_MAX : JOB1_MAX);
 // attack style follows the job, and for some jobs the weapon type
-const styleOf = (job, wkey) => { const J = JOBS[job] || JOBS.novice; const wt = wkey && ITEMS[wkey]?.wtype; return (wt && J.styleBy?.[wt]) || J.style; };
+// a bow job with empty hands has nothing to shoot: it punches (and fights up close) instead
+const RANGED_STYLES = new Set(["bow"]);
+const styleOf = (job, wkey) => { const J = JOBS[job] || JOBS.novice; const wt = wkey && ITEMS[wkey]?.wtype; const st = (wt && J.styleBy?.[wt]) || J.style; return !wkey && RANGED_STYLES.has(st) ? "fist" : st; };
 // everything that adds stats: gear (with cards and refines), job bonus, passives, buffs, the pet
 function bonusSources() {
   const out = [];
@@ -260,7 +262,7 @@ function derived() {
     maxSp: Math.floor(((10 + lv * 2.2) * (1 + INT / 100) * J.spMul + bon("sp")) * (1 + bon("spPct") / 100)),
     delay: Math.max(0.3, (1.45 - AGI * 0.011 - DEX * 0.003) / (1 + bon("aspd") / 100)),
     speed: 4.6 * (1 + Math.min(40, bon("speedPct")) / 100),
-    range: J.range + (J.range > 2 ? bon("range") : 0), dblPct: bon("dblPct"), buyPct: Math.min(30, bon("buyPct")),
+    range: !P.equip.weapon && RANGED_STYLES.has(J.style) ? 1.5 : J.range + (J.range > 2 ? bon("range") : 0), dblPct: bon("dblPct"), buyPct: Math.min(30, bon("buyPct")),
   };
 }
 
@@ -1116,9 +1118,9 @@ addEventListener("pointermove", ev => {
   const t = touches.get(ev.pointerId);
   if (t) { touchMove(t, ev); return; }
   if (!P) return;
-  if (ev.pointerType !== "touch" || mouseDown) lastMouse = ev;
+  if (ev.pointerType !== "touch" || mouseDown) { lastMouse = ev; mouseOnView = ev.target === canvas; }
 });
-let lastMouse = null;
+let lastMouse = null, mouseOnView = false, hoverT = 0;
 canvas.addEventListener("wheel", ev => { cam.dist = clamp(cam.dist * (ev.deltaY > 0 ? 1.12 : 1 / 1.12), camMin(), CAM_MAX); ev.preventDefault(); }, { passive: false });   // zoom steps shrink as you get closer
 
 addEventListener("keydown", ev => {
@@ -2102,13 +2104,20 @@ function placeWin(w) {
 }
 addEventListener("resize", () => document.querySelectorAll(".panel.open").forEach(placeWin));
 function renderOpenWindows() { document.querySelectorAll(".panel.open").forEach(w => renderWin(w.id)); }
-function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => w.classList.remove("open")); }
+function bindClose(w) { w.querySelectorAll("[data-close]").forEach(b => b.onclick = () => { w.classList.remove("open"); if (w.id === "statWin") statPend = {}; }); }
 document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => toggleWin(b.dataset.win));
 // the gear under the map opens the menu; picking anything in it closes the menu
 $("menuBtn").onclick = () => toggleWin("menuWin");
 document.querySelectorAll("#menuWin .menu-btns button").forEach(b => b.addEventListener("click", () => $("menuWin").classList.remove("open")));
 
 let invSel = null, skillTab = null;
+// status points picked but not saved yet; the cost of each point depends on the stat's value at that moment
+let statPend = {};
+function statLeft() {
+  let left = P.statPts;
+  for (const [s, n] of Object.entries(statPend)) for (let i = 0; i < n; i++) left -= statCost(P[s] + i);
+  return left;
+}
 function renderWin(id) {
   const w = $(id);
   if (id === "shopWin") return renderShop();
@@ -2127,8 +2136,14 @@ function renderWin(id) {
   const D = derived();
   if (id === "statWin") {
     const st = ["str", "agi", "vit", "int", "dex", "luk"];
-    html += `<div class="statgrid">` + st.map(s => `<div class="stat-line"><b>${s.toUpperCase()}</b><span>${P[s]}</span>` +
-      `<button data-up="${s}" ${P.statPts < statCost(P[s]) || P[s] >= 99 ? "disabled" : ""} title="Cost ${statCost(P[s])}">+</button></div>`).join("") + `</div>`;
+    // points are picked first (shown in gold) and only applied with Save
+    const left = statLeft(), pend = Object.values(statPend).some(v => v > 0);
+    html += `<div class="statgrid">` + st.map(s => { const v = P[s] + (statPend[s] || 0), c = statCost(v);
+      return `<div class="stat-line"><b>${s.toUpperCase()}</b><span>${v}${statPend[s] ? ` <em class="st-pend">+${statPend[s]}</em>` : ""}</span>` +
+      `<button data-dn="${s}" ${statPend[s] ? "" : "disabled"} title="-">−</button>` +
+      `<button data-up="${s}" ${left < c || v >= 99 ? "disabled" : ""} title="Cost ${c}">+</button></div>`; }).join("") + `</div>` +
+      `<div class="st-save"><span>${bi("Sisa poin", "Points left")}: <b>${left}</b></span>` +
+      `<button data-streset ${pend ? "" : "disabled"}>${bi("Batal", "Reset", " (", ")")}</button><button data-stsave class="primary" ${pend ? "" : "disabled"}>${bi("Simpan", "Save", " (", ")")}</button></div>`;
     html += `<div class="sep"></div><div class="statgrid">
       <div class="stat-line"><span>ATK</span><b>${D.atk}</b></div><div class="stat-line"><span>MATK</span><b>${D.matk}</b></div>
       <div class="stat-line"><span>DEF</span><b>${D.def} + ${D.softDef}</b></div><div class="stat-line"><span>HIT</span><b>${D.hit}</b></div>
@@ -2197,8 +2212,15 @@ function renderWin(id) {
   w.querySelectorAll("[data-uncos]").forEach(b => b.onclick = () => { wearCostume(P.costume[b.dataset.uncos]); });
   w.querySelectorAll("[data-cosrow]").forEach(b => b.onclick = ev => { if (ev.target.tagName !== "BUTTON" && doubleTap("cos:" + b.dataset.cosrow)) wearCostume(P.costume[b.dataset.cosrow]); });
   w.querySelectorAll("[data-up]").forEach(b => b.onclick = () => {
-    const s = b.dataset.up, c = statCost(P[s]); if (P.statPts < c) return;
-    P.statPts -= c; P[s]++; updateHud(); renderWin(id); });
+    const s = b.dataset.up, c = statCost(P[s] + (statPend[s] || 0)); if (statLeft() < c) return;
+    statPend[s] = (statPend[s] || 0) + 1; renderWin(id); });
+  w.querySelectorAll("[data-dn]").forEach(b => b.onclick = () => { const s = b.dataset.dn; if (statPend[s] > 0) statPend[s]--; renderWin(id); });
+  w.querySelector("[data-streset]")?.addEventListener("click", () => { statPend = {}; renderWin(id); });
+  w.querySelector("[data-stsave]")?.addEventListener("click", () => {
+    for (const [s, n] of Object.entries(statPend)) for (let i = 0; i < n; i++) { const c = statCost(P[s]); if (P.statPts < c) break; P.statPts -= c; P[s]++; }
+    statPend = {}; updateHud(); renderOpenWindows(); save();
+    log("Poin status disimpan. (Status points saved.)", "sys");
+  });
   w.querySelectorAll("[data-it]").forEach(b => b.onclick = () => {
     const it = b.dataset.it;
     if (doubleTap("inv:" + it)) {                       // double-click: use or wear (or take off)
@@ -2802,7 +2824,9 @@ function frame(now) {
   sun.target.position.copy(target);
 
   // ---------- hover cursor ----------
-  if (lastMouse && !rightDrag) {
+  // the cursor shape under the mouse: not while the mouse is over a window, and 10 times a second is plenty
+  if (lastMouse && !rightDrag && mouseOnView && (hoverT -= realDt) <= 0) {
+    hoverT = 0.1;
     const p = pick(lastMouse);
     const e = p.entity;
     canvas.className = player.cast ? "cast" : !e ? "" : e.type === "monster" ? "attack" : e.type === "loot" ? "pick" : "talk";
@@ -4047,13 +4071,18 @@ let coverEl = null, coverWait = 0;
 function vrmCover(text, k) {
   if (!coverEl) {
     coverEl = document.createElement("div"); coverEl.id = "vrmCover";
-    coverEl.style.cssText = "position:fixed;inset:0;z-index:9000;background:#15120f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#efe3c8;font:600 16px system-ui,sans-serif;transition:opacity .4s";
-    coverEl.innerHTML = '<div class="t"></div><div style="width:min(360px,70vw);height:8px;border-radius:4px;background:#3a3128;overflow:hidden"><div class="b" style="height:100%;width:0;background:#d9a441;transition:width .2s"></div></div>';
+    coverEl.innerHTML = '<img class="lc-logo" src="art/brand/logo-560.png" alt="Legenda Nusa">' +
+      '<div class="lc-box"><div class="lc-t">Loading<span class="lc-dots"><i>.</i><i>.</i><i>.</i></span></div>' +
+      '<div class="lc-track"><div class="lc-bar"><div class="b"></div></div><div class="lc-run"></div></div>' +
+      '<div class="lc-sub"><span class="s"></span><b class="p"></b></div></div>';
     document.body.appendChild(coverEl);
   }
   coverEl.style.display = "flex"; coverEl.style.opacity = "1";
-  coverEl.querySelector(".t").textContent = text;
-  coverEl.querySelector(".b").style.width = Math.round((k || 0) * 100) + "%";
+  const pct = Math.round((k || 0) * 100);
+  coverEl.querySelector(".s").textContent = text;
+  coverEl.querySelector(".p").textContent = pct + "%";
+  coverEl.querySelector(".b").style.width = pct + "%";
+  coverEl.querySelector(".lc-run").style.left = pct + "%";
 }
 function vrmUncover() { if (!coverEl) return; coverEl.style.opacity = "0"; setTimeout(() => { if (coverEl.style.opacity === "0") coverEl.style.display = "none"; }, 450); }
 // after a map loads: keep the screen covered until the nearby characters wear their VRoid bodies (at most 45 s)

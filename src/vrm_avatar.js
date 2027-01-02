@@ -1,6 +1,7 @@
 // VRM characters (made in VRoid Studio) shown in place of our modelled characters.
 // The files stay private on the server laptop: only logged-in accounts on its list get them (server.js, serveVrm).
 // Our own rig still runs every animation: each frame its pose is copied onto the VRM's bones (retargeting).
+import { ANIM_ASSIGN } from "./anim_tweaks.js";
 import * as THREE from "./lib/three.min.js";
 import { GLTFLoader } from "./lib/vrm/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "./lib/vrm/three-vrm.module.js";
@@ -172,6 +173,8 @@ function loadAnims() {
 // the basic attack poses of our rig (skills have their own and keep our animations until they get clips)
 const BASIC = new Set(["punch3", "clawswipe", "spearthrust", "knightslash", "shieldbash", "strum", "hammer", "cardthrow", "punch", "hook", "kick",
   "slash1", "slash2", "stab", "thrust", "draw", "doublestab", "overhead", "greatslash", "greatsweep", "heavy", "swing"]);
+// a job can swap one of those poses for its own (Animation Studio: ANIM_ASSIGN, e.g. the Merchant's makelar_kapak): still a basic attack
+for (const map of Object.values(ANIM_ASSIGN || {})) for (const [pose, custom] of Object.entries(map)) if (BASIC.has(pose)) BASIC.add(custom);
 const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw", instrument: "stance_instrument",
   spear: "stance_pole", staff: "stance_pole", cards: "stance_pole", bow: "stance_bow" };
 const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"], claw: ["atk_claw_1", "atk_claw_2"],
@@ -194,6 +197,9 @@ class Avatar {
     vrm.scene.traverse(o => { if (o.isMesh && [].concat(o.material).some(isHairMat)) o.visible = !hair; });   // a body file that still has its own hair
     this.measure();
     if (hair) { this.root.add(hair.scene); this.fitHair(); }
+    // clicks and the hover cursor find the character through our own (hidden, simple) model: testing the ray against
+    // a skinned VRoid body bends every triangle through the skeleton, far too slow to do every frame
+    for (const m of [vrm, hair]) m?.scene.traverse(o => { if (o.isMesh) o.raycast = () => {}; });
     if (kid) for (const m of [vrm, hair]) { const h = m?.humanoid.getRawBoneNode("head"); if (h) h.scale.setScalar(1.3); }
     this.tint(look);
     // our own model stays (animations, clicks) but is not drawn
