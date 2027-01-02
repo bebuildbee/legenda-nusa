@@ -172,9 +172,10 @@ function loadAnims() {
 // the basic attack poses of our rig (skills have their own and keep our animations until they get clips)
 const BASIC = new Set(["punch3", "clawswipe", "spearthrust", "knightslash", "shieldbash", "strum", "hammer", "cardthrow", "punch", "hook", "kick",
   "slash1", "slash2", "stab", "thrust", "draw", "doublestab", "overhead", "greatslash", "greatsweep", "heavy", "swing"]);
-const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw" };
+const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw", instrument: "stance_instrument" };
 const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"], claw: ["atk_claw_1", "atk_claw_2"],
-  "1h": ["atk_1h_1", "atk_1h_2"], "1h+shield": ["atk_1h_1", "atk_1h_2", "atk_shield"], "2h": ["atk_2h_1"] };
+  "1h": ["atk_1h_1", "atk_1h_2"], "1h+shield": ["atk_1h_1", "atk_1h_2", "atk_shield"], "2h": ["atk_2h_1"],
+  spear: ["atk_spear_1"], bow: ["atk_bow"], staff: ["atk_staff"], cards: ["atk_cards"], instrument: ["atk_instrument"] };
 
 // a copy of a weapon without its userData: some (katar, knuckles) point back at the character, which clone() can't copy
 function cloneBare(src) {
@@ -310,7 +311,7 @@ class Avatar {
       if (key.startsWith("walk")) {
         const hipsW = this.vrm.restHips.y * this.vrm.scene.scale.y * (obj.scale.y || 1);
         a.setEffectiveTimeScale(THREE.MathUtils.clamp((this.vel || 0) / (a.meta.stride * hipsW), 0.6, 2.2));
-      } else if (key.startsWith("atk")) a.setEffectiveTimeScale(1.35);
+      } else if (key.startsWith("atk")) a.setEffectiveTimeScale(key === "atk_instrument" ? 1.1 : THREE.MathUtils.clamp(a.meta.dur / 1.05, 1.35, 2.6));   // long Mixamo moves sped up so the blow lands with the hit
       else a.setEffectiveTimeScale(1);
     }
     const want = key && this.acts?.[key] ? 1 : 0;
