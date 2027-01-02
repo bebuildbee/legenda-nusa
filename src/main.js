@@ -779,7 +779,7 @@ function charFromApp(app) {
   }
   // the weapon family picks the VRoid character's fighting clips (vrm_avatar.js)
   const wt = wItem?.wtype, wk = eq.weapon && baseOf(eq.weapon);
-  obj.userData.wcat = !wItem || wt === "Knuckle" ? "unarmed" : wt === "Belati" ? (wItem.hand === "both" ? "twin" : "dagger") : wt === "Cakar" ? "twin"
+  obj.userData.wcat = !wItem || wt === "Knuckle" ? "unarmed" : wt === "Belati" ? (wItem.hand === "both" ? "twin" : "dagger") : wt === "Cakar" ? "claw"
     : ["Pedang", "Kapak", "Gada"].includes(wt) ? "1h" : ["Golok Besar", "Palu"].includes(wt) ? "2h" : wt === "Tombak" ? "spear" : wt === "Busur" ? "bow"
     : wt === "Kecapi" ? "instrument" : ["Tongkat", "Kantong Kartu"].includes(wt) ? "staff" : /pisau|keris/.test(wk || "") ? "dagger" : "other";
   attachVrm(obj, app);                                    // the VRoid character, for accounts that have them (vrm_avatar.js)
