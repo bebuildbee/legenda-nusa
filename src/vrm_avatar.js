@@ -155,6 +155,11 @@ const _m = new THREE.Matrix4(), _inv4 = new THREE.Matrix4(), _p = new THREE.Vect
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _e = new THREE.Vector3(), _t = new THREE.Matrix4();
 const OUR_HEIGHT = 1.95;          // our characters' height inside their own (scaled) group, see rig.js
 
+// a copy of a weapon without its userData: some (katar, knuckles) point back at the character, which clone() can't copy
+function cloneBare(src) {
+  const saved = []; src.traverse(o => { saved.push([o, o.userData]); o.userData = {}; });
+  try { return src.clone(true); } finally { for (const [o, u] of saved) o.userData = u; }
+}
 class Avatar {
   constructor(obj, vrm, hair, look, kid) {
     this.obj = obj; this.vrm = vrm; this.hair = hair; this.w = {}; this.held = { r: {}, l: {} };
@@ -248,7 +253,7 @@ class Avatar {
       if (!src) { if (H.copy) H.copy.visible = false; continue; }
       if (src !== H.src) {
         if (H.copy) this.root.remove(H.copy);
-        H.src = src; H.copy = src.clone(true); H.copy.matrixAutoUpdate = false;
+        H.src = src; H.copy = cloneBare(src); H.copy.matrixAutoUpdate = false;
         H.copy.traverse(o => { o.visible = true; o.raycast = () => {}; delete o.userData.vrmHidden; }); this.root.add(H.copy);
       }
       H.copy.visible = true;

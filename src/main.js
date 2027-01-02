@@ -2407,7 +2407,7 @@ function findJob(name) {
   return Object.keys(JOBS).find(id => id === n || JOBS[id].name.toLowerCase() === n || JOBS[id].en.toLowerCase() === n);
 }
 // switch job without losing Job Level; that job's skill points start fresh
-function switchJob(id) {
+function switchJob(id, bare = false) {
   const J = JOBS[id];
   const keep = new Set(["novice", id, J.from].filter(Boolean));          // a second job keeps its first job's skills
   Object.keys(P.skills).forEach(sid => { if (!keep.has(SKILLS[sid]?.job)) delete P.skills[sid]; });
@@ -2419,12 +2419,15 @@ function switchJob(id) {
   P.jexp = 0;
   const noviceSpent = (P.skills.bash || 0) + (P.skills.regen || 0);
   P.skillPts = id === "novice" ? Math.max(0, P.jobLv - 1 - noviceSpent) : P.jobLv - 1;   // 1 point per job level, first skill free
-  if (J.weapon) {
+  if (J.weapon && !bare) {
     addItem(J.weapon);
     P.equip.weapon = J.weapon;
     P.skills[J.skill] = 1;
     const i = P.hotbar.findIndex(s => !s);
     if (i >= 0) P.hotbar[i] = { t: "skill", id: J.skill };
+  } else if (bare) {                                           // /setjob_cha: the new job starts with empty hands
+    P.equip.weapon = null;
+    if (J.skill) { P.skills[J.skill] = 1; const i = P.hotbar.findIndex(s => !s); if (i >= 0 && !P.hotbar.some(s => s && s.id === J.skill)) P.hotbar[i] = { t: "skill", id: J.skill }; }
   } else if (P.equip.weapon && ITEMS[P.equip.weapon].jobs && !ITEMS[P.equip.weapon].jobs.includes("novice")) {
     P.equip.weapon = P.inv.pisau_dapur ? "pisau_dapur" : null;
   }
@@ -2467,7 +2470,7 @@ function runSecretCommand(text) {
   if (jc) {
     const id = findJob(jc[1]);
     if (!id) return true;                                    // unknown job: stay silent
-    switchJob(id);
+    switchJob(id, true);
     const D = derived(); P.hp = D.maxHp; P.sp = D.maxSp;
     updateHud(); renderOpenWindows(); save();
     return true;
@@ -4171,6 +4174,7 @@ if (existing) {
 
 function begin(data) {
   P = migrateSave(data);
+  if (["testchar", "testchar2", "testchar3"].includes(String(P.name || "").toLowerCase()) && !P.wpnOff1) { P.equip.weapon = null; P.wpnOff1 = true; }
   P.job = P.job || "novice";
   if (preview) { scene.remove(preview); preview = null; }
   document.body.classList.remove("titling");
