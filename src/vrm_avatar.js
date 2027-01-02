@@ -173,7 +173,8 @@ function loadAnims() {
 const BASIC = new Set(["punch3", "clawswipe", "spearthrust", "knightslash", "shieldbash", "strum", "hammer", "cardthrow", "punch", "hook", "kick",
   "slash1", "slash2", "stab", "thrust", "draw", "doublestab", "overhead", "greatslash", "greatsweep", "heavy", "swing"]);
 const STANCE = { unarmed: "stance_unarmed", "1h": "stance_1h", "2h": "stance_2h", dagger: "stance_knife", twin: "stance_knife", claw: "stance_claw" };
-const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"], claw: ["atk_claw_1", "atk_claw_2"] };
+const ATTACKS = { unarmed: ["atk_unarmed_1", "atk_unarmed_2", "atk_unarmed_3"], dagger: ["atk_dagger_1", "atk_dagger_3"], twin: ["atk_dagger_1", "atk_dagger_2"], claw: ["atk_claw_1", "atk_claw_2"],
+  "1h": ["atk_1h_1", "atk_1h_2"], "1h+shield": ["atk_1h_1", "atk_1h_2", "atk_shield"], "2h": ["atk_2h_1"] };
 
 // a copy of a weapon without its userData: some (katar, knuckles) point back at the character, which clone() can't copy
 function cloneBare(src) {
@@ -235,7 +236,7 @@ class Avatar {
       const fresh = act.name !== this.lastName || act.k < (this.lastK ?? 1) - 0.05;
       this.lastName = act.name; this.lastK = act.k;
       if (fresh) {
-        const list = ATTACKS[cat];
+        const list = ATTACKS[cat === "1h" && this.obj.userData.hasShield ? "1h+shield" : cat];     // with a shield every third blow is a bash
         if (!list) { this.atk = null; return null; }
         if (this.time - this.lastAtk > 2.5) this.combo = 0;
         this.atk = list[this.combo++ % list.length]; this.lastAtk = this.time; this.atkNew = true;

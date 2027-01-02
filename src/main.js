@@ -782,6 +782,7 @@ function charFromApp(app) {
   obj.userData.wcat = !wItem || wt === "Knuckle" ? "unarmed" : wt === "Belati" ? (wItem.hand === "both" ? "twin" : "dagger") : wt === "Cakar" ? "claw"
     : ["Pedang", "Kapak", "Gada"].includes(wt) ? "1h" : ["Golok Besar", "Palu"].includes(wt) ? "2h" : wt === "Tombak" ? "spear" : wt === "Busur" ? "bow"
     : wt === "Kecapi" ? "instrument" : ["Tongkat", "Kantong Kartu"].includes(wt) ? "staff" : /pisau|keris/.test(wk || "") ? "dagger" : "other";
+  obj.userData.hasShield = !!eq.shield;
   attachVrm(obj, app);                                    // the VRoid character, for accounts that have them (vrm_avatar.js)
   return obj;
 }
